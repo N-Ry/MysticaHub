@@ -72,7 +72,7 @@ export async function register(
 export async function getCurrentUser() {
 
     const response = await fetch(
-        `${API_BASE_URL}/api/auth/me`,
+        `/api/auth/me`,
         {
             method: "GET",
             credentials: "include",
@@ -90,7 +90,7 @@ export async function getCurrentUser() {
 export async function logout() {
 
     const response = await fetch(
-        `${API_BASE_URL}/api/auth/logout`,
+        `/api/auth/logout`,
         {
             method: "POST",
 
