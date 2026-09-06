@@ -65,52 +65,28 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # Deploy to OCI
-  deploy:
-    name: Deploy to OCI
-    runs-on: ubuntu-latest
-    needs:
-      - build-and-push
-
-    steps:
-      # SSH Setup
-      - name: Setup SSH
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.OCI_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          
-          ssh-keyscan -H "${{ secrets.OCI_HOST }}" >> ~/.ssh/known_hosts
-
-      # Deploy
+      # Deploy to OCI
       - name: Deploy to OCI
         env:
           OCI_HOST: ${{ secrets.OCI_HOST }}
           OCI_USER: ${{ secrets.OCI_USER }}
         run: |
-            ssh "${OCI_USER}@${OCI_HOST}" << 'EOF'
-          
+          ssh "${OCI_USER}@${OCI_HOST}" "
             set -e
           
-            # Move to application directory
             cd ~/mystica-hub
           
-            echo "=== Pull latest images ==="
-          
+            echo '=== Pull latest images ==='
             docker compose pull
           
-            echo "=== Restart containers ==="
-          
+            echo '=== Restart containers ==='
             docker compose up -d --remove-orphans
           
-            echo "=== Remove unused images ==="
-          
+            echo '=== Remove unused images ==='
             docker image prune -f
           
-            echo "=== Container status ==="
-          
+            echo '=== Container status ==='
             docker compose ps
           
-            echo "=== Deployment completed ==="
-          
-          EOF
+            echo '=== Deployment completed ==='
+          "
