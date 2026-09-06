@@ -1,0 +1,60 @@
+.menuWrapper {
+    overflow: visible;
+    text-overflow: ellipsis;
+}
+
+/* =========================================
+   React-Bootstrap Dropdown のデザイン上書き
+========================================= */
+
+/* メニュー本体 */
+.customDropdownMenu {
+    font-family: inherit !important; /* アプリ全体のフォントを強制的に継承 */
+    font-size: 14px; /* アプリの標準文字サイズに合わせる */
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); /* Bootstrapの影をモダンな影に上書き */
+    padding: 8px 0; /* 上下の余白 */
+    min-width: 200px;
+}
+
+/* メニューの各項目 */
+.customDropdownItem {
+    display: flex !important; /* ブロック要素をFlexに変更 */
+    align-items: center;
+    gap: 12px; /* アイコンとテキストの間隔 */
+    padding: 10px 16px;
+    color: var(--text) !important;
+    transition: background-color 0.15s ease;
+}
+
+/* ホバー時の背景色 */
+.customDropdownItem:hover,
+.customDropdownItem:focus {
+    background-color: #f9fafb !important;
+    color: var(--text) !important;
+}
+
+/* クリック（アクティブ）時の青い背景を消す */
+.customDropdownItem:active {
+    background-color: var(--primary-light) !important;
+    color: var(--primary) !important;
+}
+
+/* アイコンの色調整 */
+.customDropdownItem i {
+    color: var(--text-secondary);
+    font-size: 16px;
+}
+
+/* --- 削除などの危険なアクション用 --- */
+.dangerItem {
+    color: #dc3545 !important;
+}
+.dangerItem i {
+    color: #dc3545 !important;
+}
+.dangerItem:hover,
+.dangerItem:focus {
+    background-color: #fee2e2 !important; /* 薄い赤色 */
+}

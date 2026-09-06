@@ -1,0 +1,38 @@
+.logo {
+    height: 72px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 16px;
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 700;
+    transition: var(--transition);
+}
+
+.icon {
+    width: 64px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #ffffff;
+}
+
+.text {
+    gap: 11px;
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 20px;
+}
+
+.collapsed {
+    padding-left: 4px;
+    padding-right: 0;
+}
+
+.collapsed .text {
+    display: none;;
+}

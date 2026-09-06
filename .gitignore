@@ -1,0 +1,46 @@
+
+# Environment / Secrets
+.env
+.env.*
+!.env.example
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Java / Gradle
+.gradle/
+build/
+out/
+
+# Gradle wrapper generated files
+!gradle/wrapper/gradle-wrapper.jar
+
+# Node / React
+node_modules/
+frontend/node_modules/
+
+# Vite build output
+frontend/dist/
+
+# Logs
+*.log
+logs/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Minecraft
+
+# Minecraft server JAR
+backend/minecraft/server.jar
+
+# Minecraft runtime/world data
+minecraft-data/
+
+# Temporary files
+*.tmp
+*.temp

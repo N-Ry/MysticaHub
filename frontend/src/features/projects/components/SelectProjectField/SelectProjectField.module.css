@@ -1,0 +1,55 @@
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.form label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.projectSelectTrigger {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: #ffffff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.projectSelectTrigger:hover {
+    border-color: var(--primary);
+    background-color: #f9fafb;
+}
+
+.projectSelectTrigger i {
+    color: var(--text-secondary);
+}
+
+.projectSelectTrigger span i {
+    color: var(--primary);
+    margin-right: 8px;
+}
+
+.iconContainer {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.clearIcon {
+    font-size: 1.2rem;
+    color: #9ca3af !important;
+    border-radius: 50%;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.clearIcon:hover {
+    color: var(--destructive, #dc3545) !important;
+}

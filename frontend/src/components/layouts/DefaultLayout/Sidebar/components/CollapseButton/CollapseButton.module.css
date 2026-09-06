@@ -1,0 +1,30 @@
+.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px;
+    border: none;
+    color: var(--text-secondary);
+    background: transparent;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    cursor: pointer;
+    transition:
+            color var(--transition),
+            background var(--transition);
+}
+
+.button:hover {
+    color: var(--primary);
+    background: var(--primary-light);
+}
+
+.button.collapsed {
+    transform: rotate(180deg);
+}
+
+.button.collapsed span {
+    display: none;
+}

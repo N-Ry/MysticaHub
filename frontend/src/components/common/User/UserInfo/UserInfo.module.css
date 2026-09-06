@@ -1,0 +1,22 @@
+.cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.displayName {
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.username {
+    color: #9ca3af;
+    font-size: 12px;
+}
+

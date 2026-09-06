@@ -1,0 +1,77 @@
+/* ========================================
+   Application
+   ======================================== */
+.app {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* ========================================
+   Common
+   ======================================== */
+
+button {
+  font-family: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ========================================
+   Page
+   ======================================== */
+
+.page {
+  width: 100%;
+}
+
+/* ========================================
+   Loading
+   ======================================== */
+
+.loading-container {
+  width: 100%;
+  min-height: 300px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-spinner {
+  width: 32px;
+  height: 32px;
+
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+
+  border-radius: 50%;
+  animation: loading-spin 0.7s linear infinite;
+}
+
+@keyframes loading-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ========================================
+   Error
+   ======================================== */
+
+.error-container {
+  width: 100%;
+  padding: 24px;
+  color: #842029;
+  background: #f8d7da;
+  border: 1px solid #f5c2c7;
+  border-radius: 8px;
+}

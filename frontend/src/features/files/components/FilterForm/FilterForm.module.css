@@ -1,0 +1,32 @@
+.detailBody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.detailField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.detailField label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #4b5563;
+}
+
+.detailField input,
+.detailField select {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.9rem;
+    outline: none;
+}
+
+.detailField input:focus,
+.detailField select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.1);
+}

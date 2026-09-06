@@ -1,0 +1,64 @@
+.listSection {
+    background: #ffffff;
+    padding: 24px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+}
+
+.listHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.searchBoxWrapper {
+    display: flex;
+    justify-content: flex-end;
+    flex-grow: 1;
+    max-width: 450px;
+    width: 100%;
+}
+
+.tableData {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.actionCell {
+    text-align: right;
+    width: 60px;
+    padding-right: 16px;
+}
+
+/* 拡張コンポーネント用（FileInfoなどで利用想定） */
+.fileName {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fileName i {
+    font-size: 18px;
+    color: var(--primary);
+}
+
+/* 拡張コンポーネント用（ItemDropdownMenuなどで利用想定） */
+.actionBtn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm, 4px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.actionBtn i {
+    font-size: 16px;
+}

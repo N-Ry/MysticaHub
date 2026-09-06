@@ -1,0 +1,154 @@
+.fileManager {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 8px;
+}
+
+.breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.pathItemWrapper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pathItem {
+    cursor: pointer;
+    color: var(--text-primary);
+}
+
+.pathItem:hover {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+.separator {
+    color: var(--border);
+}
+
+.actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.toolBtn {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.toolBtn:hover {
+    background: #f9fafb;
+}
+
+/* テーブル全体のレイアウト崩れ防止 */
+.tableContainer {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow-y: auto;
+    flex: 1;
+}
+
+.fileTable {
+    width: 100%;
+    table-layout: fixed; /* ★ カラム幅を固定して崩れを防ぐ */
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+}
+
+.fileTable th {
+    background: #f9fafb;
+    padding: 8px 10px;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+}
+
+.fileTable td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 各カラムの幅配分 */
+.colName { width: 45%; }
+.colSize { width: 15%; }
+.colDate { width: 25%; }
+.colAction { width: 15%; text-align: right; }
+
+.fileRow:hover {
+    background-color: #f3f4f6;
+}
+
+.fileRow:last-child td {
+    border-bottom: none;
+}
+
+.nameCell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+}
+
+.fileName {
+    font-weight: 500;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fileName:hover {
+    color: var(--primary);
+}
+
+.actionButtons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.iconBtn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 2px 4px;
+    font-size: 13px;
+    transition: var(--transition);
+}
+
+.iconBtn:hover {
+    color: var(--primary);
+}
+
+.deleteBtn:hover {
+    color: #dc2626;
+}

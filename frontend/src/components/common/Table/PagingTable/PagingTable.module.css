@@ -1,0 +1,246 @@
+.card {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 200px;
+    color: var(--text-secondary, #6b7280);
+    font-size: 14px;
+}
+
+.loading::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border, #e5e7eb);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: loadingSpin 0.7s linear infinite;
+}
+
+@keyframes loadingSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.isError {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 200px;
+    padding: 24px;
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: var(--radius, 12px);
+    background: var(--card, #ffffff);
+    color: var(--destructive, #dc2626);
+    text-align: center;
+    font-size: 14px;
+}
+
+.isError::before {
+    content: "!";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background:
+            color-mix(
+                    in srgb,
+                    var(--destructive, #dc2626) 10%,
+                    transparent
+    );
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.tableWrapper {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.tableWrapper table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 800px;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+.tableWrapper table thead{
+    background: #f9fafb;
+}
+
+.tableWrapper table th {
+    padding: 14px 20px;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.tableWrapper table td {
+    padding: 16px 20px;
+    white-space: nowrap;
+    border-bottom: 1px solid #f0f1f2;
+    color: #374151;
+    font-size: 14px;
+}
+
+.tableWrapper table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.tableWrapper table tbody tr {
+    transition: background 0.15s;
+}
+
+.tableWrapper table tbody tr:hover {
+    background: #f9fafb;
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.paginationInfo {
+    color: #6b7280;
+    font-size: 13px;
+}
+
+.paginationButtons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.paginationPages {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.paginationArrow {
+    color: #6b7280;
+}
+
+.paginationArrow i {
+    font-size: 12px;
+}
+
+.paginationArrow:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.paginationPage,
+.paginationArrow {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #374151;
+    font-size: 13px;
+    cursor: pointer;
+    transition:
+            background 0.15s,
+            color 0.15s,
+            border-color 0.15s;
+}
+
+.paginationPage:hover:not(.active),
+.paginationArrow:hover:not(:disabled) {
+    background: #f3f4f6;
+    border-color: #e5e7eb;
+}
+
+.paginationPage.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.paginationEllipsis {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
+    font-size: 13px;
+    user-select: none;
+}
+
+@media (max-width: 768px) {
+    .pagination {
+        align-items: center;
+        flex-direction: column;
+        gap: 12px;
+    }
+}
+
+@media (max-width: 576px) {
+    .paginationPage,
+    .paginationArrow,
+    .paginationEllipsis {
+        width: 32px;
+        height: 32px;
+    }
+}
+
+.tableContainerWrapper {
+    position: relative;
+    min-height: 200px;
+}
+
+.loadingOverlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(255, 255, 255, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+    backdrop-filter: blur(1px);
+}
+
+.spinner {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--primary);
+    background: #fff;
+    padding: 8px 16px;
+    border-radius: 20px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}

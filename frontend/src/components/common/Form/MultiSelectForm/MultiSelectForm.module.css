@@ -1,0 +1,74 @@
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.form label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.field :global(.custom-select__control) {
+    border-color: var(--border) !important;
+    border-radius: var(--radius-sm) !important;
+    background-color: #ffffff !important;
+    min-height: 42px !important;
+}
+
+.field :global(.custom-select__control:hover) {
+    border-color: var(--primary) !important;
+    background-color: var(--background-hover);
+}
+
+.field :global(.custom-select__control--is-focused) {
+    border-color: var(--primary) !important;
+    background-color: var(--background-hover);
+    box-shadow: 0 0 0 1px var(--primary) !important;
+}
+
+.field :global(.custom-select__menu) {
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius-sm) !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15) !important;
+    background-color: #ffffff !important;
+    overflow: hidden !important;
+    z-index: 1060 !important;
+}
+
+.field :global(.custom-select__option) {
+    color: var(--text) !important;
+    background-color: transparent !important;
+    cursor: pointer !important;
+    padding: 10px 16px !important;
+    transition: background-color 0.1s ease !important;
+}
+
+.field :global(.custom-select__option--is-focused) {
+    background-color: var(--primary-light) !important;
+    color: var(--text) !important;
+}
+
+.field :global(.custom-select__option--is-selected) {
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+}
+
+.field :global(.custom-select__placeholder) {
+    color: var(--text-secondary) !important;
+}
+
+.field :global(.custom-select__single-value),
+.field :global(.custom-select__input-container) {
+    color: var(--text) !important;
+}
+
+.field :global(.custom-select__clear-indicator) {
+    color: #9ca3af !important;
+    cursor: pointer !important;
+}
+
+.field :global(.custom-select__clear-indicator:hover) {
+    color: var(--destructive) !important;
+}

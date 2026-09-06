@@ -1,0 +1,40 @@
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.icon {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--primary);
+    background: var(--primary-light);
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+.info {
+    min-width: 0;
+    flex: 1;
+}
+
+.name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.meta {
+    margin-top: 3px;
+    color: var(--text-light);
+    font-size: 9px;
+}
+

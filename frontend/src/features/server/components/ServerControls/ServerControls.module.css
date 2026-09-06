@@ -1,0 +1,94 @@
+.controlsContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.infoRow {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.label {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin-right: 8px;
+}
+
+.value {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.statusBadge {
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.online {
+    background-color: var(--primary-light);
+    color: var(--primary);
+}
+
+.offline {
+    background-color: #fee2e2;
+    color: #dc2626;
+}
+
+.actionRow {
+    display: flex;
+    gap: 12px;
+}
+
+.btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.btnStart { background: var(--primary); color: white; }
+.btnStart:hover:not(:disabled) { filter: brightness(1.1); }
+
+.btnStop { background: #dc2626; color: white; }
+.btnStop:hover:not(:disabled) { filter: brightness(1.1); }
+
+.btnRestart, .btnReload {
+    background: #f3f4f6;
+    color: var(--text);
+    border: 1px solid var(--border);
+}
+.btnRestart:hover:not(:disabled), .btnReload:hover:not(:disabled) {
+    background: #e5e7eb;
+}
+
+.statusBox {
+    display: flex;
+    align-items: center;
+}
+
+.resourceBox {
+    display: flex;
+    align-items: center;
+}
+
+.starting {
+    background-color: #fef3c7;
+    color: #d97706; 
+}
