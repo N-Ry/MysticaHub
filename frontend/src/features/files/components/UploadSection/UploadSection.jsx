@@ -5,6 +5,8 @@ import UploadForm from "../../../../components/common/Form/UploadForm/UploadForm
 import SubmitButton from "../../../../components/common/Buttons/PrimaryButton/PrimaryButton.jsx";
 import WhiteButton from "../../../../components/common/Buttons/WhiteButton/WhiteButton.jsx";
 import styles from "./UploadSection.module.css";
+import {useError} from "../../../../context/ErrorContext.jsx";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 10MB
 const ALLOWED_FILE_TYPES = [
@@ -12,8 +14,8 @@ const ALLOWED_FILE_TYPES = [
     'application/pdf', 'model/gltf+json', 'model/gltf-binary'
 ];
 
-export default function UploadSection({ onFileUpload, onError }) {
-    const [isError, setError] = useState(null);
+export default function UploadSection({ onFileUpload }) {
+    const {showError} = useError();
     const [isUploading, setUploading] = useState(false);
     const [selectedFile, setSelectedFile] = useState(null);
     const [fileMetadata, setFileMetadata] = useState({
@@ -28,13 +30,12 @@ export default function UploadSection({ onFileUpload, onError }) {
     };
 
     const validateFile = (file) => {
-        setError(null);
         if (!ALLOWED_FILE_TYPES.includes(file.type) && !is3DModel(file)) {
-            setError('画像、PDF、または3Dモデル（GLTF/GLB）のみアップロード可能です。');
+            showError('画像、PDF、または3Dモデル（GLTF/GLB）のみアップロード可能です。');
             return false;
         }
         if (file.size > MAX_FILE_SIZE) {
-            setError('ファイルサイズは20MB以下にしてください。');
+            showError('ファイルサイズは20MB以下にしてください。');
             return false;
         }
         return true;
@@ -44,12 +45,11 @@ export default function UploadSection({ onFileUpload, onError }) {
         if (!selectedFile) return;
         try {
             setUploading(true);
-            setError(null);
             await apiUploadFile(selectedFile, fileMetadata);
             if (onFileUpload) onFileUpload(fileMetadata);
             handleCancel();
-        } catch (err) {
-            if (onError) onError(err);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
         } finally {
             setUploading(false);
         }
@@ -66,7 +66,6 @@ export default function UploadSection({ onFileUpload, onError }) {
 
     const handleCancel = () => {
         setSelectedFile(null);
-        setError(null);
         setFileMetadata({
             name: '', projectId: null, tags: [], version: 1000, isPublic: true, comment: ''
         });
@@ -74,15 +73,8 @@ export default function UploadSection({ onFileUpload, onError }) {
 
     return (
         <div className={styles.uploadSection}>
-            {isError && (
-                <div className={styles.errorMessage}>
-                    <i className="bi bi-exclamation-triangle-fill"></i> {isError}
-                </div>
-            )}
-
             {!selectedFile ? (
                 <UploadForm
-                    isError={!!isError}
                     validator={validateFile}
                     onFileSelected={handleFileSelected}
                     hint={"※ 画像、PDF、または GLTF/GLB (20MB以下)"}

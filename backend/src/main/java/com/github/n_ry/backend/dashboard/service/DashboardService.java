@@ -2,7 +2,6 @@ package com.github.n_ry.backend.dashboard.service;
 
 import com.github.n_ry.backend.dashboard.dto.DashboardResponse;
 import com.github.n_ry.backend.dashboard.model.LoginMessage;
-import com.github.n_ry.backend.user.UserService;
 import org.springframework.stereotype.Service;
 
 @Service

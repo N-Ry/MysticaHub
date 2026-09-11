@@ -11,10 +11,13 @@ import UserInfo from "../../../../components/common/User/UserInfo/UserInfo.jsx";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
 import styles from "./FileList.module.css";
 import Caption from "../../../../components/layouts/Caption/Caption.jsx";
+import {useError} from "../../../../context/ErrorContext.jsx";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
 
 const PAGE_SIZE = 10;
 
-export default function FileList({ refreshKey, onError }) {
+export default function FileList({ refreshKey }) {
+    const {showError} = useError();
     const filterState = useInputState({ project: {name: "", id: null, createdAt: null,}, tags: [], version: "ALL" });
     const [files, setFiles] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
@@ -38,8 +41,8 @@ export default function FileList({ refreshKey, onError }) {
             const data = await getFiles(page, PAGE_SIZE, query, filter, sort, direction);
             setFiles(data.content || []);
             setTotalPages(data.totalPages || 1);
-        } catch (err) {
-            if (onError) onError(err);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error))
         } finally {
             setIsLoadingList(false);
         }
@@ -57,11 +60,17 @@ export default function FileList({ refreshKey, onError }) {
             setFetchedPrefixes(new Set());
             return;
         }
+
         const firstChar = query.charAt(0).toLowerCase();
-        if (fetchedPrefixes.has(firstChar)) return;
+
+        if (fetchedPrefixes.has(firstChar)) {
+            return;
+        }
 
         setFetchedPrefixes((prev) => new Set(prev).add(firstChar));
+
         const newFiles = await getSuggestions(firstChar);
+
         if (newFiles.length > 0) {
             setSuggestions((prev) => Array.from(new Set([...prev, ...newFiles])));
         }
@@ -83,15 +92,18 @@ export default function FileList({ refreshKey, onError }) {
         fetchFiles(1, searchQuery, filterState.value, columnKey, newDirection);
     };
 
+    const renderSortIcon = (columnKey) => {
+        if (sortBy !== columnKey) {
+            return null;
+        }
+
+        return sortDirection === 'ASC' ? <i className="bi bi-chevron-up ms-1"></i> : <i className="bi bi-chevron-down ms-1"></i>;
+    };
+
     useEffect(() => {
         fetchFiles();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [refreshKey]);
-
-    const renderSortIcon = (columnKey) => {
-        if (sortBy !== columnKey) return null;
-        return sortDirection === 'ASC' ? <i className="bi bi-chevron-up ms-1"></i> : <i className="bi bi-chevron-down ms-1"></i>;
-    };
 
     return (
         <div className={styles.listSection}>

@@ -1,6 +1,7 @@
-package com.github.n_ry.backend.user;
+package com.github.n_ry.backend.user.controller;
 
 import com.github.n_ry.backend.auth.dto.UserResponse;
+import com.github.n_ry.backend.user.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;

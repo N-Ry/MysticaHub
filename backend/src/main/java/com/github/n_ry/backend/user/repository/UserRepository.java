@@ -1,5 +1,6 @@
-package com.github.n_ry.backend.user;
+package com.github.n_ry.backend.user.repository;
 
+import com.github.n_ry.backend.user.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

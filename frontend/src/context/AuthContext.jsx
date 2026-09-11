@@ -27,9 +27,7 @@ export function AuthProvider({ children }) {
 
     async function login(email, password) {
         const user = await loginApi(email, password);
-
         setUser(user);
-
         return user;
     }
 

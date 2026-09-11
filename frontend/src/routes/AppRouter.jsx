@@ -2,19 +2,15 @@ import {BrowserRouter, Navigate, Route, Routes} from "react-router-dom";
 
 import DefaultLayout from "../components/layouts/DefaultLayout/DefaultLayout.jsx"
 import ProtectedRoute from "./ProtectedRoute.jsx";
-import AuthRouter from "./AuthRouter.jsx";
 import MainRouter from "./MainRouter.jsx";
-import AuthLayout from "../components/layouts/AuthLayout/AuthLayout.jsx";
+import Auth from "../features/auth/Auth.jsx";
 
 export default function AppRouter() {
     return (
         <BrowserRouter>
             <Routes>
                 {/* Authentication */}
-                <Route path="/authentication" element={<AuthLayout />}>
-                    <Route index element={<AuthRouter />} />
-                    <Route path="*" element={<AuthRouter />} />
-                </Route>
+                <Route path="/authentication" element={<Auth/>} />
 
                 {/* Main */}
                 <Route path="/" element={

@@ -2,7 +2,7 @@ import styles from "./UploadForm.module.css"
 
 import {useState} from "react";
 
-export default function UploadForm({onFileSelected, validator, isError, hint}) {
+export default function UploadForm({onFileSelected, validator, hint}) {
     const [isDragging, setIsDragging] = useState(false);
 
     const handleDrop = (event) => {
@@ -34,7 +34,6 @@ export default function UploadForm({onFileSelected, validator, isError, hint}) {
             className={`
                 ${styles.dropzone} 
                 ${isDragging ? styles.dragging : ''} 
-                ${isError ? 'has-error' : ''}
             `}
             onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
             onDragLeave={() => setIsDragging(false)}

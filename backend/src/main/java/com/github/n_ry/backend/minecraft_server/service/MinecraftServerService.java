@@ -11,13 +11,24 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Service
 public class MinecraftServerService {
     private final MinecraftLogHandler logHandler;
+
+    @Value("${minecraft.server.path}")
+    private String SERVER_PATH;
+
+    @Value("${minecraft.data.path}")
+    private  String DATA_PATH;
+
     private String currentStatus = "OFFLINE";
     private Process serverProcess;
 
@@ -47,14 +58,14 @@ public class MinecraftServerService {
                     "-Xmx7G",
                     "-Xms4G",
                     "-jar",
-                    "/app/minecraft/server.jar",
+                    SERVER_PATH,
                     "nogui"
             );
-            pb.directory(new File("/app/minecraft/data"));
+            pb.directory(new File(DATA_PATH));
             pb.redirectErrorStream(true);
 
             serverProcess = pb.start();
-            currentStatus = "STARTING"; //
+            currentStatus = "STARTING";
 
             // 非同期スレッドでログを監視
             BufferedReader reader = new BufferedReader(new InputStreamReader(serverProcess.getInputStream(), StandardCharsets.UTF_8));
@@ -65,7 +76,7 @@ public class MinecraftServerService {
                         System.out.println(line);
                         logHandler.broadcastLog(line);
 
-                        // ★ ログに "Done" が含まれているかを検知
+                        // ログに "Done" が含まれているかを検知
                         if (line.contains("Done") || line.contains("For help, type")) {
                             currentStatus = "ONLINE";
                         }
@@ -99,7 +110,7 @@ public class MinecraftServerService {
 
             boolean finished = serverProcess.waitFor(TIME_OUT, TimeUnit.SECONDS);
             if (!finished) {
-                serverProcess.destroyForcibly(); // ????
+                serverProcess.destroyForcibly();
             }
 
             serverProcess = null;
@@ -165,5 +176,26 @@ public class MinecraftServerService {
             return "OFFLINE";
         }
         return currentStatus; // "STARTING" または "ONLINE" が返る
+    }
+
+    public List<String> getLatestLogs(int maxLines) {
+    Path logPath = Paths.get(DATA_PATH, "logs", "latest.log");
+
+        if (!Files.exists(logPath)) {
+            return List.of("[System] 過去のログファイルが見つかりません。");
+        }
+
+        try {
+            List<String> allLines = Files.readAllLines(logPath, StandardCharsets.UTF_8);
+
+            if (allLines.size() > maxLines) {
+                return allLines.subList(allLines.size() - maxLines, allLines.size());
+            }
+            return allLines;
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return List.of("[System] ログファイルの読み込みに失敗しました。");
+        }
     }
 }

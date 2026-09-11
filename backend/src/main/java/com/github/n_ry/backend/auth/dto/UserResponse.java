@@ -1,6 +1,6 @@
 package com.github.n_ry.backend.auth.dto;
 
-import com.github.n_ry.backend.user.User;
+import com.github.n_ry.backend.user.model.User;
 
 import java.time.LocalDateTime;
 
@@ -8,6 +8,7 @@ public record UserResponse(
         Long id,
         String email,
         String username,
+        String role,
         boolean enabled,
         boolean locked,
         LocalDateTime createdAt,
@@ -18,6 +19,7 @@ public record UserResponse(
                 user.getId(),
                 user.getEmail(),
                 user.getUsername(),
+                user.getRoles().getFirst().getDisplayName(),
                 user.isEnabled(),
                 user.isLocked(),
                 user.getCreatedAt(),

@@ -5,6 +5,8 @@ import Topbar from "./Topbar/Topbar.jsx";
 
 import styles from "./DefaultLayout.module.css";
 import {Outlet} from "react-router-dom";
+import ErrorPopup from "../../common/Popup/ErrorPopup/ErrorPopup.jsx";
+import SuccessPopup from "../../common/Popup/SuccessPopup/SuccessPopup.jsx";
 
 export default function DefaultLayout() {
     const [isCollapsed, setIsCollapsed] = useState(true);
@@ -24,6 +26,9 @@ export default function DefaultLayout() {
 
             <div className={styles.main}>
                 <Topbar/>
+
+                <ErrorPopup />
+                <SuccessPopup />
 
                 <main className={styles.contentBackground}>
                     <div className={styles.content}>

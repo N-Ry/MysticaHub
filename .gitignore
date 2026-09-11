@@ -33,8 +33,6 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Minecraft
-
 # Minecraft server JAR
 backend/minecraft/server.jar
 
@@ -44,3 +42,6 @@ minecraft-data/
 # Temporary files
 *.tmp
 *.temp
+
+# deploy command
+deploy.ps1

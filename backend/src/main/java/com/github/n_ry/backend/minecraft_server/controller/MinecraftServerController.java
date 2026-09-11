@@ -4,6 +4,7 @@ import com.github.n_ry.backend.minecraft_server.service.MinecraftServerService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -19,6 +20,12 @@ public class MinecraftServerController {
     public ResponseEntity<Map<String, Object>> getStatus() {
         String status = serverService.getDetailedStatus(); 
         return ResponseEntity.ok(Map.of("status", status));
+    }
+
+    @GetMapping("/logs")
+    public ResponseEntity<List<String>> getLogs() {
+        List<String> logs = serverService.getLatestLogs(100);
+        return ResponseEntity.ok(logs);
     }
 
     @PostMapping("/start")

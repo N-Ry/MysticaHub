@@ -1,8 +1,13 @@
 import {useEffect, useState} from 'react';
 import styles from './ServerControls.module.css';
 import {fetchServerMetrics, fetchServerStatus, runServer, stopServer} from "../../../../api/serverApi.js";
+import {useError} from "../../../../context/ErrorContext.jsx";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import {useSuccess} from "../../../../context/SuccessContext.jsx";
 
 export default function ServerControls({ status, onStatusChange }) {
+    const {showError} = useError();
+    const {showSuccess} = useSuccess();
     const [loading, setLoading] = useState(false);
     const [metrics, setMetrics] = useState({ cpu: 0, ramUsed: "0.0", ramTotal: "0.0" });
 
@@ -14,8 +19,8 @@ export default function ServerControls({ status, onStatusChange }) {
         try {
             const data = await fetchServerStatus();
             onStatusChange(data.status);
-        } catch (e) {
-            console.error(e);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
         }
     };
 
@@ -23,8 +28,8 @@ export default function ServerControls({ status, onStatusChange }) {
         try {
             const data = await fetchServerMetrics();
             setMetrics(data);
-        } catch (e) {
-            console.error(e);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
         }
     };
 
@@ -33,8 +38,8 @@ export default function ServerControls({ status, onStatusChange }) {
         try {
             await runServer();
             onStatusChange('STARTING');
-        } catch (e) {
-            alert(e.message);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
         } finally {
             setLoading(false);
         }
@@ -45,8 +50,8 @@ export default function ServerControls({ status, onStatusChange }) {
         try {
             await stopServer();
             onStatusChange('OFFLINE');
-        } catch (e) {
-            alert(e.message);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
         } finally {
             setLoading(false);
         }
@@ -70,7 +75,7 @@ export default function ServerControls({ status, onStatusChange }) {
                     setMetrics({ cpu: 0, ramUsed: "0.0", ramTotal: "0.0" });
                 }
             } catch (error) {
-                console.error("ステータスの同期に失敗しました:", error);
+                showError(getFriendlyErrorMessage(error));
                 onStatusChange('OFFLINE');
             }
         };
@@ -88,7 +93,6 @@ export default function ServerControls({ status, onStatusChange }) {
             updateMetrics();
             intervalId = setInterval(updateMetrics, 3000);
         } else {
-            // オフラインの時は数値を0にリセット
             setMetrics({ cpu: 0, ramUsed: "0.0", ramTotal: "0.0" });
         }
 

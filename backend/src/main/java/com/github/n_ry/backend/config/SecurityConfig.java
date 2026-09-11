@@ -3,6 +3,7 @@ package com.github.n_ry.backend.config;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -30,6 +31,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
 
                 // 開発中はいったん無効化
+                //.cors(AbstractHttpConfigurer::disable)
                 .csrf(AbstractHttpConfigurer::disable)
 
                 .authorizeHttpRequests(auth ->
@@ -40,8 +42,17 @@ public class SecurityConfig {
                                 ).permitAll()
 
                                 // Admin以上
+                                .requestMatchers(HttpMethod.DELETE, "/api/server/files/**").hasRole("ADMIN")
+
                                 // Moderator以上
-                                //.requestMatchers("/api/test/**").hasRole("MODERATOR")
+                                .requestMatchers(
+                                        "/api/server/start",
+                                        "/api/server/stop",
+                                        "/api/server/command",
+                                        "/api/server/files/content",
+                                        "/api/server/files/download",
+                                        "/api/server/files/upload"
+                                ).hasRole("MODERATOR")
 
                                 // User以上
                                 .anyRequest().authenticated()
@@ -91,7 +102,7 @@ public class SecurityConfig {
 
     @Bean
     public RoleHierarchy roleHierarchy(){
-        String hierarchy = "ROLE_ADMIN > ROLE_MODERATOR \n ROLE_MODERATOR > ROLE_USER";
+        String hierarchy = "ROLE_ADMIN > ROLE_MODERATOR \n ROLE_MODERATOR > ROLE_GUEST";
         return RoleHierarchyImpl.fromHierarchy(hierarchy);
     }
 

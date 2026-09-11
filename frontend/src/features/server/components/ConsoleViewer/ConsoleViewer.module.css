@@ -85,7 +85,7 @@
 }
 
 .reconnectBtn {
-    background-color: #3b82f6;
+    background-color: var(--primary);
     color: white;
     border: none;
     padding: 2px 8px;
@@ -96,5 +96,5 @@
 }
 
 .reconnectBtn:hover {
-    background-color: #2563eb;
+    background-color: var(--primary-dark);
 }

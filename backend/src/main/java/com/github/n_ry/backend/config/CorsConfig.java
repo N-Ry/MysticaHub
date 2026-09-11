@@ -16,7 +16,9 @@ public class CorsConfig {
 
         configuration.setAllowedOrigins(
                 List.of(
-                        "https://n-ry.github.io/mystica-hub",
+                        "https://mystica.jp",
+                        "https://www.mystica.jp",
+                        "http://localhost:5173",
                         "http://localhost:3000"
                 )
         );

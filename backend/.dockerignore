@@ -34,11 +34,3 @@ LICENSE
 
 # CI/CD
 .github/
-
-# Minecraft Local Data
-world/
-world_nether/
-world_the_end/
-logs/
-crash-reports/
-usercache.json

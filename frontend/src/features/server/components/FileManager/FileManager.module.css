@@ -1,4 +1,4 @@
-.fileManager {
+.fileManagerContainer {
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -30,7 +30,7 @@
 
 .pathItem {
     cursor: pointer;
-    color: var(--text-primary);
+    color: var(--text);
 }
 
 .pathItem:hover {
@@ -49,12 +49,12 @@
 }
 
 .toolBtn {
-    background: #ffffff;
+    background: var(--background);
     border: 1px solid var(--border);
     padding: 4px 8px;
     border-radius: var(--radius-sm);
     font-size: 12px;
-    color: var(--text-primary);
+    color: var(--text);
     cursor: pointer;
     transition: var(--transition);
 }
@@ -63,7 +63,6 @@
     background: #f9fafb;
 }
 
-/* テーブル全体のレイアウト崩れ防止 */
 .tableContainer {
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -73,7 +72,7 @@
 
 .fileTable {
     width: 100%;
-    table-layout: fixed; /* ★ カラム幅を固定して崩れを防ぐ */
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: 13px;
     text-align: left;
@@ -90,20 +89,17 @@
 .fileTable td {
     padding: 8px 10px;
     border-bottom: 1px solid var(--border);
-    color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    color: var(--text);
+    vertical-align: middle;
 }
 
-/* 各カラムの幅配分 */
-.colName { width: 45%; }
-.colSize { width: 15%; }
-.colDate { width: 25%; }
-.colAction { width: 15%; text-align: right; }
+.fileRow {
+    cursor: pointer;
+    transition: background-color var(--transition);
+}
 
 .fileRow:hover {
-    background-color: #f3f4f6;
+    background-color: var(--primary-light);
 }
 
 .fileRow:last-child td {
@@ -113,42 +109,248 @@
 .nameCell {
     display: flex;
     align-items: center;
-    gap: 8px;
-    overflow: hidden;
+    gap: 12px;
+    min-width: 0;
 }
 
 .fileName {
+    color: var(--text);
     font-weight: 500;
-    cursor: pointer;
+    transition: color var(--transition);
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    display: block;
 }
 
-.fileName:hover {
+
+.fileRow:hover .fileName {
     color: var(--primary);
+}
+
+/* カラム幅の比率 */
+.colName { width: 37%; }
+.colSize { width: 15%; }
+.colModified { width: 30%; }
+.colActions { width: 18%; text-align: right; }
+
+.folderIcon {
+    color: var(--primary);
+}
+
+.fileIcon, .upIcon {
+    color: var(--text-muted);
 }
 
 .actionButtons {
     display: flex;
     justify-content: flex-end;
-    gap: 4px;
+    gap: 8px;
+    opacity: 0;
+    transition: opacity var(--transition);
+}
+
+.fileRow:hover .actionButtons {
+    opacity: 1;
 }
 
 .iconBtn {
-    background: none;
+    background: transparent;
     border: none;
     color: var(--text-secondary);
     cursor: pointer;
-    padding: 2px 4px;
-    font-size: 13px;
-    transition: var(--transition);
+    border-radius: var(--radius-sm, 6px);
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+            color var(--transition),
+            background-color var(--transition);
 }
 
 .iconBtn:hover {
     color: var(--primary);
+    background: var(--background);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
 }
 
-.deleteBtn:hover {
-    color: #dc2626;
+.deleteIconBtn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border-radius: var(--radius-sm, 6px);
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+            color var(--transition),
+            background-color var(--transition);
+}
+
+.deleteIconBtn:hover {
+    color: var(--destructive);
+    background: var(--background);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+
+.loadingCell {
+    text-align: center;
+    padding: 24px !important;
+    color: var(--text-secondary);
+}
+
+.modalOverlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    backdrop-filter: blur(2px);
+}
+
+.modalContent {
+    background: var(--background);
+    width: 85%;
+    height: 85vh;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+
+.modalHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+}
+
+.modalTitle {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.closeBtn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 16px;
+    transition: color var(--transition);
+}
+
+.closeBtn:hover {
+    color: var(--text);
+}
+
+.editorWrapper {
+    flex: 1;
+    min-height: 0;
+}
+
+.modalFooter {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-top: 1px solid var(--border);
+}
+
+.cancelBtn, .saveBtn {
+    padding: 6px 16px;
+    border-radius: var(--radius-sm, 6px);
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color var(--transition);
+}
+
+.cancelBtn {
+    background: var(--background);
+    color: var(--text);
+    border-color: var(--border);
+}
+.cancelBtn:hover {
+    background: #f3f4f6;
+}
+
+.saveBtn {
+    background: var(--primary);
+    color: var(--background);
+}
+
+.saveBtn:hover:not(:disabled) {
+    background: #146c43;
+}
+
+.saveBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.deleteIconBtn:hover {
+    color: var(--destructive) !important;
+    background: #fdf2f2 !important;
+}
+
+
+.confirmModalContent {
+    background: #ffffff;
+    width: 100%;
+    max-width: 420px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+}
+
+.confirmBody {
+    padding: 20px 24px;
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.5;
+}
+
+.confirmBody p {
+    margin: 0;
+}
+
+.deleteConfirmBtn {
+    padding: 6px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    cursor: pointer;
+    background: var(--destructive);
+    color: #ffffff;
+    transition: background-color var(--transition);
+}
+
+.deleteConfirmBtn:hover:not(:disabled) {
+    background: #bb2d3b;
+}
+
+.deleteConfirmBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }

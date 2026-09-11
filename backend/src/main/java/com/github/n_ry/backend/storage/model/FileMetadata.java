@@ -1,7 +1,7 @@
 package com.github.n_ry.backend.storage.model;
 
 import com.github.n_ry.backend.project.model.Project;
-import com.github.n_ry.backend.user.User;
+import com.github.n_ry.backend.user.model.User;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
