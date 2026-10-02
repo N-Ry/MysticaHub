@@ -1,8 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import styles from './ConsoleViewer.module.css';
-import { sendCommand } from "../../../../api/serverApi.js";
+import { sendCommand, fetchServerLogs } from "../../../../api/serverApi.js";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import {useError} from "../../../../context/ErrorContext.jsx";
+import {useSuccess} from "../../../../context/SuccessContext.jsx";
 
 export default function ConsoleViewer({ status }) {
+    const {showSuccess} = useSuccess();
+    const {showError} = useError();
     const [logs, setLogs] = useState([]);
     const [command, setCommand] = useState('');
     const [isConnected, setIsConnected] = useState(false); // 接続状態の管理
@@ -10,12 +15,11 @@ export default function ConsoleViewer({ status }) {
     const logEndRef = useRef(null);
 
     const connectWebSocket = () => {
-        // すでに接続がある場合は一度閉じる
         if (wsRef.current) {
             wsRef.current.close();
         }
-        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
         const ws = new WebSocket(
             `${protocol}//${window.location.host}/ws/minecraft/console`
         );
@@ -23,6 +27,7 @@ export default function ConsoleViewer({ status }) {
 
         ws.onopen = () => {
             setIsConnected(true);
+            showSuccess("コンソールに接続されました")
             setLogs(prev => [...prev, "[System] 🟢 コンソールに接続しました。"]);
         };
 
@@ -45,31 +50,11 @@ export default function ConsoleViewer({ status }) {
         };
     };
 
-    // 初回マウント時に一度だけWebSocket接続を行う
-    useEffect(() => {
-        connectWebSocket();
-
-        return () => {
-            if (wsRef.current) {
-                wsRef.current.onclose = null; // 画面移動時は切断時のログ追加を防ぐ
-                wsRef.current.close();
-            }
-        };
-    }, []);
-
-    // ログが更新されたら自動で一番下までスクロールする
-    useEffect(() => {
-        if (logEndRef.current) {
-            logEndRef.current.scrollIntoView({ behavior: "smooth" });
-        }
-    }, [logs]);
-
     const handleSendCommand = async (e) => {
         e.preventDefault();
         const cmd = command.trim();
         if (!cmd) return;
 
-        // ユーザーが入力したコマンドを先に画面に表示し、入力欄をクリア
         setLogs(prev => [...prev, `> ${cmd}`]);
         setCommand('');
 
@@ -80,9 +65,47 @@ export default function ConsoleViewer({ status }) {
         }
     };
 
+    useEffect(() => {
+        let isUnmounted = false;
+
+        const initConsole = async () => {
+            try {
+                const historyLogs = await fetchServerLogs();
+                if (!isUnmounted && Array.isArray(historyLogs)) {
+                    setLogs(historyLogs);
+                }
+            } catch (error) {
+                showError(getFriendlyErrorMessage(error));
+                if (!isUnmounted) {
+                    setLogs(prev => [...prev, "[System] ⚠️ 過去ログの取得に失敗しました。"]);
+                }
+            }
+
+            if (!isUnmounted) {
+                connectWebSocket();
+            }
+        };
+
+        initConsole();
+
+        return () => {
+            isUnmounted = true;
+            if (wsRef.current) {
+                wsRef.current.onclose = null;
+                wsRef.current.close();
+            }
+        };
+    }, []);
+
+    useEffect(() => {
+        if (logEndRef.current) {
+            logEndRef.current.scrollIntoView({ behavior: "instant" });
+        }
+    }, [logs]);
+
     return (
         <div className={styles.consoleContainer}>
-            {/* 接続状態と手動再接続ボタンを表示するヘッダー */}
+            {/* Header */}
             <div className={styles.consoleHeader}>
                 <span className={isConnected ? styles.connectedText : styles.disconnectedText}>
                     {isConnected ? '● Connected' : '○ Disconnected'}
@@ -94,7 +117,7 @@ export default function ConsoleViewer({ status }) {
                 )}
             </div>
 
-            {/* ログ表示エリア */}
+            {/* Log */}
             <div className={styles.logArea}>
                 {logs.map((log, index) => (
                     <div key={index} className={styles.logLine}>
@@ -104,7 +127,7 @@ export default function ConsoleViewer({ status }) {
                 <div ref={logEndRef} />
             </div>
 
-            {/* コマンド入力エリア */}
+            {/* Command Line */}
             <form className={styles.inputArea} onSubmit={handleSendCommand}>
                 <span className={styles.prompt}>&gt;</span>
                 <input

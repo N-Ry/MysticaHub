@@ -4,17 +4,21 @@ import com.github.n_ry.backend.auth.dto.LoginRequest;
 import com.github.n_ry.backend.auth.dto.RegisterRequest;
 import com.github.n_ry.backend.auth.dto.UserResponse;
 import com.github.n_ry.backend.auth.service.AuthService;
-import com.github.n_ry.backend.user.User;
+import com.github.n_ry.backend.user.model.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -41,28 +45,46 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<UserResponse> login(
+    public ResponseEntity<?> login(
             @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
-        Authentication authentication = authService.authenticate(
-                request.email(),
-                request.password()
-        );
+        try {
+            Authentication authentication = authService.authenticate(
+                    request.email(),
+                    request.password()
+            );
 
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
 
-        context.setAuthentication(authentication);
+            context.setAuthentication(authentication);
 
-        SecurityContextHolder.setContext(context);
+            SecurityContextHolder.setContext(context);
 
-        securityContextRepository.saveContext(context, httpRequest, httpResponse);
+            securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
-        User user = authService.findUser(authentication);
-        System.out.println("LOGIN");
+            User user = authService.findUser(authentication);
 
-        return ResponseEntity.ok(UserResponse.from(user));
+            return ResponseEntity.ok(UserResponse.from(user));
+
+        } catch (DisabledException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    Map.of(
+                            "success", false,
+                            "error", "ACCOUNT_DISABLED",
+                            "message", "アカウントが有効化されていません"
+                    )
+            );
+        } catch (BadCredentialsException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                    Map.of(
+                            "success", false,
+                            "error", "BAD_CREDENTIALS",
+                            "message", "メールアドレスまたはパスワードが正しくありません"
+                    )
+            );
+        }
     }
 
     @GetMapping("/me")

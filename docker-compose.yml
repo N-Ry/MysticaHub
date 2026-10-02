@@ -1,4 +1,21 @@
 services:
+  nginx:
+    image: nginx:latest
+    container_name: mystica-hub-nginx
+    restart: unless-stopped
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+
+    depends_on:
+      - frontend
+      - backend
+
   frontend:
     build:
       context: ./frontend
@@ -7,8 +24,8 @@ services:
     container_name: mystica-hub-frontend
     restart: unless-stopped
 
-    ports:
-      - "80:80"
+    expose:
+      - "80"
 
     mem_limit: 512m
 
@@ -17,7 +34,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     platform: linux/arm64
-    container_name: mystica-hub-api
+    container_name: mystica-hub-backend
     restart: unless-stopped
 
     environment:
@@ -27,11 +44,15 @@ services:
       GEMINI_KEY: ${GEMINI_KEY}
       DISCORD_TOKEN: ${DISCORD_TOKEN}
       DISCORD_CHANNEL: ${DISCORD_CHANNEL}
+      MINECRAFT_SERVER_PATH: ${MINECRAFT_SERVER_PATH}
+      MINECRAFT_DATA_PATH: ${MINECRAFT_DATA_PATH}
 
       JAVA_TOOL_OPTIONS: "-Xms512m -Xmx1g"
 
+    expose:
+      - "8080"
+
     ports:
-      - "8080:8080"
       - "25565:25565"
 
     mem_limit: 9g

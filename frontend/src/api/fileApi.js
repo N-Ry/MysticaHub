@@ -25,12 +25,13 @@ export const uploadFile = async (file, settings) => {
         credentials: "include",
     });
 
+    const data = await response.json();
+
     if (!response.ok) {
-        throw new Error(`アップロード失敗: ${response.status} ${response.statusText}`);
+        throw new Error(data.error || "Failed to upload the file.")
     }
 
-    // 成功した場合はJSON等を返す想定（バックエンドの実装に合わせる）
-    return await response.json().catch(() => ({}));
+    return data;
 };
 
 export const getFiles = async (
@@ -76,27 +77,26 @@ export const getFiles = async (
         credentials: "include",
     });
 
+    const data = await response.json();
+
     if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
+        throw new Error(data.error || "Failed to fetch files.")
     }
 
-    return await response.json();
+    return data;
 };
 
 export const getSuggestions = async (prefix) => {
-    try {
-        const response = await fetch(`/api/storage/suggestions?prefix=${encodeURIComponent(prefix)}`, {
-            method: "GET",
-            credentials: "include"
-        });
+    const response = await fetch(`/api/storage/suggestions?prefix=${encodeURIComponent(prefix)}`, {
+        method: "GET",
+        credentials: "include"
+    });
 
-        if (!response.ok) {
-            throw new Error(`API error: ${response.status}`);
-        }
+    const data = await response.json();
 
-        return await response.json();
-    } catch (error) {
-        console.error("サジェストの取得に失敗しました:", error);
-        return [];
+    if (!response.ok) {
+        throw new Error(data.error || "Failed to fetch suggestions.")
     }
+
+    return data;
 };

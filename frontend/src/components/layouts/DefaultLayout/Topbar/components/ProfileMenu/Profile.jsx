@@ -61,7 +61,7 @@ export default function Profile() {
                         {user?.username ?? "User"}
                     </span>
                     <span className={styles.role}>
-                        Administrator
+                        {user?.role ?? "Guest"}
                     </span>
                 </div>
 

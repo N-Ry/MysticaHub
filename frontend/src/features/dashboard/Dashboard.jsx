@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { getDashboard } from "../../api/dashboardApi.js";
 import {useEffect, useRef, useState} from "react";
 import Title from "../../components/layouts/Title/Title.jsx";
+import {Helmet} from "react-helmet-async";
 
 function Dashboard() {
     const { user } = useAuth();
@@ -41,6 +42,10 @@ function Dashboard() {
 
     return (
         <div className="dashboard-page">
+            <Helmet>
+                <title>Dashboard | MysticaHub</title>
+            </Helmet>
+
             {/* Welcome */}
             <section className="dashboard-header">
                 <Title subtitle={loginMessage}>

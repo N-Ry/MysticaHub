@@ -9,6 +9,7 @@
   --text: #26332d;
   --text-light: #7a8780;
   --text-secondary: #6b7280;
+  --text-muted: #9ca3af;
 
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -16,12 +17,13 @@
 
   --transition: 0.2s ease;
 
-  --border: #e4e9e6;
+  --border: #d1d6d3;
 
   --sidebar-width: 240px;
   --topbar-height: 64px;
 
-  --destructive: #dc2626;
+  --destructive: #cc2828;
+  --destructive-background: #fef2f2;
   --card: #ffffff;
   --radius: 12px;
 }

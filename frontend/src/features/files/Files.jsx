@@ -2,8 +2,9 @@ import { useState } from 'react';
 import styles from "./Files.module.css";
 import UploadSection from './components/UploadSection/UploadSection.jsx';
 import FileList from './components/FileList/FileList.jsx';
-import SuccessModal from "../../components/common/Modal/SuccessModal/SuccessModal.jsx";
+import { SuccessModal } from "../../components/common/Modal/Modals.jsx";
 import Title from "../../components/layouts/Title/Title.jsx";
+import { Helmet } from "react-helmet-async";
 
 export default function Files() {
     const [isSuccessModalVisible, setSuccessModalVisible] = useState(false);
@@ -16,7 +17,6 @@ export default function Files() {
     const handleFileUploadSuccess = (metadata) => {
         setUploadedFileMetadata(metadata);
         setSuccessModalVisible(true);
-        // FileList に更新を促すためキーをインクリメント
         setRefreshKey(prev => prev + 1);
     };
 
@@ -27,6 +27,10 @@ export default function Files() {
 
     return (
         <div className={styles.container}>
+            <Helmet>
+                <title>Files | MysticaHub</title>
+            </Helmet>
+
             <div className={styles.header}>
                 <Title subtitle={"View and manage your files."}>
                     Files
@@ -50,20 +54,18 @@ export default function Files() {
                 <div className={styles.uploadSection}>
                     <UploadSection
                         onFileUpload={handleFileUploadSuccess}
-                        onError={(err) => console.error("Upload Error:", err)}
                     />
                 </div>
             </div>
 
             <FileList
                 refreshKey={refreshKey}
-                onError={(err) => console.error("List Fetch Error:", err)}
             />
 
             <SuccessModal
                 title={"アップロード完了"}
                 isOpen={isSuccessModalVisible}
-                onClose={handleCloseSuccessModal}
+                onAction={handleCloseSuccessModal}
                 actions={
                     <button
                         type="button"
@@ -75,7 +77,11 @@ export default function Files() {
                     </button>
                 }
             >
-                ファイル「<strong>{uploadedFileMetadata?.name || '不明なファイル'}</strong>」を保存しました。
+                ファイル「
+                <strong>
+                    {uploadedFileMetadata?.name || '不明なファイル'}
+                </strong>
+                」を保存しました。
             </SuccessModal>
         </div>
     );

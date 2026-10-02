@@ -1,20 +1,16 @@
 
 export async function getDashboard(){
 
-    const response = await fetch(
-        `/api/dashboard`,
-        {
+    const response = await fetch(`/api/dashboard`, {
             method: "GET",
             credentials: "include",
-        }
-    );
+    });
+
+    const data = await response.json();
 
     if (!response.ok) {
-        console.log(response)
-        throw new Error(
-            "ダッシュボードの取得に失敗しました"
-        );
+        throw new Error(data.error || "Failed to fetch dashboard data.")
     }
 
-    return response.json();
+    return data;
 }
