@@ -8,7 +8,7 @@ export default function UserInfo({user, withAvatar = true}) {
                 {
                     icon: "?",
                     name: "Unknown",
-                    id: "unknown"
+                    email: "unknown"
                 }
             )
         } else {
@@ -16,7 +16,7 @@ export default function UserInfo({user, withAvatar = true}) {
                 {
                     icon: user?.username.charAt(0).toUpperCase(),
                     name: user?.username,
-                    id: user?.id
+                    email: user?.email
                 }
             )
         }
@@ -31,7 +31,7 @@ export default function UserInfo({user, withAvatar = true}) {
                     {info().name}
                 </span>
                 <span className={styles.username}>
-                    @{info().id}
+                    {info().email}
                 </span>
             </div>
         </div>

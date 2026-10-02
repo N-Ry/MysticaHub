@@ -1,0 +1,77 @@
+.btn {
+    cursor: pointer;
+    transition:
+            background-color var(--transition),
+            border-color var(--transition),
+            box-shadow var(--transition),
+            transform var(--transition);
+}
+
+.btn:hover {
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.btn:active {
+    transform: scale(0.97);
+}
+
+.btn:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+.submitBtn {
+    background-color: var(--primary);
+    color: var(--background);
+    border: none;
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    align-items: center;
+}
+
+.submitBtn:hover {
+    color: var(--background);
+    background-color: #146c43;
+}
+
+.cancelBtn {
+    background-color: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
+    font-weight: 500;
+}
+
+.cancelBtn:hover {
+    background-color: #d6d6d6;
+    color: var(--text);
+    border: 1px solid #babdbb;
+}
+
+.dangerBtn {
+    background-color: var(--destructive);
+    color: var(--background);
+    border: none;
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    align-items: center;
+}
+
+.dangerBtn:hover {
+    background-color: #a51f1f;
+}
+
+.closeBtn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 16px;
+    transition: color var(--transition);
+}
+
+.closeBtn:hover {
+    color: var(--destructive);
+    background: #fdf2f2;
+}

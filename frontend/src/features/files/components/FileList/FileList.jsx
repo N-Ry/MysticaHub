@@ -128,7 +128,7 @@ export default function FileList({ refreshKey }) {
             <PagingTable totalPages={totalPages} page={currentPage} onPageChange={handlePageChange} isLoading={isLoadingList}>
                 <thead>
                 <tr>
-                    <th style={{ width: '400px', cursor: 'pointer' }} onClick={() => handleSort('name')}>
+                    <th style={{ width: '320px', cursor: 'pointer' }} onClick={() => handleSort('name')}>
                         File {renderSortIcon('name')}
                     </th>
                     <th style={{ cursor: 'pointer' }} onClick={() => handleSort('project.name')}>
@@ -143,7 +143,7 @@ export default function FileList({ refreshKey }) {
                     <th style={{ cursor: 'pointer' }} onClick={() => handleSort('uploadedAt')}>
                         Date Uploaded {renderSortIcon('uploadedAt')}
                     </th>
-                    <th style={{ cursor: 'pointer' }} onClick={() => handleSort('userId')}>
+                    <th style={{ width: '240px',  cursor: 'pointer'}} onClick={() => handleSort('userId')}>
                         User {renderSortIcon('userId')}
                     </th>
                     <th style={{ width: '60px' }}></th>

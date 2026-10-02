@@ -17,12 +17,13 @@
 
   --transition: 0.2s ease;
 
-  --border: #e4e9e6;
+  --border: #d1d6d3;
 
   --sidebar-width: 240px;
   --topbar-height: 64px;
 
-  --destructive: #dc2626;
+  --destructive: #cc2828;
+  --destructive-background: #fef2f2;
   --card: #ffffff;
   --radius: 12px;
 }
