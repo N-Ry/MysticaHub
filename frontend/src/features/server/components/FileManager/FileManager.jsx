@@ -1,5 +1,4 @@
-import {useState, useEffect, useRef} from 'react';
-import Editor from '@monaco-editor/react';
+import {useState, useEffect} from 'react';
 import styles from './FileManager.module.css';
 import { useError } from "../../../../context/ErrorContext.jsx"
 import {
@@ -12,26 +11,49 @@ import {
 } from '../../../../api/serverApi';
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import {ConfirmationModal, ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
+import FileEditorModal from "../../../../components/common/Modal/FileEditor/FileEditor.jsx";
+import {formatBytes} from "../../../../utils/fileManager.js";
+import {useAuth} from "../../../../context/AuthContext.jsx";
+
+const REQUIRED_FILES = ["level.dat"];
+const REQUIRED_FOLDERS = ["region"];
 
 export default function FileManager() {
+    const {user} = useAuth();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
 
     const [currentPath, setCurrentPath] = useState(['root']);
     const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(false);
-    const [isUploading, setIsUploading] = useState(false);
+    const [isUploading, setUploading] = useState(false);
 
     const [isEditorOpen, setIsEditorOpen] = useState(false);
     const [editingFile, setEditingFile] = useState(null);
     const [fileContent, setFileContent] = useState('');
     const [isSaving, setIsSaving] = useState(false);
 
-    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [isDeleteModalOpen, setDeleteModalOpen] = useState(false);
     const [targetFileToDelete, setTargetFileToDelete] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
 
-    const fileInputRef = useRef(null);
+    const [isConfirmModalOpen, setConfirmModalOpen] = useState(false);
+    const [modalData, setModalData] = useState({
+        folderName: '',
+        exists: false,
+        metaData: null,
+        filesToUpload: [], // ユーザーがOKを押した後に送るファイル実体
+        totalSize: '',
+        fileCount: 0
+    });
+    const [commentInput, setCommentInput] = useState("");
+
+
+    // コンポーネント内の先頭付近に追加
+    const [visibility, setVisibility] = useState("private"); // 例: 公開設定
+    const [environment, setEnvironment] = useState("development"); // 例: 環境設定
+
 
     const getPathString = (pathArray) => {
         return pathArray.slice(1).join('/');
@@ -63,6 +85,10 @@ export default function FileManager() {
         loadFiles(newPath);
     };
 
+    const handleReload = () => {
+        loadFiles(currentPath);
+    }
+
     const handleEditClick = async (file) => {
         const fullPathArray = [...currentPath, file.name];
         const filePathStr = getPathString(fullPathArray);
@@ -80,6 +106,7 @@ export default function FileManager() {
         setIsSaving(true);
         try {
             await saveFileContent(editingFile, fileContent);
+            showSuccess(editingFile + "の変更を保存しました。")
             setIsEditorOpen(false);
         } catch (error) {
             showError(getFriendlyErrorMessage(error))
@@ -94,11 +121,11 @@ export default function FileManager() {
         window.open(getDownloadUrl(getPathString(fullPathArray)), '_blank');
     };
 
-    const handleFileChange = async (e) => {
+    const handleFileUpload = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
 
-        setIsUploading(true);
+        setUploading(true);
         try {
             const pathStr = getPathString(currentPath);
             await uploadFile(pathStr, file);
@@ -107,8 +134,109 @@ export default function FileManager() {
         } catch (error) {
             showError(getFriendlyErrorMessage(error));
         } finally {
-            setIsUploading(false);
+            setUploading(false);
             e.target.value = '';
+        }
+    };
+
+    const worldFileValidator = (fileArray) => {
+        const topLevelFiles = new Set();
+        const topLevelFolders = new Set();
+
+        fileArray.forEach(file => {
+            const pathParts = file.webkitRelativePath.split('/');
+
+            if (pathParts.length === 2) {
+                topLevelFiles.add(pathParts[1]);
+            } else if (pathParts.length > 2) {
+                topLevelFolders.add(pathParts[1]);
+            }
+        });
+
+        // 必須ファイルがすべてあるかチェック
+        if (REQUIRED_FILES.every(reqFile => topLevelFiles.has(reqFile))) {
+            return true;
+        }
+
+        // 必須フォルダがすべてあるかチェック
+        if (REQUIRED_FOLDERS.every(reqFolder => topLevelFolders.has(reqFolder))) {
+            return true;
+        }
+
+        return false;
+    }
+
+    const handleWorldUpload = async (e) => {
+        const files = e.target.files;
+
+        if (!files || files.length === 0) {
+            showError(
+                "フォルダが指定されていない、または空のフォルダを指定しています。他のフォルダを指定してください。"
+            )
+
+            setConfirmModalOpen(false); // モーダルを非表示に
+            e.target.value = ''; // 入力リセット
+            return;
+        }
+
+        const fileArray = Array.from(files);
+
+        const folderName = fileArray[0].webkitRelativePath.split('/')[0];
+        const totalBytes = fileArray.reduce((sum, file) => sum + file.size, 0);
+        const formattedSize = formatBytes(totalBytes);
+
+        // ワールドデータとして適しているかチェック
+        if (!worldFileValidator(fileArray)) {
+            showError(
+                "指定されたフォルダはMinecraftワールドデータでないか、欠損したワールドデータです。他のフォルダを指定してください。"
+            )
+
+            setConfirmModalOpen(false); // モーダルを非表示に
+            e.target.value = ''; // 入力リセット
+            return;
+        }
+
+        setModalData({
+            folderName,
+            exists: true,
+            metaData: null,
+            filesToUpload: fileArray,
+            totalSize: formattedSize,
+            fileCount: fileArray.length
+        });
+
+        setCommentInput("");
+        setConfirmModalOpen(true)
+
+        e.target.value = '';
+    }
+
+    const handleCancelWorldUpload = () => {
+        setConfirmModalOpen(false);
+        setModalData(
+            {
+                folderName: '',
+                exists: false,
+                metaData: null,
+                filesToUpload: []
+            });
+    };
+
+    const handleConfirmWorldUpload = async () => {
+        setConfirmModalOpen(false);
+        setUploading(true);
+
+        try {
+            console.log("アップロード開始!", {
+                comment: commentInput,
+                filesCount: modalData.filesToUpload.length
+            });
+            // await uploadFolder(modalData.filesToUpload, commentInput);
+            alert("アップロードが完了しました（仮）");
+        } catch (error) {
+            alert(`エラー: ${error.message}`);
+        } finally {
+            setUploading(false);
         }
     };
 
@@ -119,7 +247,7 @@ export default function FileManager() {
             name: file.name,
             path: getPathString(fullPathArray)
         });
-        setIsDeleteModalOpen(true);
+        setDeleteModalOpen(true);
     };
 
     const confirmDelete = async () => {
@@ -128,7 +256,7 @@ export default function FileManager() {
         try {
             await deleteFile(targetFileToDelete.path);
             showSuccess(`"${targetFileToDelete.name}" を削除しました`);
-            setIsDeleteModalOpen(false);
+            setDeleteModalOpen(false);
             setTargetFileToDelete(null);
             loadFiles(currentPath);
         } catch (error) {
@@ -136,15 +264,6 @@ export default function FileManager() {
         } finally {
             setIsDeleting(false);
         }
-    };
-
-    const getLanguage = (fileName) => {
-        if (!fileName) return 'plaintext';
-        if (fileName.endsWith('.json')) return 'json';
-        if (fileName.endsWith('.yml') || fileName.endsWith('.yaml')) return 'yaml';
-        if (fileName.endsWith('.properties')) return 'ini';
-        if (fileName.endsWith('.js')) return 'javascript';
-        return 'plaintext';
     };
 
     useEffect(() => {
@@ -167,21 +286,41 @@ export default function FileManager() {
                     ))}
                 </span>
                 <div className={styles.actions}>
+                    <label
+                        className={`${styles.toolBtn} ${isUploading ? styles.disabled : ''}`}
+                        style={{ cursor: isUploading ? 'not-allowed' : 'pointer' }}
+                    >
+                        <input
+                            type="file"
+                            webkitdirectory="true"
+                            directory="true"
+                            multiple
+                            onChange={handleWorldUpload}
+                            disabled={isUploading}
+                            style={{ display: 'none' }}
+                        />
+                        <i className="bi bi-globe-asia-australia-fill"></i>
+                    </label>
                     <button className={styles.toolBtn}>
                         <i className="bi bi-folder-plus"></i>
                     </button>
-                    <input
-                        type="file"
-                        ref={fileInputRef}
-                        onChange={handleFileChange}
-                        style={{ display: 'none' }}
-                    />
+                    <label
+                        className={`${styles.toolBtn} ${isUploading ? styles.disabled : ''}`}
+                        style={{ cursor: isUploading ? 'not-allowed' : 'pointer' }}
+                    >
+                        <input
+                            type="file"
+                            onChange={handleFileUpload}
+                            disabled={isUploading}
+                            style={{ display: 'none' }}
+                        />
+                        <i className="bi bi-upload"></i>
+                    </label>
                     <button
                         className={styles.toolBtn}
-                        onClick={() => fileInputRef.current.click()}
-                        disabled={isUploading}
+                        onClick={handleReload}
                     >
-                        <i className="bi bi-upload"></i>
+                        <i className="bi bi-arrow-clockwise"></i>
                     </button>
                 </div>
             </div>
@@ -277,60 +416,121 @@ export default function FileManager() {
             </div>
 
             {/* 削除確認モーダル */}
-            {isDeleteModalOpen && (
-                <div className={styles.modalOverlay}>
-                    <div className={styles.confirmModalContent}>
-                        <div className={styles.modalHeader}>
-                            <h4 className={styles.modalTitle}>
-                                <i className="bi bi-exclamation-triangle-fill" style={{ color: '#dc3545' }}></i> ファイルの削除
-                            </h4>
-                            <button onClick={() => setIsDeleteModalOpen(false)} className={styles.closeBtn}>
-                                <i className="bi bi-x-lg"></i>
-                            </button>
-                        </div>
-                        <div className={styles.confirmBody}>
-                            <p>本当に <strong>{targetFileToDelete?.name}</strong> を削除しますか？この操作は元に戻せません。</p>
-                        </div>
-                        <div className={styles.modalFooter}>
-                            <button onClick={() => setIsDeleteModalOpen(false)} className={styles.cancelBtn}>Cancel</button>
-                            <button onClick={confirmDelete} disabled={isDeleting} className={styles.deleteConfirmBtn}>
-                                {isDeleting ? 'Deleting...' : 'Delete'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ExclamationModal
+                isOpen={isDeleteModalOpen}
+                title="ファイルの削除"
+                onCancel={() => setDeleteModalOpen(false)}
+                onConfirm={confirmDelete}
+                confirmButtonText={isDeleting ? 'Deleting...' : 'Delete'}
+                isEnabledConfirmButton={!isDeleting}
+            >
+                <p>本当に <strong>{targetFileToDelete?.name}</strong> を削除しますか？この操作は元に戻せません。</p>
+            </ExclamationModal>
 
             {/* エディターモーダル */}
-            {isEditorOpen && (
-                <div className={styles.modalOverlay}>
-                    <div className={styles.modalContent}>
-                        <div className={styles.modalHeader}>
-                            <h4 className={styles.modalTitle}>
-                                <i className="bi bi-file-earmark-text"></i> {editingFile}
-                            </h4>
-                            <button onClick={() => setIsEditorOpen(false)} className={styles.closeBtn}>
-                                <i className="bi bi-x-lg"></i>
-                            </button>
+            <FileEditorModal
+                title={editingFile}
+                isOpen={isEditorOpen}
+                file={editingFile}
+                onCancel={() => setIsEditorOpen(false)}
+                onChange={(value) => setFileContent(value)}
+                onSave={handleSaveFile}
+                isSaving={isSaving}
+                value={fileContent}
+            />
+
+            {/* Prototype上書き確認モーダル */}
+            <ConfirmationModal
+                title="ワールドデータのアップロード確認"
+                isOpen={isConfirmModalOpen}
+                onCancel={handleCancelWorldUpload}
+                onConfirm={handleConfirmWorldUpload}
+                confirmButtonText={modalData.exists ? '上書きしてアップロード' : 'アップロード実行'}
+            >
+                <div className={styles.uploadConfirmWrapper}>
+                    <label className={styles.uploadFileLabel}>
+                        Share these documents:
+                    </label>
+
+                    <div className={styles.uploadFileInfoGroup}>
+                        <div className={styles.uploadFileInfoIcon}>
+                            <i className="bi bi-globe"></i>
                         </div>
-                        <div className={styles.editorWrapper}>
-                            <Editor
-                                height="100%"
-                                language={getLanguage(editingFile)}
-                                theme="vs-dark"
-                                value={fileContent}
-                                onChange={(value) => setFileContent(value)}
-                            />
+
+                        <div className={styles.uploadFileInfoText}>
+                            <div className={styles.uploadFileInfoTitle}>
+                                {modalData.folderName}
+                            </div>
+                            <div className={styles.uploadFileInfoSubtitle}>
+                                {modalData.totalSize} • {modalData.fileCount} files
+                            </div>
+
+                            <label className={styles.uploadFileChangeBtn}>
+                                フォルダを変更
+                                <input
+                                    type="file"
+                                    webkitdirectory="true"
+                                    directory="true"
+                                    multiple
+                                    style={{ display: 'none' }}
+                                    onChange={handleWorldUpload}
+                                />
+                            </label>
                         </div>
-                        <div className={styles.modalFooter}>
-                            <button onClick={() => setIsEditorOpen(false)} className={styles.cancelBtn}>Cancel</button>
-                            <button onClick={handleSaveFile} disabled={isSaving} className={styles.saveBtn}>
-                                {isSaving ? 'Saving...' : 'Save changes'}
-                            </button>
+
+                        <div className={styles.uploadFileList}>
+                            <ul>
+                                {modalData.filesToUpload.map((file, idx) => (
+                                    <li key={idx}>{file.webkitRelativePath}</li>
+                                ))}
+                            </ul>
                         </div>
                     </div>
+
+
+                    <div className={styles.uploadSettingsGroup}>
+
+                        {/* 設定項目2 */}
+                        <div className={styles.uploadSettingItem}>
+                            <label className={styles.uploadFileLabel}>
+                                Envorionment:
+                            </label>
+                            <select
+                                className={styles.uploadSelect}
+                                value={environment}
+                                onChange={(e) => setEnvironment(e.target.value)}
+                            >
+                                <option value="development">開発環境 (Dev)</option>
+                                <option value="staging">ステージング (Staging)</option>
+                                <option value="production">[非推奨] 本番環境 (Prod)</option>
+                            </select>
+
+                            {environment === "production" && (
+                                <div className={styles.uploadSettingWarning}>
+                                    <i className="bi bi-exclamation-triangle" style={{ marginRight: '6px' }}></i>
+                                    <div>
+                                        <strong>警告:</strong> 本番環境へのアップロードは、現在稼働中のワールドに破壊的な変更をもたらす可能性があります。
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className={styles.uploadFileInputGroup}>
+                        <label className={styles.uploadFileLabel}>
+                            Comment (Optional):
+                        </label>
+
+                        <textarea
+                            className={styles.uploadFileInputTextarea}
+                            rows="3"
+                            placeholder="変更点やバージョン情報を入力してください..."
+                            value={commentInput}
+                            onChange={(e) => setCommentInput(e.target.value)}
+                        />
+                    </div>
                 </div>
-            )}
+            </ConfirmationModal>
         </div>
     );
 }

@@ -2,10 +2,9 @@ import { useState } from 'react';
 import styles from "./Files.module.css";
 import UploadSection from './components/UploadSection/UploadSection.jsx';
 import FileList from './components/FileList/FileList.jsx';
-import SuccessModal from "../../components/common/Modal/SuccessModal/SuccessModal.jsx";
+import { SuccessModal } from "../../components/common/Modal/Modals.jsx";
 import Title from "../../components/layouts/Title/Title.jsx";
-import {useError} from "../../context/ErrorContext.jsx";
-import {Helmet} from "react-helmet-async";
+import { Helmet } from "react-helmet-async";
 
 export default function Files() {
     const [isSuccessModalVisible, setSuccessModalVisible] = useState(false);
@@ -66,7 +65,7 @@ export default function Files() {
             <SuccessModal
                 title={"アップロード完了"}
                 isOpen={isSuccessModalVisible}
-                onClose={handleCloseSuccessModal}
+                onAction={handleCloseSuccessModal}
                 actions={
                     <button
                         type="button"
@@ -78,7 +77,11 @@ export default function Files() {
                     </button>
                 }
             >
-                ファイル「<strong>{uploadedFileMetadata?.name || '不明なファイル'}</strong>」を保存しました。
+                ファイル「
+                <strong>
+                    {uploadedFileMetadata?.name || '不明なファイル'}
+                </strong>
+                」を保存しました。
             </SuccessModal>
         </div>
     );

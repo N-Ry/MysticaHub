@@ -31,7 +31,7 @@ export const uploadFile = async (file, settings) => {
         throw new Error(data.error || "Failed to upload the file.")
     }
 
-    return data.catch(() => ({}));
+    return data;
 };
 
 export const getFiles = async (

@@ -4,6 +4,7 @@ import {fetchServerMetrics, fetchServerStatus, runServer, stopServer} from "../.
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
+import {DangerButton, SubmitButton} from "../../../../components/common/Buttons/Buttons.jsx";
 
 export default function ServerControls({ status, onStatusChange }) {
     const {showError} = useError();
@@ -134,22 +135,20 @@ export default function ServerControls({ status, onStatusChange }) {
 
             {/* Action Buttons */}
             <div className={styles.actionRow}>
-                <button
-                    className={`${styles.btn} ${styles.btnStart}`}
+                <SubmitButton
                     disabled={!isOffline}
                     onClick={handleStart}
                 >
                     <i className="bi bi-play-fill"></i>
                     {isStarting ? 'Starting...' : 'Start'}
-                </button>
-                <button
-                    className={`${styles.btn} ${styles.btnStop}`}
+                </ SubmitButton>
+                <DangerButton
                     disabled={isOffline}
                     onClick={handleStop}
                 >
                     <i className="bi bi-stop-fill"></i>
                     Stop
-                </button>
+                </DangerButton>
                 <button
                     className={`${styles.btn} ${styles.btnRestart}`}
                     disabled={!isOnline}

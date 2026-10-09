@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { uploadFile as apiUploadFile } from '../../../../api/fileApi.js';
 import EditForm from "../EditForm/EditForm.jsx";
 import UploadForm from "../../../../components/common/Form/UploadForm/UploadForm.jsx";
-import SubmitButton from "../../../../components/common/Buttons/PrimaryButton/PrimaryButton.jsx";
-import WhiteButton from "../../../../components/common/Buttons/WhiteButton/WhiteButton.jsx";
 import styles from "./UploadSection.module.css";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import {CancelButton, SubmitButton} from "../../../../components/common/Buttons/Buttons.jsx";
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 10MB
 const ALLOWED_FILE_TYPES = [
@@ -43,12 +42,20 @@ export default function UploadSection({ onFileUpload }) {
 
     async function handleUpload() {
         if (!selectedFile) return;
+
         try {
             setUploading(true);
+
             await apiUploadFile(selectedFile, fileMetadata);
-            if (onFileUpload) onFileUpload(fileMetadata);
+
+            if (onFileUpload) {
+                onFileUpload(fileMetadata);
+            }
+
             handleCancel();
+
         } catch (error) {
+            console.log(error)
             showError(getFriendlyErrorMessage(error));
         } finally {
             setUploading(false);
@@ -82,9 +89,9 @@ export default function UploadSection({ onFileUpload }) {
             ) : (
                 <EditForm file={selectedFile} value={fileMetadata} onPropertyChange={handlePropertyChange}>
                     <div className={styles.settingsActions}>
-                        <WhiteButton onClick={handleCancel} disabled={isUploading}>
+                        <CancelButton onClick={handleCancel} disabled={isUploading}>
                             キャンセル
-                        </WhiteButton>
+                        </CancelButton>
                         <SubmitButton type="button" onClick={handleUpload} disabled={isUploading}>
                             {isUploading ? 'アップロード中...' : <><i className="bi bi-upload"></i> この設定でアップロード</>}
                         </SubmitButton>
