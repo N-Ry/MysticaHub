@@ -15,6 +15,7 @@ import bg3 from "../../assets/images/background3.png";
 import bg4 from "../../assets/images/background4.png";
 import bg5 from "../../assets/images/background5.png"
 import {LANGUAGES, useI18n} from "../../i18n/index.js";
+import {ADDRESS_DOMAIN, getAccountErrorMessage, MAX_DISPLAY_NAME_LENGTH, USERNAME_PATTERN} from "../../utils/username.js";
 
 const IMAGES = [bg1, bg2, bg3, bg4, bg5];
 
@@ -29,6 +30,7 @@ export default function Auth() {
 
     const [currentImgIndex, setCurrentImgIndex] = useState(0);
 
+    const [displayName, setDisplayName] = useState("");
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -82,11 +84,11 @@ export default function Auth() {
         setSubmitting(true);
 
         try {
-            await register(email, password, username);
+            await register(email, password, displayName, username);
             setNotification({ message: t("auth.registered"), type: 'success' });
             switchMode('pending');
         } catch (error) {
-            setNotification({ message: getFriendlyErrorMessage(error), type: 'error' });
+            setNotification({ message: getAccountErrorMessage(error), type: 'error' });
         } finally {
             setSubmitting(false);
         }
@@ -167,13 +169,32 @@ export default function Auth() {
                                 <form className={styles.form} onSubmit={handleRegister}>
                                     <div className={styles.row}>
                                         <div className={styles.inputGroup}>
-                                            <label>{t("auth.username")}</label>
+                                            <label>{t("auth.displayName")}</label>
                                             <input
                                                 type="text"
-                                                value={username}
-                                                onChange={(e) => setUsername(e.target.value)}
+                                                value={displayName}
+                                                onChange={(e) => setDisplayName(e.target.value)}
+                                                maxLength={MAX_DISPLAY_NAME_LENGTH}
                                                 required
                                             />
+                                        </div>
+                                    </div>
+
+                                    <div className={styles.inputGroup}>
+                                        <label htmlFor="register-username">{t("username.permanentLabel")}</label>
+                                        <div className={styles.passwordWrapper}>
+                                            <input
+                                                id="register-username"
+                                                type="text"
+                                                autoCapitalize="none"
+                                                placeholder="steve"
+                                                value={username}
+                                                onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                                                pattern={USERNAME_PATTERN}
+                                                title={t("username.hint")}
+                                                required
+                                            />
+                                            <span>{ADDRESS_DOMAIN}</span>
                                         </div>
                                     </div>
 
@@ -181,7 +202,7 @@ export default function Auth() {
                                         <label>{t("auth.email")}</label>
                                         <input
                                             type="email"
-                                            placeholder="example@mystica.jp"
+                                            placeholder="you@example.com"
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
                                             required
@@ -251,7 +272,7 @@ export default function Auth() {
                                                         required
                                                         value={email}
                                                         onChange={(e) => setEmail(e.target.value)}
-                                                        placeholder="example@mystica.jp"
+                                                        placeholder="you@example.com"
                                                     />
                                                 </div>
 
@@ -320,7 +341,7 @@ export default function Auth() {
                                                         required
                                                         value={forgotEmail}
                                                         onChange={(e) => setForgotEmail(e.target.value)}
-                                                        placeholder="example@mystica.jp"
+                                                        placeholder="you@example.com"
                                                     />
                                                 </div>
 

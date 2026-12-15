@@ -6,10 +6,12 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
+/** 登録メールアドレスは含めない。管理画面では AdminUserResponse を使う */
 public record UserResponse(
         Long id,
-        String email,
+        String displayName,
         String username,
+        String address,
         String role,
         boolean admin,
         boolean enabled,
@@ -20,8 +22,9 @@ public record UserResponse(
     public static UserResponse from(User user) {
         return new UserResponse(
                 user.getId(),
-                user.getEmail(),
+                user.getDisplayName(),
                 user.getUsername(),
+                user.getAddress(),
                 user.getRoles().getFirst().getDisplayName(),
                 user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName())),
                 user.isEnabled(),

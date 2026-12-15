@@ -1,6 +1,6 @@
 package com.github.n_ry.backend.user.controller;
 
-import com.github.n_ry.backend.auth.dto.UserResponse;
+import com.github.n_ry.backend.user.dto.AdminUserResponse;
 import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.user.service.UserService;
 import org.springframework.data.domain.Page;
@@ -24,22 +24,22 @@ public class UserController {
     }
 
     @GetMapping("/list")
-    public Page<UserResponse> getUsers(@PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+    public Page<AdminUserResponse> getUsers(@PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return userService.findUsers(pageable);
     }
 
     @PostMapping("/{id}/enable")
-    public UserResponse enable(@PathVariable Long id) {
+    public AdminUserResponse enable(@PathVariable Long id) {
         return userService.enable(id);
     }
 
     @PostMapping("/{id}/lock")
-    public UserResponse lock(@PathVariable Long id, @AuthenticationPrincipal SecurityUser currentUser) {
+    public AdminUserResponse lock(@PathVariable Long id, @AuthenticationPrincipal SecurityUser currentUser) {
         return userService.lock(id, currentUser.getUser());
     }
 
     @PostMapping("/{id}/unlock")
-    public UserResponse unlock(@PathVariable Long id) {
+    public AdminUserResponse unlock(@PathVariable Long id) {
         return userService.unlock(id);
     }
 }

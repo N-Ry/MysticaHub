@@ -17,11 +17,17 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String username;
+    // The column keeps its old name, because ddl-auto=update cannot rename columns
+    @Column(name = "username", nullable = false)
+    private String displayName;
 
     @Column(nullable = false, unique = true)
     private String email;
+
+    // Part of the address before "@". Cannot be changed once set.
+    // Null only for accounts registered before usernames existed, until they create one
+    @Column(name = "handle", unique = true, length = 30)
+    private String username;
 
     @Column(nullable = false)
     private String password;
@@ -49,13 +55,17 @@ public class User {
     public User(
             String email,
             String password,
-            String username,
+            String displayName,
             List<Role> roles
     ) {
         this.email = email;
         this.password = password;
-        this.username = username;
+        this.displayName = displayName;
         this.roles = roles;
+    }
+
+    public String getAddress() {
+        return username == null ? null : username + Username.DOMAIN;
     }
 
     @PrePersist

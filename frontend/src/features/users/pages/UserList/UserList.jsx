@@ -78,7 +78,7 @@ export default function UserList() {
             const updated = await changeUserStatus(user.id, action.name);
             setUsers((current) => current.map((item) => item.id === updated.id ? updated : item));
             setLockTarget(null);
-            showSuccess(t(action.doneKey, {name: updated.username}));
+            showSuccess(t(action.doneKey, {name: updated.displayName}));
         } catch (error) {
             showError(getFriendlyErrorMessage(error));
         } finally {
@@ -121,8 +121,8 @@ export default function UserList() {
             >
                 <thead>
                     <tr>
-                        <th>{t("users.user")}</th>
-                        <th>{t("users.email")}</th>
+                        <th className={styles.wide}>{t("users.user")}</th>
+                        <th className={styles.wide}>{t("users.email")}</th>
                         <th>{t("users.status")}</th>
                         <th>{t("users.created")}</th>
                         <th>{t("users.lastLogin")}</th>
@@ -137,7 +137,7 @@ export default function UserList() {
                             <UserInfo user={user} />
                         </td>
 
-                        <td>
+                        <td className={styles.email} title={user.email}>
                             {user.email}
                         </td>
 
@@ -172,7 +172,7 @@ export default function UserList() {
             >
                 <p>
                     {lockTarget && tRich("users.lockConfirm", {
-                        name: <strong key="name">{lockTarget.username}</strong>,
+                        name: <strong key="name">{lockTarget.displayName}</strong>,
                     })}
                 </p>
                 <p>{t("users.lockNote")}</p>

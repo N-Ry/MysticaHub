@@ -55,12 +55,12 @@ export default function Profile() {
                     aria-expanded={isOpen}>
 
                 <div className={styles.avatar}>
-                    {user?.username?.charAt(0) ?? "U"}
+                    {user?.displayName?.charAt(0) ?? "U"}
                 </div>
 
                 <div className={styles.info}>
                     <span className={styles.name}>
-                        {user?.username ?? "User"}
+                        {user?.displayName ?? "User"}
                     </span>
                     <span className={styles.role}>
                         {user?.role ?? "Guest"}
@@ -75,16 +75,16 @@ export default function Profile() {
                 <div className={styles.menu}>
                     <div className={styles.menuHeader}>
                         <div className={styles.avatarLarge}>
-                            {user?.username?.charAt(0) ?? "U"}
+                            {user?.displayName?.charAt(0) ?? "U"}
                         </div>
 
                         <div>
                             <div className={styles.menuName}>
-                                {user?.username ?? "User"}
+                                {user?.displayName ?? "User"}
                             </div>
 
                             <div className={styles.menuEmail}>
-                                {user?.email ?? ""}
+                                {user?.address ?? t("username.notCreated")}
                             </div>
                         </div>
                     </div>

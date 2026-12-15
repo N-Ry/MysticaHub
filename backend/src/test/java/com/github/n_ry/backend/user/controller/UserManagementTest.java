@@ -43,6 +43,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -118,6 +119,72 @@ class UserManagementTest {
     }
 
     @Test
+    void registeredEmailIsRejected() throws Exception {
+        when(roles.findByName("GUEST")).thenReturn(Optional.of(guest.getRoles().getFirst()));
+        when(users.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        register(guest.getEmail(), "newbie").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("EMAIL_ALREADY_REGISTERED"));
+        verify(users, never()).save(any());
+
+        register("new@example.com", "Newbie").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.address").value("newbie@mystica.jp"));
+    }
+
+    @Test
+    void usernameMustBeValidAndUnique() throws Exception {
+        admin.setUsername("boss");
+        when(users.findByUsername("boss")).thenReturn(Optional.of(admin));
+
+        for (String invalid : List.of("ab", "a".repeat(31), ".steve", "steve.", "ste..ve", "ste ve", "ste@ve", "すてぃーぶ")) {
+            createUsername(invalid).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("INVALID_USERNAME"));
+        }
+        for (String unavailable : List.of("boss", "BOSS", "postmaster")) {
+            createUsername(unavailable).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("USERNAME_UNAVAILABLE"));
+            register("new@example.com", unavailable).andExpect(status().isConflict());
+        }
+        verify(users, never()).createUsername(any(), any());
+    }
+
+    @Test
+    void usernameIsCreatedOnlyOnce() throws Exception {
+        when(users.createUsername(guest.getEmail(), "steve_01")).thenReturn(1);
+        createUsername(" Steve_01 ").andExpect(status().isOk());
+
+        // すでに持っている場合は、1 件も更新されない
+        when(users.createUsername(guest.getEmail(), "steve_01")).thenReturn(0);
+        createUsername("steve_01").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("USERNAME_ALREADY_SET"));
+    }
+
+    @Test
+    void displayNameCanBeChanged() throws Exception {
+        for (String invalid : List.of("", "  ", "a".repeat(31))) {
+            updateDisplayName(invalid).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("INVALID_DISPLAY_NAME"));
+        }
+        verify(users, never()).updateDisplayName(any(), any());
+
+        updateDisplayName(" スティーブ ").andExpect(status().isOk());
+        verify(users).updateDisplayName(guest.getEmail(), "スティーブ");
+    }
+
+    @Test
+    void registeredEmailIsShownOnlyToAdmins() throws Exception {
+        guest.setUsername("steve");
+
+        login(guest, "password").andExpect(jsonPath("$.email").doesNotExist());
+        mvc.perform(get("/api/auth/me").with(as(guest)))
+                .andExpect(jsonPath("$.address").value("steve@mystica.jp"))
+                .andExpect(jsonPath("$.email").doesNotExist());
+        mvc.perform(get("/api/user/list").with(as(admin)))
+                .andExpect(jsonPath("$.content[0].address").value("steve@mystica.jp"))
+                .andExpect(jsonPath("$.content[0].email").value(guest.getEmail()));
+    }
+
+    @Test
     void onlySuccessfulLoginIsRecorded() throws Exception {
         login(guest, "wrong").andExpect(status().isUnauthorized());
         guest.setEnabled(false);
@@ -144,6 +211,21 @@ class UserManagementTest {
         mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("ACCOUNT_LOCKED"));
         assertTrue(session.isInvalid());
+    }
+
+    private ResultActions createUsername(String username) throws Exception {
+        return mvc.perform(post("/api/auth/me/username").with(as(guest)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"%s\"}".formatted(username)));
+    }
+
+    private ResultActions updateDisplayName(String displayName) throws Exception {
+        return mvc.perform(put("/api/auth/me/display-name").with(as(guest)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"%s\"}".formatted(displayName)));
+    }
+
+    private ResultActions register(String email, String username) throws Exception {
+        return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"password\",\"displayName\":\"new\",\"username\":\"%s\"}".formatted(email, username)));
     }
 
     private ResultActions login(User user, String password) throws Exception {

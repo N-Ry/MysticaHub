@@ -2,8 +2,10 @@ package com.github.n_ry.backend.auth.service;
 
 import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
+import com.github.n_ry.backend.user.model.Username;
 import com.github.n_ry.backend.user.repository.RoleRepository;
 import com.github.n_ry.backend.user.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -17,6 +19,9 @@ import java.util.List;
 
 @Service
 public class AuthService {
+    /** フロントエンドの utils/username.js と揃える */
+    private static final int MAX_DISPLAY_NAME_LENGTH = 30;
+
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -58,10 +63,54 @@ public class AuthService {
         return findUser(authentication);
     }
 
-    public User register(String email, String password, String username) {
-        if (userRepository.findByEmail(email).isPresent()) {
-            throw new IllegalArgumentException("Email already exists");
+    /** ユーザーネームをまだ持たない既存ユーザーのために作成する。作成した後は変更できない */
+    @Transactional
+    public User createUsername(Authentication authentication, String value) {
+        String email = authentication.getName();
+        String username = requireAvailableUsername(value);
+
+        try {
+            if (userRepository.createUsername(email, username) == 0) {
+                throw new AccountException(AccountException.Code.USERNAME_ALREADY_SET);
+            }
+        } catch (DataIntegrityViolationException e) {
+            // 確認した直後に、別の人が同じものを登録した場合
+            throw new AccountException(AccountException.Code.USERNAME_UNAVAILABLE);
         }
+        return findUser(authentication);
+    }
+
+    /** 自分の表示名を変更し、変更後のユーザーを返す。ほかの人と同じ名前でもよい */
+    @Transactional
+    public User updateDisplayName(Authentication authentication, String value) {
+        userRepository.updateDisplayName(authentication.getName(), requireDisplayName(value));
+        return findUser(authentication);
+    }
+
+    private static String requireDisplayName(String value) {
+        String displayName = value == null ? "" : value.strip();
+        if (displayName.isEmpty() || displayName.length() > MAX_DISPLAY_NAME_LENGTH) {
+            throw new AccountException(AccountException.Code.INVALID_DISPLAY_NAME);
+        }
+        return displayName;
+    }
+
+    private String requireAvailableUsername(String value) {
+        String username = Username.normalize(value);
+        if (!Username.isValid(username)) throw new AccountException(AccountException.Code.INVALID_USERNAME);
+
+        if (Username.isReserved(username) || userRepository.findByUsername(username).isPresent()) {
+            throw new AccountException(AccountException.Code.USERNAME_UNAVAILABLE);
+        }
+        return username;
+    }
+
+    public User register(String email, String password, String displayNameValue, String usernameValue) {
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new AccountException(AccountException.Code.EMAIL_ALREADY_REGISTERED);
+        }
+        String displayName = requireDisplayName(displayNameValue);
+        String username = requireAvailableUsername(usernameValue);
 
         String encodedPassword = passwordEncoder.encode(password);
 
@@ -70,9 +119,10 @@ public class AuthService {
         User user = new User(
                 email,
                 encodedPassword,
-                username,
+                displayName,
                 roles
         );
+        user.setUsername(username);
 
         return userRepository.save(user);
     }
