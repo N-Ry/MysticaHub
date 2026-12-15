@@ -47,6 +47,7 @@ services:
       MINECRAFT_SERVER_PATH: ${MINECRAFT_SERVER_PATH}
       MINECRAFT_DATA_PATH: ${MINECRAFT_DATA_PATH}
       MINECRAFT_BACKUP_PATH: /app/minecraft/backups
+      MINECRAFT_CHANGES_PATH: /app/minecraft/changes
 
       JAVA_TOOL_OPTIONS: "-Xms512m -Xmx1g"
 
@@ -64,3 +65,4 @@ services:
     volumes:
       - ./minecraft-data:/app/minecraft/data
       - ./minecraft-backups:/app/minecraft/backups
+      - ./minecraft-changes:/app/minecraft/changes
