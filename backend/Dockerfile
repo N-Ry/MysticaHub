@@ -24,9 +24,8 @@ WORKDIR /app
 # spring boot
 COPY --from=builder /app/build/libs/*.jar app.jar
 
-# minecraft
+# minecraft（server.jar は docker-compose.yml でマウントする）
 RUN mkdir -p /app/minecraft
-COPY minecraft/server.jar /app/minecraft/server.jar
 
 # server-data
 VOLUME /app/minecraft/data

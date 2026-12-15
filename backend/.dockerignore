@@ -34,3 +34,6 @@ LICENSE
 
 # CI/CD
 .github/
+
+# Minecraft（本体はサーバーに置いてマウントする）
+minecraft/

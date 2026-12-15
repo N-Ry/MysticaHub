@@ -44,6 +44,3 @@ minecraft-changes/
 # Temporary files
 *.tmp
 *.temp
-
-# deploy command
-deploy.ps1
