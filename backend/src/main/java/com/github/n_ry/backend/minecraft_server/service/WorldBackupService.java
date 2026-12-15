@@ -87,12 +87,12 @@ public class WorldBackupService {
     }
 
     public void startRestore(String name) throws IOException {
-        Path file = find(name);
+        Path file = getFile(name);
         runner.start(WorldOperation.RESTORE, () -> restore(file));
     }
 
     public void delete(String name) throws IOException {
-        Path file = find(name);
+        Path file = getFile(name);
 
         // 復元中のファイルを消さないよう、他の処理中は受け付けない
         runner.runExclusively(() -> Files.deleteIfExists(file));
@@ -298,7 +298,7 @@ public class WorldBackupService {
         }
     }
 
-    private Path find(String name) throws IOException {
+    public Path getFile(String name) throws IOException {
         // 一覧と同じ形式の名前だけを受け付け、他のファイルを指せないようにする
         Path file = backupDir.resolve(FILE_NAME.matcher(name).matches() ? name : "invalid");
         if (!Files.isRegularFile(file)) throw new NoSuchFileException(name);

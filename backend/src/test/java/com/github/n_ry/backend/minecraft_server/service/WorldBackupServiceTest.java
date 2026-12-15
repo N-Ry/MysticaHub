@@ -181,6 +181,7 @@ class WorldBackupServiceTest {
     void rejectsNamesOutsideBackupList() throws Exception {
         Files.createDirectories(backups);
         for (String name : List.of("../data/server.properties", "MANUAL.part", "20260101T000000000Z_MANUAL.zip")) {
+            assertThrows(NoSuchFileException.class, () -> service.getFile(name));
             assertThrows(NoSuchFileException.class, () -> service.startRestore(name));
             assertThrows(NoSuchFileException.class, () -> service.delete(name));
         }

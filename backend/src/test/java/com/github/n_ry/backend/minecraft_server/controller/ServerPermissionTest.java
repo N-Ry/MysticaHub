@@ -11,6 +11,7 @@ import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -21,14 +22,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest({WorldBackupController.class, MinecraftFileController.class})
 @Import({SecurityConfig.class, RoleChecker.class})
@@ -61,6 +63,19 @@ class ServerPermissionTest {
     }
 
     @Test
+    void onlyModeratorsDownloadBackups(@TempDir Path temp) throws Exception {
+        Path zip = Files.writeString(temp.resolve("20260101T000000000Z_MANUAL.zip"), "backup");
+        when(backupService.getFile(zip.getFileName().toString())).thenReturn(zip);
+
+        mvc.perform(get(BACKUP + "/file")).andExpect(status().isForbidden());
+        mvc.perform(get(BACKUP + "/file").with(role("GUEST"))).andExpect(status().isForbidden());
+        mvc.perform(get(BACKUP + "/file").with(role("MODERATOR")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"" + zip.getFileName() + "\""))
+                .andExpect(content().string("backup"));
+    }
+
+    @Test
     void onlyAdminsRestoreAndDelete() throws Exception {
         mvc.perform(post(BACKUP + "/restore").with(role("MODERATOR"))).andExpect(status().isForbidden());
         mvc.perform(delete(BACKUP).with(role("MODERATOR"))).andExpect(status().isForbidden());
@@ -87,6 +102,7 @@ class ServerPermissionTest {
     private void expectAbilities(String role, boolean canCreate, boolean canManage) throws Exception {
         mvc.perform(get("/api/server/backups").with(role(role)))
                 .andExpect(jsonPath("$.canCreate").value(canCreate))
+                .andExpect(jsonPath("$.canDownload").value(canCreate))
                 .andExpect(jsonPath("$.canManage").value(canManage));
     }
 

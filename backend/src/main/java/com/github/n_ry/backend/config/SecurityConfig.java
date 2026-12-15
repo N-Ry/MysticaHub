@@ -60,6 +60,7 @@ public class SecurityConfig {
                                         "/api/server/start",
                                         "/api/server/stop",
                                         "/api/server/command",
+                                        "/api/server/backups/*/file",
                                         "/api/server/files/content",
                                         "/api/server/files/download",
                                         "/api/server/files/upload"

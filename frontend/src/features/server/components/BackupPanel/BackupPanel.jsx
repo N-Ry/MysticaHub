@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from "react";
-import {createBackup, deleteBackup, fetchBackups, restoreBackup} from "../../../../api/backupApi.js";
+import {createBackup, deleteBackup, fetchBackups, getBackupFileUrl, restoreBackup} from "../../../../api/backupApi.js";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
-import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
+import {Button, LinkButton} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
 import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
@@ -24,7 +24,7 @@ const OPERATION_VIEW = {
 };
 
 /**
- * ワールドのバックアップ一覧と、作成・復元・削除。
+ * ワールドのバックアップ一覧と、作成・ダウンロード・復元・削除。
  * 処理はサーバー側で進むため、operation の変化に合わせて一覧と結果を取り直す。
  */
 export default function BackupPanel({status, operation, onOperationChange}) {
@@ -145,27 +145,40 @@ export default function BackupPanel({status, operation, onOperationChange}) {
                                     <td><Badge variant={view.variant}>{t(view.labelKey)}</Badge></td>
                                     <td>{formatBytes(backup.size, 1)}</td>
                                     <td>
-                                        {overview.canManage && (
-                                            <div className={styles.actions}>
-                                                <Button
+                                        <div className={styles.actions}>
+                                            {overview.canDownload && (
+                                                <LinkButton
                                                     variant="secondary"
                                                     size="sm"
-                                                    disabled={isBusy}
-                                                    onClick={() => setTarget({action: "restore", backup})}
+                                                    href={getBackupFileUrl(backup.name)}
+                                                    download
                                                 >
-                                                    {t("backup.restore")}
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    disabled={isBusy}
-                                                    onClick={() => setTarget({action: "delete", backup})}
-                                                    aria-label={t("common.delete")}
-                                                >
-                                                    <i className="bi bi-trash"></i>
-                                                </Button>
-                                            </div>
-                                        )}
+                                                    <i className="bi bi-download"></i>
+                                                    {t("common.download")}
+                                                </LinkButton>
+                                            )}
+                                            {overview.canManage && (
+                                                <>
+                                                    <Button
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        disabled={isBusy}
+                                                        onClick={() => setTarget({action: "restore", backup})}
+                                                    >
+                                                        {t("backup.restore")}
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        disabled={isBusy}
+                                                        onClick={() => setTarget({action: "delete", backup})}
+                                                        aria-label={t("common.delete")}
+                                                    >
+                                                        <i className="bi bi-trash"></i>
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </div>
                                     </td>
                                 </tr>
                             );

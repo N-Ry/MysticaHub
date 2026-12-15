@@ -17,6 +17,8 @@ export async function fetchBackups() {
     return (await request()).json();
 }
 
+export const getBackupFileUrl = (name) => `/api/server/backups/${encodeURIComponent(name)}/file`;
+
 export async function createBackup() {
     await request("", {method: "POST"});
 }

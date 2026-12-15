@@ -7,5 +7,6 @@ public record BackupOverview(
         WorldOperation operation,
         WorldOperationResult lastResult,
         boolean canCreate,
+        boolean canDownload,
         boolean canManage
 ) {}
