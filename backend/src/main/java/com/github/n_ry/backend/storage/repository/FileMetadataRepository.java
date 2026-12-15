@@ -13,6 +13,17 @@ import java.util.List;
 @Repository
 public interface FileMetadataRepository extends JpaRepository<FileMetadata, Long>, JpaSpecificationExecutor<FileMetadata> {
     // 検索サジェスト用：プレフィックスで前方一致検索（重複排除、大文字小文字区別なし）
-    @Query("SELECT DISTINCT f.name FROM FileMetadata f WHERE LOWER(f.name) LIKE LOWER(CONCAT(:prefix, '%')) ORDER BY f.name ASC")
-    List<String> findDistinctNamesByPrefix(@Param("prefix") String prefix, Pageable pageable);
+    // 閲覧できないファイルの名前は含めない（条件は FileAccessPolicy.canView と同じ）
+    @Query("""
+            SELECT DISTINCT f.name FROM FileMetadata f
+            WHERE LOWER(f.name) LIKE LOWER(CONCAT(:prefix, '%'))
+              AND (:isAdmin = true OR f.isPublic = true OR f.user.id = :userId)
+            ORDER BY f.name ASC
+            """)
+    List<String> findDistinctNamesByPrefix(
+            @Param("prefix") String prefix,
+            @Param("userId") Long userId,
+            @Param("isAdmin") boolean isAdmin,
+            Pageable pageable
+    );
 }

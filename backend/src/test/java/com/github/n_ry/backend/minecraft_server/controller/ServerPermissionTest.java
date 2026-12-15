@@ -1,0 +1,108 @@
+package com.github.n_ry.backend.minecraft_server.controller;
+
+import com.github.n_ry.backend.auth.model.SecurityUser;
+import com.github.n_ry.backend.auth.service.RoleChecker;
+import com.github.n_ry.backend.config.SecurityConfig;
+import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
+import com.github.n_ry.backend.minecraft_server.service.MinecraftFileService;
+import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
+import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
+import com.github.n_ry.backend.user.model.Role;
+import com.github.n_ry.backend.user.model.User;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest({WorldBackupController.class, MinecraftFileController.class})
+@Import({SecurityConfig.class, RoleChecker.class})
+class ServerPermissionTest {
+    private static final String BACKUP = "/api/server/backups/20260101T000000000Z_MANUAL.zip";
+
+    @Autowired
+    private MockMvc mvc;
+    @MockitoBean
+    private WorldBackupService backupService;
+    @MockitoBean
+    private WorldTaskRunner taskRunner;
+    @MockitoBean
+    private MinecraftFileService fileService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        when(backupService.list()).thenReturn(List.of());
+        when(taskRunner.getOperation()).thenReturn(WorldOperation.NONE);
+        when(fileService.isInsideWorld(startsWith("world/"))).thenReturn(true);
+    }
+
+    @Test
+    void onlyModeratorsCreateBackups() throws Exception {
+        mvc.perform(post("/api/server/backups").with(role("GUEST"))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/server/backups").with(role("MODERATOR"))).andExpect(status().isAccepted());
+        mvc.perform(post("/api/server/backups").with(role("ADMIN"))).andExpect(status().isAccepted());
+    }
+
+    @Test
+    void onlyAdminsRestoreAndDelete() throws Exception {
+        mvc.perform(post(BACKUP + "/restore").with(role("MODERATOR"))).andExpect(status().isForbidden());
+        mvc.perform(delete(BACKUP).with(role("MODERATOR"))).andExpect(status().isForbidden());
+        mvc.perform(post(BACKUP + "/restore").with(role("ADMIN"))).andExpect(status().isAccepted());
+        mvc.perform(delete(BACKUP).with(role("ADMIN"))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void reportsWhatTheUserCanDo() throws Exception {
+        expectAbilities("GUEST", false, false);
+        expectAbilities("MODERATOR", true, false);
+        expectAbilities("ADMIN", true, true);
+    }
+
+    @Test
+    void onlyAdminsChangeFilesInsideWorld() throws Exception {
+        save("world/level.dat", "MODERATOR", 403);
+        save("world/level.dat", "ADMIN", 200);
+        save("server.properties", "MODERATOR", 200);
+        upload("MODERATOR", 403);
+        upload("ADMIN", 200);
+    }
+
+    private void expectAbilities(String role, boolean canCreate, boolean canManage) throws Exception {
+        mvc.perform(get("/api/server/backups").with(role(role)))
+                .andExpect(jsonPath("$.canCreate").value(canCreate))
+                .andExpect(jsonPath("$.canManage").value(canManage));
+    }
+
+    private void save(String path, String role, int expected) throws Exception {
+        mvc.perform(put("/api/server/files/content").param("path", path).with(role(role))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"x\"}"))
+                .andExpect(status().is(expected));
+    }
+
+    private void upload(String role, int expected) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "level.dat", null, new byte[1]);
+        mvc.perform(multipart("/api/server/files/upload").file(file).param("path", "world").with(role(role)))
+                .andExpect(status().is(expected));
+    }
+
+    private static RequestPostProcessor role(String name) {
+        return user(new SecurityUser(new User("t@example.com", "x", "tester", List.of(new Role(1L, name, name)))));
+    }
+}

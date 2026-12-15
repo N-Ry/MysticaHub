@@ -78,6 +78,6 @@
 }
 
 .closeBtn:hover {
-    background: #f3f4f6;
+    background: var(--background-hover);
     color: var(--text);
 }

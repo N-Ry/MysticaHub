@@ -1,0 +1,112 @@
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+            background-color var(--transition),
+            border-color var(--transition),
+            color var(--transition),
+            box-shadow var(--transition),
+            transform var(--transition);
+}
+
+.btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.sm {
+    padding: 7px 14px;
+    font-size: 13px;
+}
+
+/* Primary */
+.primary {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+}
+
+.primary:hover:not(:disabled) {
+    background-color: var(--primary-dark);
+    border-color: var(--primary-dark);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+/* Secondary / Cancel */
+.secondary {
+    background-color: var(--surface);
+    border-color: var(--border);
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.secondary:hover:not(:disabled) {
+    background-color: var(--background-hover);
+    color: var(--text);
+}
+
+/* Danger */
+.danger {
+    background-color: var(--destructive);
+    border-color: var(--destructive);
+    color: var(--on-destructive);
+}
+
+.danger:hover:not(:disabled) {
+    background-color: var(--destructive-dark);
+    border-color: var(--destructive-dark);
+}
+
+/* Ghost (text link) */
+.ghost {
+    padding: 4px 8px;
+    background-color: transparent;
+    color: var(--primary);
+    font-weight: 500;
+}
+
+.ghost:hover:not(:disabled) {
+    background-color: var(--primary-light);
+    color: var(--primary-dark);
+}
+
+/* Close (icon only) */
+.closeBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 6px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 14px;
+    cursor: pointer;
+    transition:
+            background-color var(--transition),
+            color var(--transition);
+}
+
+.closeBtn:hover:not(:disabled) {
+    background: var(--destructive-background);
+    color: var(--destructive);
+}
+
+.closeBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

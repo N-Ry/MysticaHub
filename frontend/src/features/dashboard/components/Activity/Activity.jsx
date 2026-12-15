@@ -1,31 +1,23 @@
-import { useEffect, useMemo, useRef } from "react";
+import {useEffect, useMemo, useRef} from "react";
+import Card from "../../../../components/common/Card/Card.jsx";
+import styles from "./Activity.module.css";
+import {useI18n} from "../../../../i18n/index.js";
 
-const DAY_LABELS = [
-    "Sun",
-    "Mon",
-    "Tue",
-    "Wed",
-    "Thu",
-    "Fri",
-    "Sat"
-];
-
-const MONTH_LABELS = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec"
-];
+const LEVELS = [0, 1, 2, 3, 4];
 
 const DAYS = 7;
+// セル幅(18px) + gap(4px)。Activity.module.css と合わせること
+const WEEK_WIDTH = 22;
+
+// 日曜始まりの曜日名（2023-01-01 は日曜日）
+function getDayLabels(locale) {
+    return Array.from({length: DAYS}, (_, day) =>
+        new Date(2023, 0, 1 + day).toLocaleDateString(locale, {weekday: "short"}));
+}
+
+function cellClass(level) {
+    return `${styles.cell} ${styles[`level${level}`]}`;
+}
 
 // Activity level
 function getActivityLevel(count) {
@@ -45,9 +37,9 @@ function getActivityLevel(count) {
 }
 
 // Date formatter
-function formatDate(date) {
+function formatDate(date, locale) {
     return date.toLocaleDateString(
-        "en-US",
+        locale,
         {
             month: "short",
             day: "numeric",
@@ -118,7 +110,7 @@ function createWeeks(activityData) {
 }
 
 // Create month labels.
-function createMonthLabels(weeks) {
+function createMonthLabels(weeks, locale) {
     const labels = [];
     let previousMonth = null;
 
@@ -132,7 +124,7 @@ function createMonthLabels(weeks) {
             const month = firstValidItem.date.getMonth();
 
             if (month !== previousMonth) {
-                labels.push({weekIndex, label: MONTH_LABELS[month]});
+                labels.push({weekIndex, label: firstValidItem.date.toLocaleDateString(locale, {month: "short"})});
                 previousMonth = month;
             }
         }
@@ -142,8 +134,9 @@ function createMonthLabels(weeks) {
 }
 
 
-function Activity() {
-     // Scroll container
+export default function Activity() {
+    const {t, locale} = useI18n();
+    // Scroll container
     const activityScrollRef = useRef(null);
 
     // Activity data
@@ -153,7 +146,7 @@ function Activity() {
     const weeks = useMemo(() => createWeeks(activityData), [activityData]);
 
     // Month labels
-    const monthLabels = useMemo(() => createMonthLabels(weeks), [weeks]);
+    const monthLabels = useMemo(() => createMonthLabels(weeks, locale), [weeks, locale]);
 
     // Total activities
     const totalActivities = activityData.reduce((total, item) => total + item.count, 0);
@@ -176,94 +169,66 @@ function Activity() {
     }, []);
 
     return (
-        <section className="dashboard-card activity-card">
-            <div className="card-header">
-                <div>
-                    <h2 className="card-title">
-                        Activity
-                    </h2>
-                    <p className="card-description">
-                        Your file activity
-                    </p>
+        <Card
+            title={t("dashboard.activity")}
+            description={t("dashboard.activityDescription")}
+            padded={false}
+            actions={
+                <div className={styles.summary}>
+                    <strong>{totalActivities}</strong>
+                    <span>{t("dashboard.activityYear", {year: currentYear})}</span>
+                </div>
+            }
+        >
+            <div className={styles.chart}>
+                <div className={styles.days}>
+                    {getDayLabels(locale).map((day, index) => (
+                        <span key={day} className={index % 2 === 0 ? styles.hiddenLabel : ""}>
+                            {day}
+                        </span>
+                    ))}
                 </div>
 
-                <div className="activity-summary">
-                    <strong>
-                        {totalActivities}
-                    </strong>
-                    <span>
-                    file activities in {currentYear}
-                </span>
-                </div>
-            </div>
+                <div className={styles.scroll} ref={activityScrollRef}>
+                    <div className={styles.months}>
+                        {monthLabels.map(({weekIndex, label}) => (
+                            <span key={`${label}-${weekIndex}`} style={{left: weekIndex * WEEK_WIDTH}}>
+                                {label}
+                            </span>
+                        ))}
+                    </div>
 
-            <div className="activity-container">
-                <div className="activity-chart">
-                    <div className="activity-body">
+                    <div className={styles.grid}>
+                        {weeks.map((week, weekIndex) => (
+                            <div key={weekIndex} className={styles.week}>
+                                {week.map((item, dayIndex) => {
+                                    if (!item) {
+                                        return <div key={dayIndex} className={`${styles.cell} ${styles.empty}`}/>;
+                                    }
 
-                        <div className="activity-days">
-                            {DAY_LABELS.map((day, index) => (
-                                    <span key={day} className={index % 2 === 0 ? "empty-label" : ""}>
-                                        {day}
-                                    </span>
-                                )
-                            )}
-                        </div>
+                                    const {date, count} = item;
 
-                        <div className="activity-scroll" ref={activityScrollRef}>
-                            <div className="activity-months">
-                                {monthLabels.map(({weekIndex, label}) => (
-                                        <span key={`${label}-${weekIndex}`} style={{left: weekIndex * 22}}>
-                                            {label}
-                                        </span>
-                                    )
-                                )}
+                                    return (
+                                        <div
+                                            key={date.toISOString()}
+                                            className={cellClass(getActivityLevel(count))}
+                                            title={t("dashboard.activityDay", {date: formatDate(date, locale), count})}
+                                        />
+                                    );
+                                })}
                             </div>
-
-                            <div className="activity-grid">
-                                {weeks.map((week, weekIndex) => (
-                                        <div key={weekIndex} className="activity-week">
-                                            {week.map((item, dayIndex) => {
-                                                    if (!item) {
-                                                        return (
-                                                            <div key={dayIndex} className="activity-cell empty"/>
-                                                        );
-                                                    }
-
-                                                    const {date, count} = item;
-
-                                                    return (
-                                                        <div key={date.toISOString()}
-                                                             className={`activity-cell level-${getActivityLevel(count)}`}
-                                                             title={`${formatDate(date)}: ${count} activities`}
-                                                        />
-                                                    );
-                                                }
-                                            )}
-                                        </div>
-                                    )
-                                )}
-                            </div>
-                        </div>
+                        ))}
                     </div>
                 </div>
             </div>
 
-            <div className="activity-legend">
-                <span>
-                    Less
-                </span>
-                <div className="activity-cell level-0" />
-                <div className="activity-cell level-1" />
-                <div className="activity-cell level-2" />
-                <div className="activity-cell level-3" />
-                <div className="activity-cell level-4" />
-                <span>
-                    More
-                </span>
+            <div className={styles.legend}>
+                <span>{t("dashboard.less")}</span>
+                {LEVELS.map((level) => (
+                    <div key={level} className={cellClass(level)}/>
+                ))}
+                <span>{t("dashboard.more")}</span>
             </div>
-        </section>
+        </Card>
     );
 }
-
-export default Activity;

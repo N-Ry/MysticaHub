@@ -2,17 +2,20 @@ package com.github.n_ry.backend.auth.dto;
 
 import com.github.n_ry.backend.user.model.User;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 public record UserResponse(
         Long id,
         String email,
         String username,
         String role,
+        boolean admin,
         boolean enabled,
         boolean locked,
-        LocalDateTime createdAt,
-        LocalDateTime lastLoginAt
+        Instant createdAt,
+        Instant lastLoginAt
 ) {
     public static UserResponse from(User user) {
         return new UserResponse(
@@ -20,10 +23,15 @@ public record UserResponse(
                 user.getEmail(),
                 user.getUsername(),
                 user.getRoles().getFirst().getDisplayName(),
+                user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName())),
                 user.isEnabled(),
                 user.isLocked(),
-                user.getCreatedAt(),
-                user.getLastLoginAt()
+                toInstant(user.getCreatedAt()),
+                toInstant(user.getLastLoginAt())
         );
+    }
+
+    private static Instant toInstant(LocalDateTime utc) {
+        return utc == null ? null : utc.toInstant(ZoneOffset.UTC);
     }
 }

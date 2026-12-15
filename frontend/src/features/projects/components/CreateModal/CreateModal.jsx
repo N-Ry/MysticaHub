@@ -1,8 +1,10 @@
-// src/features/files/components/CreateProjectModal.jsx
 import { useState } from 'react';
 import styles from "./CreateModal.module.css";
+import {Button, CloseButton} from "../../../../components/common/Buttons/Buttons.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
 const CreateModal = ({ isOpen, onClose, onCreate }) => {
+    const {t} = useI18n();
     const [projectName, setProjectName] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -30,33 +32,31 @@ const CreateModal = ({ isOpen, onClose, onCreate }) => {
         <div className={styles.modalBackdrop}>
             <div className={styles.modalContent}>
                 <div className={styles.modalHeader}>
-                    <h3>新規プロジェクト作成</h3>
-                    <button type="button" className={styles.closeBtn} onClick={onClose} disabled={isSubmitting}>
-                        <i className="bi bi-x-lg"></i>
-                    </button>
+                    <h3>{t("projects.createTitle")}</h3>
+                    <CloseButton onClick={onClose} disabled={isSubmitting}/>
                 </div>
 
                 <form onSubmit={handleSubmit} className={styles.modalBody}>
                     <div className="form-group">
-                        <label>プロジェクト名 <span className="text-danger">*</span></label>
+                        <label>{t("projects.name")} <span className="text-danger">*</span></label>
                         <input
                             type="text"
                             className="form-control"
                             value={projectName}
                             onChange={(e) => setProjectName(e.target.value)}
-                            placeholder="例: 新規開発プロジェクト"
+                            placeholder={t("projects.namePlaceholder")}
                             autoFocus
                             required
                         />
                     </div>
 
                     <div className={styles.modalFooter}>
-                        <button type="button" className="btn btn-outline" onClick={onClose} disabled={isSubmitting}>
-                            キャンセル
-                        </button>
-                        <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                            {isSubmitting ? '作成中...' : '作成する'}
-                        </button>
+                        <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+                            {t("common.cancel")}
+                        </Button>
+                        <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting ? t("projects.creating") : t("projects.create")}
+                        </Button>
                     </div>
                 </form>
             </div>

@@ -1,0 +1,75 @@
+.picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.zoom {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.viewport {
+    position: relative;
+    height: clamp(260px, calc(100dvh - 330px), 520px);
+    overflow: hidden;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.moving {
+    cursor: grab;
+}
+
+.moving:active {
+    cursor: grabbing;
+}
+
+.empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 20px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    min-height: 20px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 地図の上ではスクロールできないため、上下に指を置ける場所を残す */
+@media (max-width: 800px) {
+    .viewport {
+        height: 300px;
+    }
+}

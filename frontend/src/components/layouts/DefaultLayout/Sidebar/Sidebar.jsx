@@ -1,13 +1,42 @@
-import { NavLink } from "react-router-dom";
+import {Fragment} from "react";
+import {NavLink} from "react-router-dom";
 
 import StorageIndicator from "./components/StorageIndicator/StorageIndicator.jsx";
 import Logo from "./components/Logo/Logo.jsx";
-
-import styles from "./Sidebar.module.css";
 import CollapseButton from "./components/CollapseButton/CollapseButton.jsx";
 
+import styles from "./Sidebar.module.css";
+import {useAuth} from "../../../../context/AuthContext.jsx";
+import {useI18n} from "../../../../i18n/index.js";
+
+// ナビゲーション定義。labelKey の無いセクションは見出しを表示しない
+const NAV_SECTIONS = [
+    {
+        items: [
+            {to: "/dashboard", icon: "bi-grid", labelKey: "nav.dashboard"},
+            {to: "/files", icon: "bi-folder", labelKey: "nav.files", end: true},
+            {to: "/files/favorite", icon: "bi-star", labelKey: "nav.favorites"},
+        ],
+    },
+    {
+        labelKey: "nav.features",
+        items: [
+            {to: "/server", icon: "bi-hdd-stack", labelKey: "nav.server"},
+            {to: "/#", icon: "bi-database", labelKey: "nav.database"},
+        ],
+    },
+    {
+        labelKey: "nav.system",
+        items: [
+            {to: "/users", icon: "bi-people", labelKey: "nav.users", adminOnly: true},
+            {to: "/settings", icon: "bi-gear", labelKey: "nav.settings"},
+        ],
+    },
+];
 
 export default function Sidebar({onMenuClick, isCollapsed, onMouseEnter, onMouseLeave}) {
+    const {t} = useI18n();
+    const {user} = useAuth();
     return (
         <div onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
             <aside className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : ""}`}>
@@ -16,109 +45,37 @@ export default function Sidebar({onMenuClick, isCollapsed, onMouseEnter, onMouse
                 <Logo isCollapsed={isCollapsed}/>
 
                 {/* Navigation */}
-                <nav className={`${styles.nav}`}>
-                    <NavLink
-                        to="/dashboard"
-                        className={({isActive}) =>
-                            `${styles.link}
-                        ${isActive ? styles.active : ""}`}
-                    >
-                        <i className="bi bi-grid"></i>
-                        <span className={`${styles.text}`}>
-                    Dashboard
-                </span>
-                    </NavLink>
+                <nav className={styles.nav}>
+                    {NAV_SECTIONS.map((section, index) => (
+                        <Fragment key={section.labelKey ?? index}>
+                            {index > 0 && <div className={styles.divider}></div>}
 
-                    <NavLink
-                        to="/files"
-                        className={({isActive}) =>
-                            `${styles.link}
-                        ${isActive ? styles.active : ""}`}
-                    >
-                        <i className="bi bi-folder"></i>
-                        <span className={`${styles.text}`}>
-                    Files
-                </span>
-                    </NavLink>
+                            {section.labelKey && (
+                                <div className={`${styles.label} ${styles.text}`}>
+                                    {t(section.labelKey)}
+                                </div>
+                            )}
 
-                    <NavLink
-                        to="/files/favorite"
-                        className={({isActive}) =>
-                            `${styles.link}
-                        ${isActive ? styles.active : ""}`}
-                    >
-                        <i className="bi bi-star"></i>
-                        <span className={`${styles.text}`}>
-                        Favorites
-                    </span>
-                    </NavLink>
-
-                    <div className={styles.divider}></div>
-
-                    <div className={`${styles.label} ${styles.text}`}>
-                        FEATURES
-                    </div>
-
-                    <NavLink
-                        to="/server"
-                        className={({isActive}) =>
-                            `${styles.link}
-                        ${isActive ? styles.active : ""}`}
-                    >
-                        <i className="bi bi-hdd-stack"></i>
-                        <span className={`${styles.text}`}>
-                        Server
-                    </span>
-                    </NavLink>
-
-                    <NavLink
-                        to="/#"
-                        className={({isActive}) =>
-                            `${styles.link}
-                        ${isActive ? styles.active : ""}`}
-                    >
-                        <i className="bi bi-database"></i>
-                        <span className={`${styles.text}`}>
-                        Database
-                    </span>
-                    </NavLink>
-
-                    <div className={styles.divider}></div>
-
-                    <div className={`${styles.label} ${styles.text}`}>
-                        SYSTEM
-                    </div>
-
-                    <NavLink
-                        to="/users"
-                        className={({isActive}) =>
-                            `${styles.link}
-                        ${isActive ? styles.active : ""}`}
-                    >
-                        <i className="bi bi-grid"></i>
-                        <span className={`${styles.text}`}>
-                    Management Users
-                </span>
-                    </NavLink>
-
-                    <NavLink
-                        to="/settings"
-                        className={({isActive}) =>
-                            `${styles.link}
-                        ${isActive ? styles.active : ""}`}
-                    >
-                        <i className="bi bi-gear"></i>
-                        <span className={`${styles.text}`}>
-                    Settings
-                </span>
-                    </NavLink>
-
+                            {section.items.filter((item) => !item.adminOnly || user?.admin).map((item) => (
+                                <NavLink
+                                    key={item.to}
+                                    to={item.to}
+                                    end={item.end}
+                                    title={isCollapsed ? t(item.labelKey) : undefined}
+                                    className={({isActive}) => `${styles.link} ${isActive ? styles.active : ""}`}
+                                >
+                                    <i className={`bi ${item.icon}`}></i>
+                                    <span className={styles.text}>
+                                        {t(item.labelKey)}
+                                    </span>
+                                </NavLink>
+                            ))}
+                        </Fragment>
+                    ))}
                 </nav>
 
                 {/* Storage */}
-                <StorageIndicator
-                    isCollapsed={isCollapsed}
-                />
+                <StorageIndicator isCollapsed={isCollapsed}/>
 
                 {/* Collapse */}
                 <CollapseButton

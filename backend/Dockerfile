@@ -6,7 +6,10 @@ WORKDIR /app
 COPY gradlew .
 COPY gradle gradle
 COPY build.gradle settings.gradle ./
-# ※ 権限付与が必要な場合を考慮
+
+RUN sed -i 's/\r$//' gradlew
+
+# 権限付与が必要な場合を考慮
 RUN chmod +x ./gradlew
 RUN ./gradlew dependencies --no-daemon || true
 
@@ -21,9 +24,8 @@ WORKDIR /app
 # spring boot
 COPY --from=builder /app/build/libs/*.jar app.jar
 
-# minecraft
+# minecraft（server.jar は docker-compose.yml でマウントする）
 RUN mkdir -p /app/minecraft
-COPY minecraft/server.jar /app/minecraft/server.jar
 
 # server-data
 VOLUME /app/minecraft/data

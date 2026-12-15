@@ -1,6 +1,7 @@
 package com.github.n_ry.backend.minecraft_server.controller;
 
 import com.github.n_ry.backend.minecraft_server.service.MinecraftServerService;
+import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,15 +12,17 @@ import java.util.Map;
 @RequestMapping("/api/server")
 public class MinecraftServerController {
     private final MinecraftServerService serverService;
+    private final WorldTaskRunner taskRunner;
 
-    public MinecraftServerController(MinecraftServerService serverService) {
+    public MinecraftServerController(MinecraftServerService serverService, WorldTaskRunner taskRunner) {
         this.serverService = serverService;
+        this.taskRunner = taskRunner;
     }
 
     @GetMapping("/status")
     public ResponseEntity<Map<String, Object>> getStatus() {
         String status = serverService.getDetailedStatus(); 
-        return ResponseEntity.ok(Map.of("status", status));
+        return ResponseEntity.ok(Map.of("status", status, "operation", taskRunner.getOperation()));
     }
 
     @GetMapping("/logs")

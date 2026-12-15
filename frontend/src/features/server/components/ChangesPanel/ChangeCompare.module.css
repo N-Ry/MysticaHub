@@ -1,0 +1,90 @@
+.compare {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+}
+
+/* 縦長の範囲でも、高さが 420px を超えないようにする */
+.view {
+    position: relative;
+    width: min(100%, calc(420px * var(--ratio)));
+    aspect-ratio: var(--ratio);
+    align-self: center;
+    overflow: hidden;
+    background: var(--surface-muted);
+    border-radius: var(--radius-sm);
+}
+
+.view img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+}
+
+.range {
+    position: absolute;
+    border: 2px dashed #ffffff;
+    outline: 1px solid rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+}
+
+.divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.before,
+.after {
+    position: absolute;
+    top: 8px;
+    padding: 2px 8px;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.65);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.before {
+    left: 8px;
+}
+
+.after {
+    right: 8px;
+}
+
+/* つまみが画像の境目の真下に来るよう、画像と同じ幅にする */
+.slider {
+    width: min(100%, calc(420px * var(--ratio)));
+    align-self: center;
+    accent-color: var(--primary);
+}
+
+.highlight {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    color: var(--text);
+    font-size: 14px;
+}
+
+.highlight input {
+    accent-color: var(--primary);
+}
+
+.note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+}

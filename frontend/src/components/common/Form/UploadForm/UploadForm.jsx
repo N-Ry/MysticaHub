@@ -1,8 +1,10 @@
 import styles from "./UploadForm.module.css"
 
 import {useState} from "react";
+import {useI18n} from "../../../../i18n/index.js";
 
-export default function UploadForm({onFileSelected, validator, hint}) {
+export default function UploadForm({onFileSelected, validator, hint, accept}) {
+    const {t} = useI18n();
     const [isDragging, setIsDragging] = useState(false);
 
     const handleDrop = (event) => {
@@ -41,8 +43,8 @@ export default function UploadForm({onFileSelected, validator, hint}) {
         >
             <i className={`${styles.icon} bi bi-cloud-arrow-up`}></i>
             <p>
-                ファイルをドラッグ＆ドロップするか、
-                <br/>クリックして選択してください
+                {t("upload.dropHere")}
+                <br/>{t("upload.orClick")}
             </p>
             <p className={styles.hint}>
                 {hint}
@@ -50,7 +52,7 @@ export default function UploadForm({onFileSelected, validator, hint}) {
             <input
                 type="file"
                 className={styles.hiddenInput}
-                accept="image/jpeg, image/png, image/gif, image/webp, application/pdf, .gltf, .glb"
+                accept={accept}
                 onChange={handleFileChange}
             />
         </div>

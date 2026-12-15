@@ -2,6 +2,10 @@
   --background: #ffffff;
   --background-hover: #f3f4f6;
 
+  --surface: #ffffff;
+  --surface-muted: #f9fafb;
+  --page-background: #f7faf8;
+
   --primary: #198754;
   --primary-dark: #146c43;
   --primary-light: #e9f7ef;
@@ -17,14 +21,79 @@
 
   --transition: 0.2s ease;
 
-  --border: #e4e9e6;
+  --border: #d1d6d3;
 
   --sidebar-width: 240px;
   --topbar-height: 64px;
 
-  --destructive: #dc2626;
-  --card: #ffffff;
-  --radius: 12px;
+  --destructive: #cc2828;
+  --destructive-dark: #a51f1f;
+  --destructive-background: #fef2f2;
+
+  --warning: #d97706;
+  --warning-background: #fef3c7;
+
+  --neutral: #6b7280;
+  --neutral-background: #f3f4f6;
+
+  /* primary / destructive の塗りの上に置く文字色 */
+  --on-primary: #ffffff;
+  --on-destructive: #ffffff;
+
+  --border-subtle: #e5e7eb;
+
+  --scrollbar: #cbd8cf;
+  --scrollbar-hover: #aebeb3;
+
+  --activity-0: #e8eee9;
+  --activity-1: #c6e6ce;
+  --activity-2: #91cf9f;
+  --activity-3: #55b86b;
+  --activity-4: #238b3a;
+}
+
+/* 属性の切り替えは utils/theme.js が行う */
+[data-bs-theme="dark"] {
+  --background: #18201c;
+  --background-hover: #26302b;
+
+  --surface: #18201c;
+  --surface-muted: #1e2823;
+  --page-background: #101613;
+
+  --primary: #4cc38a;
+  --primary-dark: #6fd3a3;
+  --primary-light: #1b3a2b;
+
+  --text: #e3ebe6;
+  --text-light: #9dada4;
+  --text-secondary: #a3b0a9;
+  --text-muted: #7f8d85;
+
+  --border: #38453e;
+  --border-subtle: #2c3832;
+
+  --destructive: #f87171;
+  --destructive-dark: #fca5a5;
+  --destructive-background: #3b1d1f;
+
+  --warning: #fbbf24;
+  --warning-background: #3a2c10;
+
+  --neutral: #a3b0a9;
+  --neutral-background: #2a3530;
+
+  --on-primary: #0c1f15;
+  --on-destructive: #2a0d0d;
+
+  --scrollbar: #3d4b44;
+  --scrollbar-hover: #55655c;
+
+  --activity-0: #26302b;
+  --activity-1: #1d4d33;
+  --activity-2: #28734a;
+  --activity-3: #369a63;
+  --activity-4: #4cc38a;
 }
 
 *,
@@ -48,7 +117,7 @@ body,
 body {
   color: var(--text);
 
-  background: #f7faf8;
+  background: var(--page-background);
 
   font-family:
           -apple-system,

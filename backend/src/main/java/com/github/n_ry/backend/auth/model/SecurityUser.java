@@ -41,4 +41,9 @@ public class SecurityUser implements UserDetails {
     public boolean isEnabled() {
         return user.isEnabled();
     }
+
+    @Override
+    public boolean isAccountNonLocked() {
+        return !user.isLocked();
+    }
 }

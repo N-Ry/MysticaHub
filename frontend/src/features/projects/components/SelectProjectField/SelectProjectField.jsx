@@ -1,8 +1,10 @@
 import styles from "./SelectProjectField.module.css";
 import {useState} from "react";
 import SelectModal from "../SelectModal/SelectModal.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
 export default function SelectProjectField({children, onSelect, value}) {
+    const {t} = useI18n();
     const [isProjectModalOpen, setIsProjectModalOpen] = useState(false); //[cite: 5]
 
     const handleProjectSelect = (project) => {
@@ -35,7 +37,7 @@ export default function SelectProjectField({children, onSelect, value}) {
                         </span>
                     ) : (
                         <span className="text-secondary">
-                            プロジェクトを選択してください...
+                            {t("projects.selectPlaceholder")}
                         </span>
                     )}
 
@@ -44,7 +46,7 @@ export default function SelectProjectField({children, onSelect, value}) {
                             <i
                                 className={`bi bi-x ${styles.clearIcon}`}
                                 onClick={handleClear}
-                                title="クリア"
+                                title={t("projects.clear")}
                             ></i>
                         )}
                         <i className="bi bi-chevron-down"></i>

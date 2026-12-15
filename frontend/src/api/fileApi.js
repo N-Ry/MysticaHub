@@ -8,7 +8,8 @@ export const uploadFile = async (file, settings) => {
         name: settings.name,
         projectId: settings.projectId,
         version: settings.version,
-        tags: settings.tags.join(","),
+        // tags は react-select の {value, label} 形式
+        tags: settings.tags.map((tag) => tag.value).join(","),
         comment: settings.comment,
         isPublic: settings.isPublic
     }
@@ -31,7 +32,7 @@ export const uploadFile = async (file, settings) => {
         throw new Error(data.error || "Failed to upload the file.")
     }
 
-    return data.catch(() => ({}));
+    return data;
 };
 
 export const getFiles = async (
@@ -99,4 +100,68 @@ export const getSuggestions = async (prefix) => {
     }
 
     return data;
+};
+
+// エラー表示側（getFriendlyErrorMessage）で判別できるように status を付与する
+function createHttpError(response, message) {
+    const error = new Error(message);
+    error.status = response.status;
+    return error;
+}
+
+export const getFile = async (id, signal) => {
+    const response = await fetch(`/api/storage/files/${id}`, {
+        method: "GET",
+        credentials: "include",
+        signal,
+    });
+
+    // 404 等は本文が空のため、JSON として読む前に判定する
+    if (!response.ok) {
+        throw createHttpError(response, "Failed to fetch the file.");
+    }
+
+    return response.json();
+};
+
+export const updateFile = async (id, {name, tags, version, isPublic, comment}) => {
+    const response = await fetch(`/api/storage/files/${id}`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({name, tags, version, isPublic, comment}),
+    });
+
+    if (!response.ok) {
+        throw createHttpError(response, "Failed to update the file.");
+    }
+
+    return response.json();
+};
+
+export const deleteFile = async (id) => {
+    const response = await fetch(`/api/storage/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+    });
+
+    if (!response.ok) {
+        throw createHttpError(response, "Failed to delete the file.");
+    }
+};
+
+export const downloadFile = async (id, signal) => {
+    const response = await fetch(`/api/storage/download/${id}`, {
+        method: "GET",
+        credentials: "include",
+        signal,
+    });
+
+    if (!response.ok) {
+        throw createHttpError(response, "Failed to download the file.");
+    }
+
+    return response.blob();
 };

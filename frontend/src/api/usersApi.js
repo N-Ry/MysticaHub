@@ -12,3 +12,19 @@ export async function getUsers(page = 0, size = 10) {
 
     return data;
 }
+
+// action: "enable" | "lock" | "unlock"。更新後のユーザーを返す
+export async function changeUserStatus(id, action) {
+    const response = await fetch(`/api/user/${id}/${action}`, {
+            method: "POST",
+            credentials: "include",
+    });
+
+    if (!response.ok) {
+        const error = new Error("Failed to change the user status.");
+        error.status = response.status;
+        throw error;
+    }
+
+    return response.json();
+}

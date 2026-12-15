@@ -1,85 +1,64 @@
-import { useState } from 'react';
+import {useState} from "react";
+import Page from "../../components/layouts/Page/Page.jsx";
+import {Button} from "../../components/common/Buttons/Buttons.jsx";
+import {SuccessModal} from "../../components/common/Modal/Modals.jsx";
+import UploadSection from "./components/UploadSection/UploadSection.jsx";
+import FileList from "./components/FileList/FileList.jsx";
 import styles from "./Files.module.css";
-import UploadSection from './components/UploadSection/UploadSection.jsx';
-import FileList from './components/FileList/FileList.jsx';
-import SuccessModal from "../../components/common/Modal/SuccessModal/SuccessModal.jsx";
-import Title from "../../components/layouts/Title/Title.jsx";
-import {useError} from "../../context/ErrorContext.jsx";
-import {Helmet} from "react-helmet-async";
+import {useI18n} from "../../i18n/index.js";
 
 export default function Files() {
-    const [isSuccessModalVisible, setSuccessModalVisible] = useState(false);
+    const {t, tRich} = useI18n();
     const [isUploadSectionVisible, setUploadSectionVisible] = useState(false);
-
     const [uploadedFileMetadata, setUploadedFileMetadata] = useState(null);
     const [refreshKey, setRefreshKey] = useState(0);
 
     // ファイルアップロード成功時に呼び出されるハンドラー
     const handleFileUploadSuccess = (metadata) => {
         setUploadedFileMetadata(metadata);
-        setSuccessModalVisible(true);
-        setRefreshKey(prev => prev + 1);
+        setRefreshKey((prev) => prev + 1);
     };
 
     const handleCloseSuccessModal = () => {
-        setSuccessModalVisible(false);
         setUploadedFileMetadata(null);
     };
 
     return (
-        <div className={styles.container}>
-            <Helmet>
-                <title>Files | MysticaHub</title>
-            </Helmet>
-
-            <div className={styles.header}>
-                <Title subtitle={"View and manage your files."}>
-                    Files
-                </Title>
-
-                <button
-                    type="button"
-                    className={`${styles.uploadToggle} ${isUploadSectionVisible ? styles.uploadToggleActive : ""}`}
-                    onClick={() => setUploadSectionVisible(!isUploadSectionVisible)}
+        <Page
+            title={t("files.title")}
+            subtitle={t("files.subtitle")}
+            actions={
+                <Button
+                    className={styles.uploadToggle}
+                    aria-expanded={isUploadSectionVisible}
+                    onClick={() => setUploadSectionVisible((prev) => !prev)}
                 >
-                    <span className={styles.uploadToggleIcon}>
-                        <i className={`bi ${isUploadSectionVisible ? "bi-chevron-up" : "bi-cloud-arrow-up"}`}/>
-                    </span>
-                    <span className={styles.uploadToggleText}>
-                        {isUploadSectionVisible ? "Close" : "Upload"}
-                    </span>
-                </button>
-            </div>
-
-            <div className={`${styles.uploadSectionWrapper} ${isUploadSectionVisible ? styles.uploadSectionVisible : ""}`}>
-                <div className={styles.uploadSection}>
-                    <UploadSection
-                        onFileUpload={handleFileUploadSuccess}
-                    />
+                    <i className={`bi ${isUploadSectionVisible ? "bi-chevron-up" : "bi-cloud-arrow-up"}`}></i>
+                    {isUploadSectionVisible ? t("common.close") : t("common.upload")}
+                </Button>
+            }
+        >
+            <div
+                className={`${styles.uploadWrapper} ${isUploadSectionVisible ? styles.uploadVisible : ""}`}
+                inert={!isUploadSectionVisible}
+            >
+                <div className={styles.uploadInner}>
+                    <UploadSection onFileUpload={handleFileUploadSuccess}/>
                 </div>
             </div>
 
-            <FileList
-                refreshKey={refreshKey}
-            />
+            <FileList refreshKey={refreshKey}/>
 
             <SuccessModal
-                title={"アップロード完了"}
-                isOpen={isSuccessModalVisible}
-                onClose={handleCloseSuccessModal}
-                actions={
-                    <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={handleCloseSuccessModal}
-                        style={{ width: '100%', marginTop: '16px' }}
-                    >
-                        確認して一覧へ戻る
-                    </button>
-                }
+                title={t("files.uploadedTitle")}
+                isOpen={uploadedFileMetadata !== null}
+                onAction={handleCloseSuccessModal}
+                actionButtonText={t("files.uploadedAction")}
             >
-                ファイル「<strong>{uploadedFileMetadata?.name || '不明なファイル'}</strong>」を保存しました。
+                {tRich("files.uploadedMessage", {
+                    name: <strong key="name">{uploadedFileMetadata?.name || t("files.unknownFile")}</strong>,
+                })}
             </SuccessModal>
-        </div>
+        </Page>
     );
 }

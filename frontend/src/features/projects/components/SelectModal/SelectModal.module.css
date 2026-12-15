@@ -13,7 +13,7 @@
 }
 
 .modalContent {
-    background: #ffffff;
+    background: var(--surface);
     width: 100%;
     max-width: 600px;
     border-radius: var(--radius-lg);
@@ -50,7 +50,7 @@
     border-bottom: 1px solid var(--border);
     display: flex;
     gap: 12px;
-    background-color: #f9fafb;
+    background-color: var(--surface-muted);
 }
 
 .searchBox {
@@ -82,7 +82,7 @@
     padding: 8px 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background-color: white;
+    background-color: var(--surface);
     color: var(--text);
     outline: none;
 }
@@ -101,7 +101,7 @@
 
 .projectItem {
     padding: 16px 24px;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--background-hover);
     display: flex;
     justify-content: space-between;
     align-items: center;

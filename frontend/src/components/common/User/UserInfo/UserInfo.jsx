@@ -1,14 +1,16 @@
 import styles from "./UserInfo.module.css";
 import Avatar from "../Avatar/Avatar.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
 export default function UserInfo({user, withAvatar = true}) {
+    const {t} = useI18n();
     const info = () => {
         if (user === null) {
             return (
                 {
                     icon: "?",
-                    name: "Unknown",
-                    id: "unknown"
+                    name: t("common.unknown"),
+                    email: "-"
                 }
             )
         } else {
@@ -16,7 +18,7 @@ export default function UserInfo({user, withAvatar = true}) {
                 {
                     icon: user?.username.charAt(0).toUpperCase(),
                     name: user?.username,
-                    id: user?.id
+                    email: user?.email
                 }
             )
         }
@@ -31,7 +33,7 @@ export default function UserInfo({user, withAvatar = true}) {
                     {info().name}
                 </span>
                 <span className={styles.username}>
-                    @{info().id}
+                    {info().email}
                 </span>
             </div>
         </div>

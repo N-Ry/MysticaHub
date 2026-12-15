@@ -1,38 +1,20 @@
-import styles from "./StatusBadge.module.css"
+import Badge from "../../Badge/Badge.jsx";
+import {useI18n} from "../../../../i18n/index.js";
+
+const STATUS = {
+    enabled: {labelKey: "users.active", variant: "success"},
+    locked: {labelKey: "users.locked", variant: "danger"},
+    pending: {labelKey: "users.pending", variant: "warning"},
+};
 
 export default function StatusBadge({status}) {
-    const locked = () => {
-        return (
-            <span className={`${styles.badge} ${styles.locked}`}>
-                Locked
-            </span>
-        )
-    }
+    const {t} = useI18n();
+    const view = STATUS[status];
+    if (!view) return null;
 
-    const enabled = () => {
-        return (
-            <span className={`${styles.badge} ${styles.active}`}>
-                Active
-            </span>
-        )
-    }
-
-    const disabled = () => {
-        return (
-            <span className={`${styles.badge} ${styles.disabled}`}>
-                Disabled
-            </span>
-        )
-    }
-
-    switch (status) {
-        case "enabled":
-            return enabled();
-        case "locked":
-            return locked();
-        case "disabled":
-            return disabled();
-        default:
-            return ""
-    }
+    return (
+        <Badge variant={view.variant}>
+            {t(view.labelKey)}
+        </Badge>
+    );
 }

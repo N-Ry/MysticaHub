@@ -1,0 +1,51 @@
+package com.github.n_ry.backend.storage.dto;
+
+import com.github.n_ry.backend.auth.model.SecurityUser;
+import com.github.n_ry.backend.project.model.Project;
+import com.github.n_ry.backend.storage.model.FileMetadata;
+import com.github.n_ry.backend.storage.service.FileAccessPolicy;
+import com.github.n_ry.backend.user.model.User;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * ファイル情報のレスポンス（一覧・詳細・アップロード共通）。
+ * エンティティを直接返すとパスワードハッシュや Discord の URL まで含まれるため、必要な項目だけに絞る。
+ */
+public record FileResponse(
+        Long id,
+        String name,
+        String mimeType,
+        Long size,
+        LocalDateTime uploadedAt,
+        Boolean isPublic,
+        Integer version,
+        List<String> tags,
+        String comment,
+        String projectName,
+        Uploader user,
+        boolean editable    // リクエストしたユーザーが編集できるか
+) {
+    public record Uploader(Long id, String username, String email) {}
+
+    public static FileResponse from(FileMetadata file, SecurityUser currentUser) {
+        Project project = file.getProject();
+        User user = file.getUser();
+
+        return new FileResponse(
+                file.getId(),
+                file.getName(),
+                file.getMimeType(),
+                file.getSize(),
+                file.getUploadedAt(),
+                file.getIsPublic(),
+                file.getVersion(),
+                file.getTags(),
+                file.getComment(),
+                project == null ? null : project.getName(),
+                user == null ? null : new Uploader(user.getId(), user.getUsername(), user.getEmail()),
+                FileAccessPolicy.canEdit(file, currentUser)
+        );
+    }
+}

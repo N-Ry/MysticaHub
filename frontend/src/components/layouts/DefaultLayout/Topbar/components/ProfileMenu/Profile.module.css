@@ -12,13 +12,13 @@
 
 .profile > i {
     margin-left: 4px;
-    color: #6b7280;
+    color: var(--text-secondary);
     font-size: 12px;
     transition: transform 0.2s;
 }
 
 .profile:hover {
-    background: #f3f4f6;
+    background: var(--background-hover);
 }
 
 .dropdown {
@@ -33,8 +33,8 @@
     justify-content: center;
     flex-shrink: 0;
     border-radius: 50%;
-    background: green;
-    color: #ffffff;
+    background: var(--primary);
+    color: var(--on-primary);
     font-size: 14px;
     font-weight: 600;
 }
@@ -55,14 +55,14 @@
 }
 
 .name {
-    color: #1f2937;
+    color: var(--text);
     font-size: 14px;
     font-weight: 600;
     line-height: 1.4;
 }
 
 .role {
-    color: #9ca3af;
+    color: var(--text-muted);
     font-size: 12px;
     line-height: 1.4;
 }
@@ -73,8 +73,8 @@
     right: 0;
     width: 260px;
     padding: 8px;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
     border-radius: 12px;
     box-shadow:
             0 10px 25px rgba(0, 0, 0, 0.08),
@@ -102,7 +102,7 @@
 }
 
 .menuName {
-    color: #1f2937;
+    color: var(--text);
     font-size: 14px;
     font-weight: 600;
 }
@@ -111,7 +111,7 @@
     max-width: 170px;
     margin-top: 2px;
     overflow: hidden;
-    color: #9ca3af;
+    color: var(--text-muted);
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -120,7 +120,7 @@
 .menuDivider {
     height: 1px;
     margin: 6px 4px;
-    background: #e5e7eb;
+    background: var(--border-subtle);
 }
 
 .menuItem {
@@ -133,7 +133,7 @@
     border-radius: 8px;
     background: transparent;
     text-decoration: none;
-    color: #374151;
+    color: var(--text);
     font-size: 14px;
     text-align: left;
     cursor: pointer;
@@ -145,15 +145,15 @@
 .menuItem i {
     width: 18px;
     flex-shrink: 0;
-    color: #6b7280;
+    color: var(--text-secondary);
     font-size: 16px;
     text-align: center;
     transition: color 0.15s;
 }
 
 .menuItem:hover {
-    background: #f3f4f6;
-    color: #198754;
+    background: var(--background-hover);
+    color: var(--primary);
 }
 
 .menuItem:hover i {
@@ -162,20 +162,20 @@
 
 .logout {
     composes: menuItem;
-    color: #dc3545;
+    color: var(--destructive);
 }
 
 .logout i {
-    color: #dc3545;
+    color: var(--destructive);
 }
 
 .logout:hover {
-    background: #fff1f2;
-    color: #dc3545;
+    background: var(--destructive-background);
+    color: var(--destructive);
 }
 
 .logout:hover i {
-    color: #dc3545;
+    color: var(--destructive);
 }
 
 

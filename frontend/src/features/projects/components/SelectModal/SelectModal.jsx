@@ -1,8 +1,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import styles from './SelectModal.module.css';
 import CreateModal from "../CreateModal/CreateModal.jsx";
+import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
 const SelectModal = ({ isOpen, onClose, onSelect }) => {
+    const {t} = useI18n();
     const [searchQuery, setSearchQuery] = useState('');
     const [sortOrder, setSortOrder] = useState('desc'); // 'asc' or 'desc'
     const [projects, setProjects] = useState([]);
@@ -61,7 +64,7 @@ const SelectModal = ({ isOpen, onClose, onSelect }) => {
 
                 {/* Header */}
                 <div className={styles.modalHeader}>
-                    <h3>プロジェクトを選択</h3>
+                    <h3>{t("projects.select")}</h3>
                     <button type="button" className={styles.closeBtn} onClick={onClose}>
                         <i className="bi bi-x-lg"></i>
                     </button>
@@ -73,7 +76,7 @@ const SelectModal = ({ isOpen, onClose, onSelect }) => {
                         <i className="bi bi-search"></i>
                         <input
                             type="text"
-                            placeholder="プロジェクト名で検索..."
+                            placeholder={t("projects.search")}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -84,22 +87,22 @@ const SelectModal = ({ isOpen, onClose, onSelect }) => {
                         value={sortOrder}
                         onChange={(e) => setSortOrder(e.target.value)}
                     >
-                        <option value="desc">作成日が新しい順</option>
-                        <option value="asc">作成日が古い順</option>
+                        <option value="desc">{t("projects.newest")}</option>
+                        <option value="asc">{t("projects.oldest")}</option>
                     </select>
 
-                    <button type="button" className="btn btn-outline" onClick={handleCreateNew}>
+                    <Button variant="secondary" onClick={handleCreateNew}>
                         <i className="bi bi-plus-lg"></i>
-                        新規作成
-                    </button>
+                        {t("projects.new")}
+                    </Button>
                 </div>
 
                 {/* List */}
                 <div className={styles.listArea}>
                     {isLoading ? (
-                        <div className={styles.emptyState}>Loading...</div>
+                        <div className={styles.emptyState}>{t("common.loading")}</div>
                     ) : filteredAndSortedProjects.length === 0 ? (
-                        <div className={styles.emptyState}>該当するプロジェクトがありません</div>
+                        <div className={styles.emptyState}>{t("projects.empty")}</div>
                     ) : (
                         <ul className={styles.projectList}>
                             {filteredAndSortedProjects.map(project => (

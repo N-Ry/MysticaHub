@@ -1,3 +1,16 @@
+.languageSelect {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 200;
+    padding: 6px 10px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+}
+
 .wrapper {
     display: flex;
     justify-content: center;
@@ -336,7 +349,7 @@
 }
 
 .btnSecondary:hover {
-    background-color: #e2e8f0;
+    background-color: var(--background-hover);
 }
 
 .btnSecondary:active {
@@ -346,14 +359,14 @@
 .btnPrimary {
     flex: 1;
     background-color: var(--primary);
-    color: #fff;
+    color: var(--on-primary);
     border: none;
     border-radius: 40px;
     padding: 18px;
     font-size: 15px;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 6px 16px rgba(0, 119, 255, 0.25);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 25%, transparent);
     transition:
             background-color 0.2s ease,
             transform 0.1s ease;

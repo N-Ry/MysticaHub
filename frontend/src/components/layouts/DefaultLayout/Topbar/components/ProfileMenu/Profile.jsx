@@ -3,8 +3,10 @@ import {useAuth} from "../../../../../../context/AuthContext.jsx";
 import {NavLink, useNavigate} from "react-router-dom";
 
 import styles from "./Profile.module.css"
+import {useI18n} from "../../../../../../i18n/index.js";
 
 export default function Profile() {
+    const {t} = useI18n();
     const { user, logout } = useAuth();
     const navigate = useNavigate();
 
@@ -96,18 +98,18 @@ export default function Profile() {
                     >
                         <i className="bi bi-person"></i>
                         <span>
-                            Profile
+                            {t("topbar.profile")}
                         </span>
                     </NavLink>
 
                     <NavLink
-                        to="/users"
+                        to="/settings"
                         className={styles.menuItem}
                         onClick={toggleProfileMenu}
                     >
                         <i className="bi bi-gear"></i>
                         <span>
-                            Settings
+                            {t("settings.title")}
                         </span>
                     </NavLink>
 
@@ -118,7 +120,7 @@ export default function Profile() {
                         onClick={handleLogout}>
 
                         <i className="bi bi-box-arrow-right"></i>
-                        <span>Logout</span>
+                        <span>{t("topbar.logout")}</span>
                     </button>
                 </div>
             )}

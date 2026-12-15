@@ -1,5 +1,4 @@
-import {useState, useEffect, useRef} from 'react';
-import Editor from '@monaco-editor/react';
+import {useState, useEffect} from 'react';
 import styles from './FileManager.module.css';
 import { useError } from "../../../../context/ErrorContext.jsx"
 import {
@@ -12,26 +11,28 @@ import {
 } from '../../../../api/serverApi';
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
+import FileEditorModal from "../../../../components/common/Modal/FileEditor/FileEditor.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
 export default function FileManager() {
+    const {t, tRich} = useI18n();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
 
     const [currentPath, setCurrentPath] = useState(['root']);
     const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(false);
-    const [isUploading, setIsUploading] = useState(false);
+    const [isUploading, setUploading] = useState(false);
 
     const [isEditorOpen, setIsEditorOpen] = useState(false);
     const [editingFile, setEditingFile] = useState(null);
     const [fileContent, setFileContent] = useState('');
     const [isSaving, setIsSaving] = useState(false);
 
-    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [isDeleteModalOpen, setDeleteModalOpen] = useState(false);
     const [targetFileToDelete, setTargetFileToDelete] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
-
-    const fileInputRef = useRef(null);
 
     const getPathString = (pathArray) => {
         return pathArray.slice(1).join('/');
@@ -63,6 +64,10 @@ export default function FileManager() {
         loadFiles(newPath);
     };
 
+    const handleReload = () => {
+        loadFiles(currentPath);
+    }
+
     const handleEditClick = async (file) => {
         const fullPathArray = [...currentPath, file.name];
         const filePathStr = getPathString(fullPathArray);
@@ -80,6 +85,7 @@ export default function FileManager() {
         setIsSaving(true);
         try {
             await saveFileContent(editingFile, fileContent);
+            showSuccess(t("fileManager.saved", {name: editingFile}))
             setIsEditorOpen(false);
         } catch (error) {
             showError(getFriendlyErrorMessage(error))
@@ -94,20 +100,20 @@ export default function FileManager() {
         window.open(getDownloadUrl(getPathString(fullPathArray)), '_blank');
     };
 
-    const handleFileChange = async (e) => {
+    const handleFileUpload = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
 
-        setIsUploading(true);
+        setUploading(true);
         try {
             const pathStr = getPathString(currentPath);
             await uploadFile(pathStr, file);
-            showSuccess(`"${file.name}" をアップロードしました`);
+            showSuccess(t("fileManager.uploaded", {name: file.name}));
             loadFiles(currentPath); // 一覧を再読み込み
         } catch (error) {
             showError(getFriendlyErrorMessage(error));
         } finally {
-            setIsUploading(false);
+            setUploading(false);
             e.target.value = '';
         }
     };
@@ -119,7 +125,7 @@ export default function FileManager() {
             name: file.name,
             path: getPathString(fullPathArray)
         });
-        setIsDeleteModalOpen(true);
+        setDeleteModalOpen(true);
     };
 
     const confirmDelete = async () => {
@@ -127,8 +133,8 @@ export default function FileManager() {
         setIsDeleting(true);
         try {
             await deleteFile(targetFileToDelete.path);
-            showSuccess(`"${targetFileToDelete.name}" を削除しました`);
-            setIsDeleteModalOpen(false);
+            showSuccess(t("files.deleted", {name: targetFileToDelete.name}));
+            setDeleteModalOpen(false);
             setTargetFileToDelete(null);
             loadFiles(currentPath);
         } catch (error) {
@@ -136,15 +142,6 @@ export default function FileManager() {
         } finally {
             setIsDeleting(false);
         }
-    };
-
-    const getLanguage = (fileName) => {
-        if (!fileName) return 'plaintext';
-        if (fileName.endsWith('.json')) return 'json';
-        if (fileName.endsWith('.yml') || fileName.endsWith('.yaml')) return 'yaml';
-        if (fileName.endsWith('.properties')) return 'ini';
-        if (fileName.endsWith('.js')) return 'javascript';
-        return 'plaintext';
     };
 
     useEffect(() => {
@@ -170,18 +167,23 @@ export default function FileManager() {
                     <button className={styles.toolBtn}>
                         <i className="bi bi-folder-plus"></i>
                     </button>
-                    <input
-                        type="file"
-                        ref={fileInputRef}
-                        onChange={handleFileChange}
-                        style={{ display: 'none' }}
-                    />
+                    <label
+                        className={`${styles.toolBtn} ${isUploading ? styles.disabled : ''}`}
+                        style={{ cursor: isUploading ? 'not-allowed' : 'pointer' }}
+                    >
+                        <input
+                            type="file"
+                            onChange={handleFileUpload}
+                            disabled={isUploading}
+                            style={{ display: 'none' }}
+                        />
+                        <i className="bi bi-upload"></i>
+                    </label>
                     <button
                         className={styles.toolBtn}
-                        onClick={() => fileInputRef.current.click()}
-                        disabled={isUploading}
+                        onClick={handleReload}
                     >
-                        <i className="bi bi-upload"></i>
+                        <i className="bi bi-arrow-clockwise"></i>
                     </button>
                 </div>
             </div>
@@ -192,13 +194,13 @@ export default function FileManager() {
                     <thead>
                         <tr>
                             <th className={styles.colName}>
-                                Name
+                                {t("fileManager.name")}
                             </th>
                             <th className={styles.colSize}>
-                                Size
+                                {t("fileManager.size")}
                             </th>
                             <th className={styles.colModified}>
-                                Last Modified
+                                {t("fileManager.modified")}
                             </th>
                             <th className={styles.colActions}></th>
                         </tr>
@@ -217,7 +219,7 @@ export default function FileManager() {
 
                     {loading && (
                         <tr>
-                            <td colSpan="4" className={styles.loadingCell}>Loading...</td>
+                            <td colSpan="4" className={styles.loadingCell}>{t("common.loading")}</td>
                         </tr>
                     )}
 
@@ -248,21 +250,21 @@ export default function FileManager() {
                                     <div className={styles.actionButtons}>
                                         <button
                                             className={styles.iconBtn}
-                                            title="Edit"
+                                            title={t("common.edit")}
                                             onClick={(e) => { e.stopPropagation(); handleEditClick(file); }}
                                         >
                                             <i className="bi bi-pencil"></i>
                                         </button>
                                         <button
                                             className={styles.iconBtn}
-                                            title="Download"
+                                            title={t("common.download")}
                                             onClick={(e) => handleDownload(e, file.name)}
                                         >
                                             <i className="bi bi-download"></i>
                                         </button>
                                         <button
                                             className={styles.deleteIconBtn}
-                                            title="Delete"
+                                            title={t("common.delete")}
                                             onClick={(e) => handleDeleteClick(e, file)}
                                         >
                                             <i className="bi bi-trash"></i>
@@ -277,60 +279,33 @@ export default function FileManager() {
             </div>
 
             {/* 削除確認モーダル */}
-            {isDeleteModalOpen && (
-                <div className={styles.modalOverlay}>
-                    <div className={styles.confirmModalContent}>
-                        <div className={styles.modalHeader}>
-                            <h4 className={styles.modalTitle}>
-                                <i className="bi bi-exclamation-triangle-fill" style={{ color: '#dc3545' }}></i> ファイルの削除
-                            </h4>
-                            <button onClick={() => setIsDeleteModalOpen(false)} className={styles.closeBtn}>
-                                <i className="bi bi-x-lg"></i>
-                            </button>
-                        </div>
-                        <div className={styles.confirmBody}>
-                            <p>本当に <strong>{targetFileToDelete?.name}</strong> を削除しますか？この操作は元に戻せません。</p>
-                        </div>
-                        <div className={styles.modalFooter}>
-                            <button onClick={() => setIsDeleteModalOpen(false)} className={styles.cancelBtn}>Cancel</button>
-                            <button onClick={confirmDelete} disabled={isDeleting} className={styles.deleteConfirmBtn}>
-                                {isDeleting ? 'Deleting...' : 'Delete'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ExclamationModal
+                isOpen={isDeleteModalOpen}
+                title={t("files.deleteTitle")}
+                onCancel={() => setDeleteModalOpen(false)}
+                onConfirm={confirmDelete}
+                confirmButtonText={isDeleting ? t("common.deleting") : t("common.delete")}
+                confirmDisabled={isDeleting}
+            >
+                <p>
+                    {tRich("fileManager.deleteConfirm", {
+                        name: <strong key="name">{targetFileToDelete?.name}</strong>,
+                    })}
+                    {" "}{t("common.irreversible")}
+                </p>
+            </ExclamationModal>
 
             {/* エディターモーダル */}
-            {isEditorOpen && (
-                <div className={styles.modalOverlay}>
-                    <div className={styles.modalContent}>
-                        <div className={styles.modalHeader}>
-                            <h4 className={styles.modalTitle}>
-                                <i className="bi bi-file-earmark-text"></i> {editingFile}
-                            </h4>
-                            <button onClick={() => setIsEditorOpen(false)} className={styles.closeBtn}>
-                                <i className="bi bi-x-lg"></i>
-                            </button>
-                        </div>
-                        <div className={styles.editorWrapper}>
-                            <Editor
-                                height="100%"
-                                language={getLanguage(editingFile)}
-                                theme="vs-dark"
-                                value={fileContent}
-                                onChange={(value) => setFileContent(value)}
-                            />
-                        </div>
-                        <div className={styles.modalFooter}>
-                            <button onClick={() => setIsEditorOpen(false)} className={styles.cancelBtn}>Cancel</button>
-                            <button onClick={handleSaveFile} disabled={isSaving} className={styles.saveBtn}>
-                                {isSaving ? 'Saving...' : 'Save changes'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <FileEditorModal
+                title={editingFile}
+                isOpen={isEditorOpen}
+                file={editingFile}
+                onCancel={() => setIsEditorOpen(false)}
+                onChange={(value) => setFileContent(value)}
+                onSave={handleSaveFile}
+                isSaving={isSaving}
+                value={fileContent}
+            />
         </div>
     );
 }

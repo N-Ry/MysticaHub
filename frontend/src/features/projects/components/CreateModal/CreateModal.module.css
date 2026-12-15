@@ -14,7 +14,7 @@
 }
 
 .modalContent {
-    background: #ffffff;
+    background: var(--surface);
     width: 100%;
     max-width: 450px;
     border-radius: var(--radius-lg);
@@ -35,14 +35,6 @@
     margin: 0;
     font-size: 16px;
     color: var(--text);
-}
-
-.closeBtn {
-    background: none;
-    border: none;
-    font-size: 18px;
-    color: var(--text-secondary);
-    cursor: pointer;
 }
 
 .modalBody {

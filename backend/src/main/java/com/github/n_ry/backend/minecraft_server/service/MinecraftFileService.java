@@ -23,6 +23,12 @@ public class MinecraftFileService {
     @Value("${minecraft.data.path}")
     private String DATA_PATH;
 
+    private final WorldLocator worldLocator;
+
+    public MinecraftFileService(WorldLocator worldLocator) {
+        this.worldLocator = worldLocator;
+    }
+
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter
             .ofPattern("yyyy/MM/dd HH:mm:ss")
             .withZone(ZoneId.systemDefault());
@@ -35,6 +41,12 @@ public class MinecraftFileService {
             throw new SecurityException("不正なパスへのアクセスです");
         }
         return targetPath;
+    }
+
+    public boolean isInsideWorld(String pathStr) throws IOException {
+        // 先頭の "/" は絶対パスとして扱われるため取り除く
+        Path path = resolveAndCheckPath(pathStr.replaceFirst("^/+", ""));
+        return path.startsWith(worldLocator.worldDir());
     }
 
     private static final List<Charset> READ_CHARSETS = List.of(

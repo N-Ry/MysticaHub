@@ -1,0 +1,54 @@
+name: Deploy
+
+# Actions の画面から手動で実行する。backend を更新すると Minecraft も止まる
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 更新する対象
+        type: choice
+        options: [frontend, backend, all]
+        default: frontend
+      tag:
+        description: イメージのタグ（空なら main の最新コミット。前の版に戻すときはそのコミットの SHA）
+        type: string
+      force:
+        description: Minecraft が稼働中でも続ける（保存してから停止する。自動では再起動しない）
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Deploy
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_SSH_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+          OCI_KNOWN_HOSTS: ${{ secrets.OCI_KNOWN_HOSTS }}
+          TARGET: ${{ inputs.target }}
+          TAG: ${{ inputs.tag || github.sha }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          # サーバーへ渡す前に、コマンドとして解釈される文字を弾く
+          [[ $TAG =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || { echo "タグの形式が不正です"; exit 1; }
+
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$OCI_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          (umask 077; printf '%s\n' "$OCI_SSH_KEY" > ~/.ssh/deploy_key)
+          opts=(-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30)
+
+          ssh "${opts[@]}" "$OCI_USER@$OCI_HOST" 'mkdir -p ~/mystica-hub/.deploy'
+          scp "${opts[@]}" docker-compose.yml nginx/nginx.conf deploy/deploy.sh "$OCI_USER@$OCI_HOST:mystica-hub/.deploy/"
+          ssh "${opts[@]}" "$OCI_USER@$OCI_HOST" "bash ~/mystica-hub/.deploy/deploy.sh $TARGET $TAG $FORCE"

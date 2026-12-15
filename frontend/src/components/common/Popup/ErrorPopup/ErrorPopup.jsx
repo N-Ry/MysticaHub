@@ -35,7 +35,7 @@ export default function ErrorPopup() {
         <div className={styles.popupOverlay}>
             <div className={`${styles.popupCard} ${isExiting ? styles.exiting : ''}`}>
                 <div className={styles.content}>
-                    <i className="bi bi-exclamation-triangle-fill" style={{ color: '#dc3545' }}></i>
+                    <i className="bi bi-exclamation-triangle-fill" style={{ color: 'var(--destructive)' }}></i>
                     <span className={styles.message}>
                         {error}
                     </span>

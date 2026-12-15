@@ -2,6 +2,7 @@ package com.github.n_ry.backend.minecraft_server.service;
 
 import com.github.n_ry.backend.minecraft_server.websocket.MinecraftLogHandler;
 import com.sun.management.OperatingSystemMXBean;
+import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -14,30 +15,51 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 
 @Service
 public class MinecraftServerService {
+    /** ワールドの保存が終わるまで待つ時間。過ぎても強制終了はしない（保存中に止めると壊れるため） */
+    static final Duration STOP_TIMEOUT = Duration.ofMinutes(5);
+    private static final Duration SAVE_TIMEOUT = Duration.ofMinutes(5);
+
+    // チャット（"<名前> ..."）の文言に反応しないよう、ログの見出し直後だけを見る
+    private static final Pattern READY_LOG = Pattern.compile("^\\[[^<>]*]: Done \\(.*");
+    private static final Pattern SAVED_LOG = Pattern.compile("^\\[[^<>]*]: Saved the game.*");
+
+    // バックアップ・復元中に実行されると、コピー中のファイルが書き換わるコマンド
+    private static final Set<String> BLOCKED_IN_MAINTENANCE = Set.of("stop", "save-on", "save-off", "save-all");
+
     private final MinecraftLogHandler logHandler;
 
     @Value("${minecraft.server.path}")
     private String SERVER_PATH;
 
     @Value("${minecraft.data.path}")
-    private  String DATA_PATH;
+    private String DATA_PATH;
 
-    private String currentStatus = "OFFLINE";
-    private Process serverProcess;
+    private volatile String currentStatus = "OFFLINE";
+    private volatile Process serverProcess;
+    private volatile CompletableFuture<Void> savedSignal;
+    private boolean maintenance = false;
+    private boolean shuttingDown = false;
 
     public MinecraftServerService(MinecraftLogHandler logHandler) {
         this.logHandler = logHandler;
     }
 
     public boolean isServerRunning() {
-        if (serverProcess != null && serverProcess.isAlive()) {
+        if (isManagedProcessAlive()) {
             return true;
         }
 
@@ -48,47 +70,104 @@ public class MinecraftServerService {
         });
     }
 
+    private boolean isManagedProcessAlive() {
+        Process process = serverProcess;
+        return process != null && process.isAlive();
+    }
+
+    // ===== 利用者の操作 =====
+
     public synchronized boolean run() {
-        if (isServerRunning()) return false;
+        return !maintenance && startProcess();
+    }
+
+    /** 停止を依頼する。保存に時間がかかるため完了は待たず、状態は STOPPING になる */
+    public synchronized boolean stop() {
+        if (maintenance || "STOPPING".equals(currentStatus) || !requestStop()) {
+            return false;
+        }
+
+        Process process = serverProcess;
+        Thread.ofVirtual().start(() -> {
+            try {
+                if (!process.waitFor(STOP_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
+                    log("停止に時間がかかっています。データを守るため強制終了はしていません。");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        return true;
+    }
+
+    public synchronized boolean sendCommand(String command) {
+        String name = command.trim().replaceFirst("^/", "").split("\\s+")[0].toLowerCase(Locale.ROOT);
+
+        if (maintenance && BLOCKED_IN_MAINTENANCE.contains(name.replaceFirst("^minecraft:", ""))) {
+            return false;
+        }
+        return writeCommand(command);
+    }
+
+    // ===== バックアップ・復元用。この間、利用者による起動・停止は受け付けない =====
+
+    synchronized boolean beginMaintenance() {
+        if (maintenance || shuttingDown) return false;
+        maintenance = true;
+        return true;
+    }
+
+    synchronized void endMaintenance() {
+        maintenance = false;
+    }
+
+    /** 自動保存を止め、未保存の変更をすべてファイルに書き出す */
+    void pauseSaving() throws IOException, InterruptedException {
+        CompletableFuture<Void> saved = new CompletableFuture<>();
+        savedSignal = saved;
+        try {
+            if (!writeCommand("save-off") || !writeCommand("save-all flush")) {
+                throw new IOException("サーバーにコマンドを送信できません");
+            }
+            saved.get(SAVE_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IOException("ワールドの保存が完了しませんでした", e);
+        } finally {
+            savedSignal = null;
+        }
+    }
+
+    void resumeSaving() {
+        writeCommand("save-on");
+    }
+
+    /** 停止して、プロセスが終わるまで待つ。時間内に終わらなければ false（強制終了はしない） */
+    boolean stopAndWait() throws InterruptedException {
+        Process process = serverProcess;
+
+        if (process != null && process.isAlive()) {
+            if (!"STOPPING".equals(currentStatus) && !requestStop()) return false;
+            if (!process.waitFor(STOP_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) return false;
+        }
+        return !isServerRunning();
+    }
+
+    synchronized boolean startProcess() {
+        if (shuttingDown || isServerRunning()) return false;
 
         try {
-            ProcessBuilder pb = new ProcessBuilder(
-                    "java",
-                    "--enable-native-access=ALL-UNNAMED",
-                    "-Xmx7G",
-                    "-Xms4G",
-                    "-jar",
-                    SERVER_PATH,
-                    "nogui"
-            );
+            ProcessBuilder pb = new ProcessBuilder(startCommand());
             pb.directory(new File(DATA_PATH));
             pb.redirectErrorStream(true);
 
-            serverProcess = pb.start();
+            Process process = pb.start();
+            serverProcess = process;
             currentStatus = "STARTING";
 
             // 非同期スレッドでログを監視
-            BufferedReader reader = new BufferedReader(new InputStreamReader(serverProcess.getInputStream(), StandardCharsets.UTF_8));
-            new Thread(() -> {
-                String line;
-                try {
-                    while ((line = reader.readLine()) != null) {
-                        System.out.println(line);
-                        logHandler.broadcastLog(line);
-
-                        // ログに "Done" が含まれているかを検知
-                        if (line.contains("Done") || line.contains("For help, type")) {
-                            currentStatus = "ONLINE";
-                        }
-                    }
-                } catch (IOException e) {
-                    e.printStackTrace();
-                } finally {
-                    // プロセスが終了したらオフラインに戻す
-                    currentStatus = "OFFLINE";
-                    serverProcess = null;
-                }
-            }).start();
+            Thread logThread = new Thread(() -> watchLog(process), "minecraft-log");
+            logThread.setDaemon(true);
+            logThread.start();
 
             return true;
         } catch (IOException e) {
@@ -98,51 +177,77 @@ public class MinecraftServerService {
         }
     }
 
-    public synchronized boolean stop() {
-        final long TIME_OUT = 10;
+    List<String> startCommand() {
+        return List.of(
+                "java",
+                "--enable-native-access=ALL-UNNAMED",
+                "-Xmx7G",
+                "-Xms4G",
+                "-jar",
+                SERVER_PATH,
+                "nogui"
+        );
+    }
 
-        if (!isServerRunning()) {
+    void log(String message) {
+        logHandler.broadcastLog("[System] " + message);
+    }
+
+    private void watchLog(Process process) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                System.out.println(line);
+                logHandler.broadcastLog(line);
+
+                if ("STARTING".equals(currentStatus) && READY_LOG.matcher(line).matches()) {
+                    currentStatus = "ONLINE";
+                }
+
+                CompletableFuture<Void> saved = savedSignal;
+                if (saved != null && SAVED_LOG.matcher(line).matches()) {
+                    saved.complete(null);
+                }
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        } finally {
+            CompletableFuture<Void> saved = savedSignal;
+            if (saved != null) {
+                saved.completeExceptionally(new IOException("サーバーが終了しました"));
+            }
+        }
+    }
+
+    private synchronized boolean requestStop() {
+        if (!writeCommand("stop")) return false;
+        currentStatus = "STOPPING";
+        return true;
+    }
+
+    private synchronized boolean writeCommand(String command) {
+        if (!isManagedProcessAlive()) {
             return false;
         }
+
         try {
-            serverProcess.getOutputStream().write("stop\n".getBytes());
-            serverProcess.getOutputStream().flush();
-
-            boolean finished = serverProcess.waitFor(TIME_OUT, TimeUnit.SECONDS);
-            if (!finished) {
-                serverProcess.destroyForcibly();
-            }
-
-            serverProcess = null;
-
+            serverProcess.getOutputStream().write((command + "\n").getBytes(StandardCharsets.UTF_8));
+            serverProcess.getOutputStream().flush(); // 即座に反映させる
             return true;
-        } catch (Exception e) {
+        } catch (IOException e) {
             e.printStackTrace();
-
-            if (serverProcess != null) {
-                serverProcess.destroyForcibly();
-                serverProcess = null;
-            }
-
             return false;
         }
     }
 
-    public synchronized boolean sendCommand(String command) {
-        if (!isServerRunning() || serverProcess == null) {
-            return false;
+    /** バックエンドの終了時（再デプロイなど）に、マイクラを保存してから止める */
+    @PreDestroy
+    void shutdown() throws InterruptedException {
+        synchronized (this) {
+            shuttingDown = true;
         }
-
-        try {
-            String commandWithNewline = command + "\n";
-            serverProcess.getOutputStream().write(commandWithNewline.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            serverProcess.getOutputStream().flush(); // 即座に反映させる
-            return true;
-
-        } catch (java.io.IOException e) {
-            e.printStackTrace();
-            return false;
-
+        if (isManagedProcessAlive() && !stopAndWait()) {
+            System.err.println("Minecraft server did not stop in time.");
         }
     }
 
@@ -172,14 +277,12 @@ public class MinecraftServerService {
     }
 
     public String getDetailedStatus() {
-        if (serverProcess == null || !serverProcess.isAlive()) {
-            return "OFFLINE";
-        }
-        return currentStatus; // "STARTING" または "ONLINE" が返る
+        // "STARTING"、"ONLINE"、"STOPPING" のいずれか。プロセスが無ければ "OFFLINE"
+        return isManagedProcessAlive() ? currentStatus : "OFFLINE";
     }
 
     public List<String> getLatestLogs(int maxLines) {
-    Path logPath = Paths.get(DATA_PATH, "logs", "latest.log");
+        Path logPath = Paths.get(DATA_PATH, "logs", "latest.log");
 
         if (!Files.exists(logPath)) {
             return List.of("[System] 過去のログファイルが見つかりません。");
