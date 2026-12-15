@@ -94,7 +94,7 @@ final class WorldSnapshot {
         }
     }
 
-    /** サーバーのワールドのデータ形式の番号。マイクラの版が上がるほど大きくなる */
+    /** サーバーのワールドのデータ形式の番号。Minecraft の版が上がるほど大きくなる */
     static int dataVersion(Path world) throws IOException {
         if (levelData(world).get("DataVersion") instanceof Integer version) return version;
         throw new IOException("level.dat に DataVersion がありません");

@@ -84,7 +84,7 @@ class WorldMapServiceTest {
 
         write(Dimension.OVERWORLD, new RegionFile(), 1000);
         Path dir = regionFile(Dimension.OVERWORLD).getParent();
-        Files.createFile(dir.resolve("r.-1.2.mca")); // マイクラが作る 0 バイトのファイル
+        Files.createFile(dir.resolve("r.-1.2.mca")); // Minecraft が作る 0 バイトのファイル
         Files.writeString(dir.resolve("note.txt"), "x");
 
         assertEquals(List.of(new WorldMap.Tile(0, 0, 1000)), service.getMap(Dimension.OVERWORLD).tiles());

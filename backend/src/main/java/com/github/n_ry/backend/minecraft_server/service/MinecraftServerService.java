@@ -240,7 +240,7 @@ public class MinecraftServerService {
         }
     }
 
-    /** バックエンドの終了時（再デプロイなど）に、マイクラを保存してから止める */
+    /** バックエンドの終了時（再デプロイなど）に、Minecraft を保存してから止める */
     @PreDestroy
     void shutdown() throws InterruptedException {
         synchronized (this) {
