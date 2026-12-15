@@ -243,11 +243,18 @@
     outline-offset: 2px;
 }
 
-/* キーボードでも選べるよう、display: none にせず見えなくする */
-.picker input {
+.subtlePicker {
+    composes: picker;
+    padding: 6px 8px;
+    border-color: transparent;
+}
+
+/* キーボードでも選べるよう、display: none にせず見えなくする（.field の中でも幅を広げない） */
+.picker input[type="file"] {
     position: absolute;
     width: 1px;
     height: 1px;
+    padding: 0;
     opacity: 0;
 }
 

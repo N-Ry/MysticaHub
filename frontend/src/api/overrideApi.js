@@ -34,13 +34,41 @@ export async function createOverride(override) {
     return (await postJson("", override)).json();
 }
 
-/** ZIP を分割して送る。通信が途切れても、同じ位置から送り直す */
-export async function uploadOverrideFile(id, file, {signal, onProgress}) {
-    for (let offset = 0; offset < file.size; offset += PIECE_SIZE) {
-        const piece = file.slice(offset, offset + PIECE_SIZE);
+/**
+ * ZIP を分割して送る。通信が途切れても、同じ位置から送り直す。
+ * @param source worldSource.js で作ったもの
+ */
+export async function uploadOverrideFile(id, source, {signal, onProgress}) {
+    let offset = 0;
+    for await (const piece of toPieces(source.read())) {
         await uploadPiece(id, offset, piece, signal);
-        onProgress(Math.min(offset + PIECE_SIZE, file.size) / file.size);
+        offset += piece.size;
+        onProgress(offset / source.size);
     }
+}
+
+/** 大きさがばらばらの中身を、PIECE_SIZE ずつにまとめ直す */
+async function* toPieces(parts) {
+    let buffered = new Blob();
+    let waiting = [];
+    let waitingSize = 0;
+
+    for await (const part of parts) {
+        waiting.push(part);
+        waitingSize += part.size ?? part.length;
+        if (buffered.size + waitingSize < PIECE_SIZE) continue;
+
+        buffered = new Blob([buffered, ...waiting]);
+        waiting = [];
+        waitingSize = 0;
+        while (buffered.size >= PIECE_SIZE) {
+            yield buffered.slice(0, PIECE_SIZE);
+            buffered = buffered.slice(PIECE_SIZE);
+        }
+    }
+
+    buffered = new Blob([buffered, ...waiting]);
+    if (buffered.size > 0) yield buffered;
 }
 
 async function uploadPiece(id, offset, piece, signal) {

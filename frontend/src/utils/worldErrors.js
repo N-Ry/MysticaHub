@@ -20,6 +20,7 @@ const ERROR_KEYS = {
     ALREADY_PROPOSED: "worldErrors.alreadyProposed",
     TOO_LARGE: "worldErrors.tooLarge",
     BROKEN_WORLD: "worldErrors.brokenWorld",
+    UNREADABLE_FILE: "worldErrors.unreadableFile",
     OLDER_VERSION: "worldErrors.olderVersion",
 };
 
