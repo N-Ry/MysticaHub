@@ -6,6 +6,9 @@ WORKDIR /app
 COPY gradlew .
 COPY gradle gradle
 COPY build.gradle settings.gradle ./
+
+RUN sed -i 's/\r$//' gradlew
+
 # 権限付与が必要な場合を考慮
 RUN chmod +x ./gradlew
 RUN ./gradlew dependencies --no-daemon || true
