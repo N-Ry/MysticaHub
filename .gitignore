@@ -38,6 +38,7 @@ backend/minecraft/server.jar
 
 # Minecraft runtime/world data
 minecraft-data/
+minecraft-backups/
 
 # Temporary files
 *.tmp

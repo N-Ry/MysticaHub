@@ -46,6 +46,7 @@ services:
       DISCORD_CHANNEL: ${DISCORD_CHANNEL}
       MINECRAFT_SERVER_PATH: ${MINECRAFT_SERVER_PATH}
       MINECRAFT_DATA_PATH: ${MINECRAFT_DATA_PATH}
+      MINECRAFT_BACKUP_PATH: /app/minecraft/backups
 
       JAVA_TOOL_OPTIONS: "-Xms512m -Xmx1g"
 
@@ -57,5 +58,9 @@ services:
 
     mem_limit: 9g
 
+    # Wait for Minecraft to save the world before the container is killed (default: 10s)
+    stop_grace_period: 6m
+
     volumes:
       - ./minecraft-data:/app/minecraft/data
+      - ./minecraft-backups:/app/minecraft/backups

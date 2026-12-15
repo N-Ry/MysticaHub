@@ -23,7 +23,8 @@ public class MinecraftLogHandler extends TextWebSocketHandler {
         sessions.remove(session);
     }
 
-    public void broadcastLog(String logMessage) {
+    // 複数のスレッドから同じセッションへ同時に送ると例外になるため、1 件ずつ送る
+    public synchronized void broadcastLog(String logMessage) {
         for (WebSocketSession session : sessions) {
             if (session.isOpen()) {
                 try {
