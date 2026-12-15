@@ -58,6 +58,38 @@ public class DiscordService {
         );
     }
 
+    /**
+     * Discord の添付ファイル URL は有効期限付きのため、メッセージから最新の URL を取得する。
+     * 取得できない場合は保存済みの URL を返す。
+     */
+    public String resolveAttachmentUrl(FileMetadata metadata) {
+        String url = String.format(
+                "https://discord.com/api/v10/channels/%s/messages/%s",
+                channelId,
+                metadata.getMessageId()
+        );
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("Authorization", "Bot " + token);
+
+        try {
+            ResponseEntity<String> response = restTemplate.exchange(
+                    url,
+                    HttpMethod.GET,
+                    new HttpEntity<>(headers),
+                    String.class
+            );
+
+            String latestUrl = objectMapper.readTree(response.getBody())
+                    .path("attachments").path(0).path("url").asText();
+
+            return latestUrl.isEmpty() ? metadata.getUrl() : latestUrl;
+        } catch (Exception e) {
+            System.out.println("Failed to refresh attachment URL: " + e.getMessage());
+            return metadata.getUrl();
+        }
+    }
+
     public void delete(FileMetadata metadata) {
         String url = String.format(
                 "https://discord.com/api/v10/channels/%s/messages/%s",

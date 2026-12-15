@@ -6,6 +6,8 @@ import com.github.n_ry.backend.project.model.Project;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.storage.dto.FileFilterDto;
 import com.github.n_ry.backend.storage.dto.FileMetadataDto;
+import com.github.n_ry.backend.storage.dto.FileResponse;
+import com.github.n_ry.backend.storage.dto.FileUpdateRequest;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
 import com.github.n_ry.backend.storage.repository.FileSpecification;
@@ -14,12 +16,17 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.net.URI;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class StorageService {
@@ -73,13 +80,15 @@ public class StorageService {
         return fileRepository.findAll(pageable);
     }
 
-    public Page<FileMetadata> searchFiles(
+    @Transactional(readOnly = true)
+    public Page<FileResponse> searchFiles(
             String sortBy,
             String sortOrder,
             String query,
             FileFilterDto filter,
             int page,
-            int size
+            int size,
+            SecurityUser currentUser
     ) {
         Sort.Direction direction = Sort.Direction.fromString(sortOrder);
         Sort sort = Sort.by(direction, sortBy);
@@ -87,35 +96,76 @@ public class StorageService {
         FileSpecification specification = new FileSpecification();
 
         return fileRepository.findAll(
-                specification.withConditions(query, filter),
+                specification.withConditions(query, filter, currentUser),
                 PageRequest.of(page, size, sort)
-        );
+        ).map(file -> FileResponse.from(file, currentUser));
     }
 
-    public byte[] download(Long fileId) {
-        FileMetadata metadata = fileRepository.findById(fileId)
-                .orElseThrow(
-                        () -> new RuntimeException("File not found")
-                );
+    // user / project が遅延読み込みのため、トランザクション内で DTO に変換する
+    @Transactional(readOnly = true)
+    public Optional<FileResponse> findDetail(Long fileId, SecurityUser currentUser) {
+        return fileRepository.findById(fileId)
+                .filter(file -> FileAccessPolicy.canView(file, currentUser))
+                .map(file -> FileResponse.from(file, currentUser));
+    }
+
+    @Transactional
+    public FileResponse update(Long fileId, FileUpdateRequest request, SecurityUser currentUser) {
+        FileMetadata file = findEditable(fileId, currentUser);
+
+        if (!request.isValid()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+
+        file.setName(request.name().strip());
+        file.setTags(request.normalizedTags());
+        file.setVersion(request.version());
+        file.setIsPublic(request.isPublic());
+        file.setComment(request.comment());
+
+        return FileResponse.from(fileRepository.save(file), currentUser);
+    }
+
+    public byte[] download(Long fileId, SecurityUser currentUser) {
+        FileMetadata metadata = findVisible(fileId, currentUser);
 
         return restTemplate.getForObject(
-                metadata.getUrl(),
+                URI.create(discordService.resolveAttachmentUrl(metadata)),
                 byte[].class
         );
     }
 
-    public void delete(Long fileId) {
-        FileMetadata metadata = fileRepository.findById(fileId)
-                .orElseThrow(
-                        () -> new RuntimeException("File not found")
-                );
+    public void delete(Long fileId, SecurityUser currentUser) {
+        FileMetadata metadata = findEditable(fileId, currentUser);
 
         discordService.delete(metadata);
         fileRepository.delete(metadata);
     }
 
-    public List<String> getFileNameSuggestions(String prefix) {
+    /** 閲覧できないファイルは、存在を知られないように 404 とする */
+    private FileMetadata findVisible(Long fileId, SecurityUser currentUser) {
+        return fileRepository.findById(fileId)
+                .filter(file -> FileAccessPolicy.canView(file, currentUser))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private FileMetadata findEditable(Long fileId, SecurityUser currentUser) {
+        FileMetadata file = findVisible(fileId, currentUser);
+
+        if (!FileAccessPolicy.canEdit(file, currentUser)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+
+        return file;
+    }
+
+    public List<String> getFileNameSuggestions(String prefix, SecurityUser currentUser) {
         // 最大50件に制限して取得する
-        return fileRepository.findDistinctNamesByPrefix(prefix, PageRequest.of(0, 50));
+        return fileRepository.findDistinctNamesByPrefix(
+                prefix,
+                currentUser.getUser().getId(),
+                FileAccessPolicy.isAdmin(currentUser),
+                PageRequest.of(0, 50)
+        );
     }
 }
