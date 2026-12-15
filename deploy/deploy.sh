@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # サーバー上で実行する。使い方: deploy.sh <all|frontend|backend> <イメージのタグ> <Minecraft 稼働中でも続けるか true|false>
+# 標準入力: GHCR からイメージを取得するための一時トークン
 # 注意: Actions のログに残るため、コンテナのログや .env は出力しない
 set -euo pipefail
 
@@ -8,6 +9,7 @@ tag=$2
 force=$3
 new=$(cd "$(dirname "$0")" && pwd)
 app="$HOME/mystica-hub"
+IFS= read -r token || true
 
 case $target in
   all) services=(frontend backend) ;;
@@ -31,8 +33,14 @@ for s in "${services[@]}"; do export "${s^^}_TAG=$tag"; done
 
 compose_new=(docker compose --project-directory "$app" -f "$new/docker-compose.yml")
 "${compose_new[@]}" config -q
+# ログイン情報はサーバーに残さない
+docker_config=$(mktemp -d)
+trap 'rm -rf "$docker_config"' EXIT
+printf '%s' "$token" | DOCKER_CONFIG="$docker_config" docker login ghcr.io -u github-actions --password-stdin > /dev/null 2>&1 \
+  || { echo "GHCR にログインできません"; exit 1; }
+
 # サーバーにあるタグは取得しない（before-ci のような手元だけのタグにも戻せるように）
-"${compose_new[@]}" pull --policy missing "${services[@]}"
+DOCKER_CONFIG="$docker_config" "${compose_new[@]}" pull --policy missing "${services[@]}"
 
 cp docker-compose.yml docker-compose.yml.prev
 cp nginx/nginx.conf nginx.conf.prev

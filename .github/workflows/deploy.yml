@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: deploy
@@ -37,6 +38,7 @@ jobs:
           OCI_USER: ${{ secrets.OCI_USER }}
           OCI_SSH_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
           OCI_KNOWN_HOSTS: ${{ secrets.OCI_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET: ${{ inputs.target }}
           TAG: ${{ inputs.tag || github.sha }}
           FORCE: ${{ inputs.force }}
@@ -51,4 +53,4 @@ jobs:
 
           ssh "${opts[@]}" "$OCI_USER@$OCI_HOST" 'mkdir -p ~/mystica-hub/.deploy'
           scp "${opts[@]}" docker-compose.yml nginx/nginx.conf deploy/deploy.sh "$OCI_USER@$OCI_HOST:mystica-hub/.deploy/"
-          ssh "${opts[@]}" "$OCI_USER@$OCI_HOST" "bash ~/mystica-hub/.deploy/deploy.sh $TARGET $TAG $FORCE"
+          printf '%s\n' "$GHCR_TOKEN" | ssh "${opts[@]}" "$OCI_USER@$OCI_HOST" "bash ~/mystica-hub/.deploy/deploy.sh $TARGET $TAG $FORCE"
