@@ -1,5 +1,5 @@
 .upload {
-    background: #ffffff;
+    background: var(--surface);
     padding: 24px;
     border-radius: var(--radius-lg);
     border: 1px solid var(--border);
@@ -15,7 +15,7 @@
     padding: 40px 20px;
     border: 2px dashed var(--border);
     border-radius: var(--radius-md);
-    background-color: #fafafa;
+    background-color: var(--surface-muted);
     text-align: center;
     transition: all var(--transition);
     cursor: pointer;
@@ -29,7 +29,7 @@
 .dropzone.hasFile {
     border-style: solid;
     border-color: var(--border);
-    background-color: #ffffff;
+    background-color: var(--surface);
     cursor: default;
 }
 

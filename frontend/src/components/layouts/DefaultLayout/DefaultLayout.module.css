@@ -17,7 +17,7 @@
     min-width: 0;
     min-height: calc(100vh - var(--topbar-height));
     overflow-x: hidden;
-    background-color: #f7faf8;
+    background-color: var(--page-background);
     background-image:
             linear-gradient(
                     rgba(25, 135, 84, 0.025) 1px,

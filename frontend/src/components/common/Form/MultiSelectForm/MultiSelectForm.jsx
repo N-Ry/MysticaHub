@@ -1,6 +1,7 @@
 import styles from "./MultiSelectForm.module.css";
 import CreatableSelect from "react-select/creatable";
 import {useState} from "react";
+import {useI18n} from "../../../../i18n/index.js";
 
 export default function MultiSelectForm({
                                             children,
@@ -11,6 +12,7 @@ export default function MultiSelectForm({
                                             initialOptions,
                                             noOptionsMessage
 }) {
+    const {t} = useI18n();
     const [options, setOptions] = useState(initialOptions);
 
     const handleTagChange = (newValue) => {
@@ -41,7 +43,7 @@ export default function MultiSelectForm({
                 onCreateOption={handleTagCreate}
                 placeholder={placeholder}
                 noOptionsMessage={noOptionsMessage}
-                formatCreateLabel={(inputValue) => `「${inputValue}」を新規作成`}
+                formatCreateLabel={(inputValue) => t("tags.create", {name: inputValue})}
             />
         </div>
     )

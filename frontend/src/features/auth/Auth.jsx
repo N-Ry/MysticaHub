@@ -14,10 +14,12 @@ import bg2 from "../../assets/images/background2.png";
 import bg3 from "../../assets/images/background3.png";
 import bg4 from "../../assets/images/background4.png";
 import bg5 from "../../assets/images/background5.png"
+import {LANGUAGES, useI18n} from "../../i18n/index.js";
 
 const IMAGES = [bg1, bg2, bg3, bg4, bg5];
 
 export default function Auth() {
+    const {t, language, setLanguage} = useI18n();
     const { login } = useAuth();
     const navigate = useNavigate();
     const [submitting, setSubmitting] = useState(false);
@@ -25,7 +27,6 @@ export default function Auth() {
     const [notification, setNotification] = useState({ message: '', type: 'error' });
     const [authMode, setAuthMode] = useState('login'); // 'register' | 'login' | 'forgot' | 'pending'
 
-    const [pageTitle, setPageTitle] = useState("Login");
     const [currentImgIndex, setCurrentImgIndex] = useState(0);
 
     const [username, setUsername] = useState("");
@@ -37,18 +38,13 @@ export default function Auth() {
     const isRightActive = authMode !== 'register';
     const switchMode = (mode) => {
         setAuthMode(mode);
-        if (mode === 'login') setPageTitle("Login");
-        else if (mode === 'register') setPageTitle("Register");
-        else if (mode === 'forgot') setPageTitle("Forgot Password");
-        else if (mode === 'pending') setPageTitle("Approval Pending");
-
         setPasswordVisible(false);
     };
 
     async function handleLogin(event) {
         event.preventDefault();
         if (submitting) {
-            setNotification({ message: '他に進行している処理があります。時間をおいてもう一度試してください。', type: 'error' });
+            setNotification({ message: t("auth.busy"), type: 'error' });
             return;
         }
 
@@ -65,7 +61,7 @@ export default function Auth() {
             if (isNotEnabled) {
                 switchMode('pending');
             } else {
-                setNotification({ message: 'メールアドレスまたはパスワードが正しくありません', type: 'error' });
+                setNotification({ message: t("auth.invalid"), type: 'error' });
             }
 
         } finally {
@@ -77,7 +73,7 @@ export default function Auth() {
         event.preventDefault();
 
         if (submitting) {
-            setNotification({ message: '他に進行している処理があります。時間をおいてもう一度試してください。', type: 'error' });
+            setNotification({ message: t("auth.busy"), type: 'error' });
             return;
         }
 
@@ -85,7 +81,7 @@ export default function Auth() {
 
         try {
             await register(email, password, username);
-            setNotification({ message: 'アカウントを作成しました。管理者の承認待ちです。', type: 'success' });
+            setNotification({ message: t("auth.registered"), type: 'success' });
             switchMode('pending');
         } catch (error) {
             setNotification({ message: getFriendlyErrorMessage(error), type: 'error' });
@@ -98,13 +94,13 @@ export default function Auth() {
         event.preventDefault();
 
         if (submitting) {
-            setNotification({ message: '他に進行している処理があります。時間をおいてもう一度試してください。', type: 'error' });
+            setNotification({ message: t("auth.busy"), type: 'error' });
             return;
         }
 
         setSubmitting(true);
         try {
-            setNotification({ message: 'パスワード再設定用のメールを送信しました。', type: 'success' });
+            setNotification({ message: t("auth.resetSent"), type: 'success' });
             switchMode('login');
         } catch (error) {
             setNotification({ message: getFriendlyErrorMessage(error), type: 'error' });
@@ -123,7 +119,7 @@ export default function Auth() {
     return (
         <>
             <Helmet>
-                <title>{pageTitle + " | MysticaHub"}</title>
+                <title>{`${t(`auth.titles.${authMode}`)} | MysticaHub`}</title>
             </Helmet>
 
             <AuthNotification
@@ -131,6 +127,18 @@ export default function Auth() {
                 type={notification.type}
                 onClose={() => setNotification({ message: '', type: 'error' })}
             />
+
+            {/* ログイン前は設定画面を開けないため、ここで言語を切り替えられるようにする */}
+            <select
+                className={styles.languageSelect}
+                value={language}
+                onChange={(event) => setLanguage(event.target.value)}
+                aria-label={t("settings.language")}
+            >
+                {LANGUAGES.map(({value, label}) => (
+                    <option key={value} value={value}>{label}</option>
+                ))}
+            </select>
 
             <div className={styles.wrapper}>
                 <div className={`${styles.container} ${isRightActive ? styles.rightPanelActive : ''}`}>
@@ -140,24 +148,24 @@ export default function Auth() {
                         <div className={styles.formContent}>
                             <div className={styles.mainForm}>
                                 <h1 className={styles.title}>
-                                    Create new account
+                                    {t("auth.createAccount")}
                                     <span className={styles.dot}>.</span>
                                 </h1>
                                 <p className={styles.subtitle}>
-                                    Already A Member?
+                                    {t("auth.alreadyMember")}
                                     <button
                                         type="button"
                                         className={styles.textBtn}
                                         onClick={() => switchMode('login')}
                                     >
-                                        Log In
+                                        {t("auth.logIn")}
                                     </button>
                                 </p>
 
                                 <form className={styles.form} onSubmit={handleRegister}>
                                     <div className={styles.row}>
                                         <div className={styles.inputGroup}>
-                                            <label>Username</label>
+                                            <label>{t("auth.username")}</label>
                                             <input
                                                 type="text"
                                                 value={username}
@@ -168,7 +176,7 @@ export default function Auth() {
                                     </div>
 
                                     <div className={styles.inputGroup}>
-                                        <label>Email</label>
+                                        <label>{t("auth.email")}</label>
                                         <input
                                             type="email"
                                             placeholder="example@mystica.jp"
@@ -179,7 +187,7 @@ export default function Auth() {
                                     </div>
 
                                     <div className={`${styles.inputGroup} ${styles.activeInput}`}>
-                                        <label>Password</label>
+                                        <label>{t("auth.password")}</label>
                                         <div className={styles.passwordWrapper}>
                                             <input
                                                 type={isPasswordVisible ? "text" : "password"}
@@ -191,7 +199,7 @@ export default function Auth() {
                                                 <button
                                                     type="button"
                                                     className={styles.textBtn}
-                                                    onClick={() => setPasswordVisible(!isPasswordVisible)}
+                                                    onClick={() => setPasswordVisible(!isPasswordVisible)} aria-label={t("auth.togglePassword")}
                                                 >
                                                     <i className={isPasswordVisible ? "bi bi-eye-slash-fill" : "bi bi-eye-fill"}></i>
                                                 </button>
@@ -201,7 +209,7 @@ export default function Auth() {
 
                                     <div className={styles.buttonRow}>
                                         <button type="submit" className={styles.btnPrimary} disabled={submitting}>
-                                            {submitting ? 'Processing...' : 'Create account'}
+                                            {submitting ? t("auth.processing") : t("auth.create")}
                                         </button>
                                     </div>
                                 </form>
@@ -218,24 +226,24 @@ export default function Auth() {
                                 <div className={`${styles.subView} ${authMode === 'login' ? styles.activeSubView : ''}`}>
                                     {authMode === 'login' && (
                                         <>
-                                            <p className={styles.eyebrow}>WELCOME BACK</p>
+                                            <p className={styles.eyebrow}>{t("auth.welcomeBack")}</p>
                                             <h1 className={styles.title}>
-                                                Log in to account<span className={styles.dot}>.</span>
+                                                {t("auth.loginHeading")}<span className={styles.dot}>.</span>
                                             </h1>
                                             <p className={styles.subtitle}>
-                                                Don't have an account?{' '}
+                                                {t("auth.noAccount")}{' '}
                                                 <button
                                                     type="button"
                                                     className={styles.textBtn}
                                                     onClick={() => switchMode('register')}
                                                 >
-                                                    Sign Up
+                                                    {t("auth.signUp")}
                                                 </button>
                                             </p>
 
                                             <form className={styles.form} onSubmit={handleLogin}>
                                                 <div className={styles.inputGroup}>
-                                                    <label>Email</label>
+                                                    <label>{t("auth.email")}</label>
                                                     <input
                                                         type="email"
                                                         required
@@ -246,7 +254,7 @@ export default function Auth() {
                                                 </div>
 
                                                 <div className={styles.inputGroup}>
-                                                    <label>Password</label>
+                                                    <label>{t("auth.password")}</label>
                                                     <div className={styles.passwordWrapper}>
                                                         <input
                                                             type={isPasswordVisible ? "text" : "password"}
@@ -258,7 +266,7 @@ export default function Auth() {
                                                             <button
                                                                 type="button"
                                                                 className={styles.textBtn}
-                                                                onClick={() => setPasswordVisible(!isPasswordVisible)}
+                                                                onClick={() => setPasswordVisible(!isPasswordVisible)} aria-label={t("auth.togglePassword")}
                                                             >
                                                                 <i className={isPasswordVisible ? "bi bi-eye-slash-fill" : "bi bi-eye-fill"}></i>
                                                             </button>
@@ -272,10 +280,10 @@ export default function Auth() {
                                                         className={styles.btnSecondary}
                                                         onClick={() => switchMode('forgot')}
                                                     >
-                                                        Forgot Password?
+                                                        {t("auth.forgotLink")}
                                                     </button>
                                                     <button type="submit" className={styles.btnPrimary} disabled={submitting}>
-                                                        {submitting ? 'Signing in...' : 'Log In'}
+                                                        {submitting ? t("auth.signingIn") : t("auth.logIn")}
                                                     </button>
                                                 </div>
                                             </form>
@@ -287,24 +295,24 @@ export default function Auth() {
                                 <div className={`${styles.subView} ${authMode === 'forgot' ? styles.activeSubView : ''}`}>
                                     {authMode === 'forgot' && (
                                         <>
-                                            <p className={styles.eyebrow}>RECOVER ACCESS</p>
+                                            <p className={styles.eyebrow}>{t("auth.recover")}</p>
                                             <h1 className={styles.title}>
-                                                Forgot password<span className={styles.dot}>.</span>
+                                                {t("auth.forgotHeading")}<span className={styles.dot}>.</span>
                                             </h1>
                                             <p className={styles.subtitle}>
-                                                Remembered your password?{' '}
+                                                {t("auth.remembered")}{' '}
                                                 <button
                                                     type="button"
                                                     className={styles.textBtn}
                                                     onClick={() => switchMode('login')}
                                                 >
-                                                    Log In
+                                                    {t("auth.logIn")}
                                                 </button>
                                             </p>
 
                                             <form className={styles.form} onSubmit={handleForgot}>
                                                 <div className={styles.inputGroup}>
-                                                    <label>Your Email</label>
+                                                    <label>{t("auth.yourEmail")}</label>
                                                     <input
                                                         type="email"
                                                         required
@@ -320,10 +328,10 @@ export default function Auth() {
                                                         className={styles.btnSecondary}
                                                         onClick={() => switchMode('login')}
                                                     >
-                                                        Cancel
+                                                        {t("common.cancel")}
                                                     </button>
                                                     <button type="submit" className={styles.btnPrimary} disabled={submitting}>
-                                                        Send Reset Link
+                                                        {t("auth.sendReset")}
                                                     </button>
                                                 </div>
                                             </form>
@@ -343,20 +351,20 @@ export default function Auth() {
                                                 />
                                             </div>
                                             <h1 className={styles.title} style={{ fontSize: '36px' }}>
-                                                Approval Pending
+                                                {t("auth.titles.pending")}
                                                 <span className={styles.dot}>.</span>
                                             </h1>
                                             <p className={styles.subtitle}
                                                style={{marginBottom: '24px', lineHeight: '1.6'}}>
-                                                アカウントの作成が完了しました。<br/>
-                                                現在、管理者の承認待ち（Pending）状態です。承認されるとシステムにアクセスできるようになります。
+                                                {t("auth.pendingCreated")}<br/>
+                                                {t("auth.pendingMessage")}
                                             </p>
                                             <button
                                                 type="button"
                                                 className={styles.btnPrimary}
                                                 onClick={() => switchMode('login')}
                                             >
-                                                Back to Login
+                                                {t("auth.backToLogin")}
                                             </button>
                                         </div>
                                     )}

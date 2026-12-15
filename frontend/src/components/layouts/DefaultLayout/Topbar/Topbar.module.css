@@ -7,7 +7,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 28px;
-    background: #ffffff;
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
 }
 

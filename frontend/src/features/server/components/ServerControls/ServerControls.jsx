@@ -1,168 +1,115 @@
-import {useEffect, useState} from 'react';
-import styles from './ServerControls.module.css';
+import {useEffect, useState} from "react";
+import styles from "./ServerControls.module.css";
 import {fetchServerMetrics, fetchServerStatus, runServer, stopServer} from "../../../../api/serverApi.js";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
-import {useSuccess} from "../../../../context/SuccessContext.jsx";
-import {DangerButton, SubmitButton} from "../../../../components/common/Buttons/Buttons.jsx";
+import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
+import Badge from "../../../../components/common/Badge/Badge.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
-export default function ServerControls({ status, onStatusChange }) {
+const POLL_INTERVAL_MS = 3000;
+const EMPTY_METRICS = {cpu: 0, ramUsed: "0.0", ramTotal: "0.0"};
+
+const STATUS_VIEW = {
+    ONLINE: {labelKey: "server.online", variant: "success"},
+    STARTING: {labelKey: "server.startingStatus", variant: "warning"},
+    STOPPING: {labelKey: "server.stopping", variant: "warning"},
+    OFFLINE: {labelKey: "server.offline", variant: "danger"},
+    CHECKING: {labelKey: "server.checking", variant: "neutral"},
+};
+
+export default function ServerControls({status, onStatusChange, operation, onOperationChange}) {
+    const {t} = useI18n();
     const {showError} = useError();
-    const {showSuccess} = useSuccess();
     const [loading, setLoading] = useState(false);
-    const [metrics, setMetrics] = useState({ cpu: 0, ramUsed: "0.0", ramTotal: "0.0" });
+    const [metrics, setMetrics] = useState(EMPTY_METRICS);
 
-    const isOnline = status === 'ONLINE';
-    const isStarting = status === 'STARTING';
-    const isOffline = status === 'OFFLINE';
+    const isOnline = status === "ONLINE";
+    const isStarting = status === "STARTING";
+    const isOffline = status === "OFFLINE";
+    // バックアップや反映などの処理中は、サーバー側でも起動と停止を受け付けない
+    const isLocked = loading || operation !== "NONE";
+    const statusView = STATUS_VIEW[status] ?? STATUS_VIEW.OFFLINE;
 
-    const checkStatus = async () => {
-        try {
-            const data = await fetchServerStatus();
-            onStatusChange(data.status);
-        } catch (error) {
-            showError(getFriendlyErrorMessage(error));
-        }
-    };
-
-    const updateMetrics = async () => {
-        try {
-            const data = await fetchServerMetrics();
-            setMetrics(data);
-        } catch (error) {
-            showError(getFriendlyErrorMessage(error));
-        }
-    };
-
-    const handleStart = async () => {
-        setLoading(true);
-        try {
-            await runServer();
-            onStatusChange('STARTING');
-        } catch (error) {
-            showError(getFriendlyErrorMessage(error));
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleStop = async () => {
-        setLoading(true);
-        try {
-            await stopServer();
-            onStatusChange('OFFLINE');
-        } catch (error) {
-            showError(getFriendlyErrorMessage(error));
-        } finally {
-            setLoading(false);
-        }
-    };
-
+    // ステータスと（オンライン時は）メトリクスを定期的に同期する
     useEffect(() => {
-        checkStatus();
-    }, []);
+        let cancelled = false;
 
-    useEffect(() => {
         const syncServerState = async () => {
             try {
                 const statusData = await fetchServerStatus();
-                const currentStatus = statusData?.status || 'OFFLINE';
+                const currentStatus = statusData?.status || "OFFLINE";
+                if (cancelled) return;
                 onStatusChange(currentStatus);
+                onOperationChange(statusData?.operation ?? "NONE");
 
-                if (currentStatus === 'ONLINE') {
-                    const metricsData = await fetchServerMetrics();
-                    setMetrics(metricsData);
-                } else {
-                    setMetrics({ cpu: 0, ramUsed: "0.0", ramTotal: "0.0" });
-                }
+                const nextMetrics = currentStatus === "ONLINE" ? await fetchServerMetrics() : EMPTY_METRICS;
+                if (!cancelled) setMetrics(nextMetrics);
             } catch (error) {
+                if (cancelled) return;
                 showError(getFriendlyErrorMessage(error));
-                onStatusChange('OFFLINE');
+                onStatusChange("OFFLINE");
             }
         };
 
         syncServerState();
-        const intervalId = setInterval(syncServerState, 3000);
-
-        return () => clearInterval(intervalId);
-    }, [onStatusChange]);
-
-    useEffect(() => {
-        let intervalId = null;
-
-        if (isOnline) {
-            updateMetrics();
-            intervalId = setInterval(updateMetrics, 3000);
-        } else {
-            setMetrics({ cpu: 0, ramUsed: "0.0", ramTotal: "0.0" });
-        }
+        const intervalId = setInterval(syncServerState, POLL_INTERVAL_MS);
 
         return () => {
-            if (intervalId) clearInterval(intervalId);
+            cancelled = true;
+            clearInterval(intervalId);
         };
-    }, [isOnline]);
+    }, [onStatusChange, onOperationChange, showError]);
+
+    const runAction = async (action, nextStatus) => {
+        setLoading(true);
+        try {
+            await action();
+            onStatusChange(nextStatus);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
+        } finally {
+            setLoading(false);
+        }
+    };
 
     return (
-        <div className={styles.controlsContainer}>
+        <div className={styles.controls}>
             {/* Infos */}
             <div className={styles.infoRow}>
-                <div className={styles.statusBox}>
-                    <span className={styles.label}>Status:</span>
-                    <span className={`
-                        ${styles.statusBadge} 
-                        ${isOnline ? styles.online : isStarting ? styles.starting : styles.offline}`
-                    }>
-                        {isOnline ? ' ONLINE' : isStarting ? ' STARTING...' : ' OFFLINE'}
-                    </span>
+                <div className={styles.infoItem}>
+                    <span className={styles.label}>{t("server.status")}</span>
+                    <Badge variant={statusView.variant}>{t(statusView.labelKey)}</Badge>
                 </div>
-                <div className={styles.resourceBox}>
-                    <span className={styles.label}>
-                        CPU:
-                    </span>
-                    <span className={styles.value}>
-                        {metrics.cpu}%
-                    </span>
+                <div className={styles.infoItem}>
+                    <span className={styles.label}>CPU</span>
+                    <span className={styles.value}>{metrics.cpu}%</span>
                 </div>
-                <div className={styles.resourceBox}>
-                    <span className={styles.label}>
-                        RAM:
-                    </span>
-                    <span className={styles.value}>
-                        {metrics.ramUsed} GB / {metrics.ramTotal} GB
-                    </span>
+                <div className={styles.infoItem}>
+                    <span className={styles.label}>RAM</span>
+                    <span className={styles.value}>{metrics.ramUsed} GB / {metrics.ramTotal} GB</span>
                 </div>
             </div>
 
             {/* Action Buttons */}
             <div className={styles.actionRow}>
-                <SubmitButton
-                    disabled={!isOffline}
-                    onClick={handleStart}
-                >
+                <Button disabled={!isOffline || isLocked} onClick={() => runAction(runServer, "STARTING")}>
                     <i className="bi bi-play-fill"></i>
-                    {isStarting ? 'Starting...' : 'Start'}
-                </ SubmitButton>
-                <DangerButton
-                    disabled={isOffline}
-                    onClick={handleStop}
-                >
+                    {isStarting ? t("server.starting") : t("server.start")}
+                </Button>
+                <Button variant="danger" disabled={!(isOnline || isStarting) || isLocked} onClick={() => runAction(stopServer, "STOPPING")}>
                     <i className="bi bi-stop-fill"></i>
-                    Stop
-                </DangerButton>
-                <button
-                    className={`${styles.btn} ${styles.btnRestart}`}
-                    disabled={!isOnline}
-                >
+                    {t("server.stop")}
+                </Button>
+                {/* TODO: Restart / Reload の API 接続 */}
+                <Button variant="secondary" disabled={!isOnline}>
                     <i className="bi bi-arrow-clockwise"></i>
-                    Restart
-                </button>
-                <button
-                    className={`${styles.btn} ${styles.btnReload}`}
-                    disabled={!isOnline}
-                >
+                    {t("server.restart")}
+                </Button>
+                <Button variant="secondary" disabled={!isOnline}>
                     <i className="bi bi-arrow-repeat"></i>
-                    Reload
-                </button>
+                    {t("server.reload")}
+                </Button>
             </div>
         </div>
     );

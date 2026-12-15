@@ -1,0 +1,187 @@
+.summary {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.summary strong {
+    color: var(--text);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.summary span {
+    color: var(--text-light);
+    font-size: 11px;
+}
+
+/* Chart */
+.chart {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    padding: 16px 20px 12px;
+}
+
+.days {
+    width: 36px;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-rows: repeat(7, 18px);
+    gap: 4px;
+    /* 月ラベル分(18px + 4px)下げる */
+    padding-top: 22px;
+    padding-right: 8px;
+}
+
+.days span {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: 18px;
+    color: var(--text-light);
+    font-size: 9px;
+    line-height: 1;
+}
+
+.days .hiddenLabel {
+    visibility: hidden;
+}
+
+.scroll {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+}
+
+.scroll::-webkit-scrollbar {
+    height: 6px;
+}
+
+.scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar);
+    border-radius: 999px;
+}
+
+.scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-hover);
+}
+
+.months {
+    position: relative;
+    width: max-content;
+    height: 18px;
+    margin-bottom: 4px;
+}
+
+.months span {
+    position: absolute;
+    top: 0;
+    color: var(--text-light);
+    font-size: 9px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+/* セル幅と gap を変える場合は Activity.jsx の WEEK_WIDTH も合わせる */
+.grid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 18px;
+    gap: 4px;
+    width: max-content;
+}
+
+.week {
+    display: grid;
+    grid-template-rows: repeat(7, 18px);
+    gap: 4px;
+}
+
+/* Cell */
+.cell {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border-radius: 3px;
+    cursor: pointer;
+    transition:
+            transform 0.1s ease,
+            opacity 0.1s ease;
+}
+
+.cell:hover {
+    transform: scale(1.15);
+    opacity: 0.9;
+}
+
+.cell.empty {
+    background: transparent;
+    cursor: default;
+}
+
+.cell.empty:hover {
+    transform: none;
+    opacity: 1;
+}
+
+.level0 {
+    background: var(--activity-0);
+}
+
+.level1 {
+    background: var(--activity-1);
+}
+
+.level2 {
+    background: var(--activity-2);
+}
+
+.level3 {
+    background: var(--activity-3);
+}
+
+.level4 {
+    background: var(--activity-4);
+}
+
+/* Legend */
+.legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    padding: 0 20px 16px;
+    color: var(--text-light);
+    font-size: 9px;
+}
+
+.legend .cell {
+    width: 11px;
+    height: 11px;
+    cursor: default;
+}
+
+.legend .cell:hover {
+    transform: none;
+    opacity: 1;
+}
+
+@media (max-width: 768px) {
+    .chart {
+        padding: 14px 18px 10px;
+    }
+
+    .legend {
+        padding: 0 18px 14px;
+    }
+}

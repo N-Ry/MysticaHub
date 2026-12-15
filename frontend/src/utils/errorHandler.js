@@ -1,6 +1,8 @@
+import {t} from "../i18n/index.js";
+
 export function getFriendlyErrorMessage(error) {
     if (!error) {
-        return '予期せぬエラーが発生しました';
+        return t("errors.unexpected");
     }
 
     const status = error.status;
@@ -8,39 +10,39 @@ export function getFriendlyErrorMessage(error) {
     const message = error.message || '';
 
     if (status === 400 || code === 'BAD_REQUEST') {
-        return '入力内容に誤りがあります';
+        return t("errors.badRequest");
     }
 
     if (status === 401 || code === 'UNAUTHORIZED') {
-        return 'セッションが切れました。再度ログインしてください';
+        return t("errors.unauthorized");
     }
 
     if (status === 403 || code === 'FORBIDDEN') {
-        return 'この操作を行う権限がありません';
+        return t("errors.forbidden");
     }
 
     if (status === 404 || code === 'NOT_FOUND') {
-        return '指定されたリソースが見つかりませんでした';
+        return t("errors.notFound");
     }
 
     if (status === 405 || code === 'METHOD_NOT_ALLOWED') {
-        return 'この操作は許可されていません';
+        return t("errors.methodNotAllowed");
     }
 
     if (status === 409 || code === 'CONFLICT') {
-        return '既に登録されている情報と競合しています';
+        return t("errors.conflict");
     }
 
     if (status === 422 || code === 'VALIDATION_ERROR') {
-        return '入力内容を確認してください';
+        return t("errors.validation");
     }
 
     if (status === 429 || code === 'TOO_MANY_REQUESTS') {
-        return 'リクエストが多すぎます。しばらくしてから再度お試しください';
+        return t("errors.tooManyRequests");
     }
 
     if (status >= 500 && status < 600) {
-        return 'サーバーでエラーが発生しました。しばらくしてから再度お試しください';
+        return t("errors.server");
     }
 
     if (
@@ -51,12 +53,12 @@ export function getFriendlyErrorMessage(error) {
             message.includes('Load failed')
         )
     ) {
-        return 'サーバーとの通信に失敗しました。接続を確認してください';
+        return t("errors.network");
     }
 
     if (error.name === 'AbortError') {
-        return 'リクエストがキャンセルされました';
+        return t("errors.aborted");
     }
 
-    return '予期せぬエラーが発生しました';
+    return t("errors.unexpected");
 }

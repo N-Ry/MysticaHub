@@ -1,5 +1,6 @@
 import styles from "./FilterableSearchBox.module.css";
 import {useEffect, useRef, useState} from "react";
+import {useI18n} from "../../../../i18n/index.js";
 
 export default function FilterableSearchBox({
                                                 onSubmit,
@@ -10,6 +11,7 @@ export default function FilterableSearchBox({
                                                 suggestions = [],
                                                 onFetchSuggestions
 }) {
+    const {t} = useI18n();
     const [searchQuery, setSearchQuery] = useState('');
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const [isDetailSearchOpen, setIsDetailSearchOpen] = useState(false);
@@ -100,7 +102,7 @@ export default function FilterableSearchBox({
                     <input
                         type="text"
                         className={styles.searchInput}
-                        placeholder="Search files ..."
+                        placeholder={t("search.placeholder")}
                         value={searchQuery}
                         onChange={handleInputChange}
                         onFocus={() => setIsHistoryOpen(true)}
@@ -112,7 +114,7 @@ export default function FilterableSearchBox({
                             type="button"
                             className={styles.detailToggleBtn}
                             onClick={() => setIsDetailSearchOpen(!isDetailSearchOpen)}
-                            title="詳細検索"
+                            title={t("search.advanced")}
                         >
                             <i className="bi bi-sliders"></i>
                             {filterNotification && <span className={styles.filterActiveDot}></span>}
@@ -127,7 +129,7 @@ export default function FilterableSearchBox({
                         {/* Suggestion Section */}
                         {filteredSuggestions.length > 0 && (
                             <>
-                                <div className={styles.historyHeader}>Suggestion</div>
+                                <div className={styles.historyHeader}>{t("search.suggestion")}</div>
                                 {filteredSuggestions.map((item, index) => (
                                     <div
                                         key={`pred-${index}`}
@@ -145,13 +147,13 @@ export default function FilterableSearchBox({
 
                         {/* Divider */}
                         {filteredHistory.length > 0 && filteredSuggestions.length > 0 && (
-                            <hr style={{ border: 'none', borderTop: '1px solid #e5e7eb', margin: '0' }} />
+                            <hr style={{ border: 'none', borderTop: '1px solid var(--border-subtle)', margin: '0' }} />
                         )}
 
                         {/* Recent Section */}
                         {filteredHistory.length > 0 && (
                             <>
-                                <div className={styles.historyHeader}>Recent</div>
+                                <div className={styles.historyHeader}>{t("search.recent")}</div>
                                 {filteredHistory.map((item, index) => (
                                     <div
                                         key={`hist-${index}`}
@@ -179,7 +181,7 @@ export default function FilterableSearchBox({
             {isDetailSearchOpen && (
                 <div className={styles.detailSearchBox} ref={detailRef}>
                     <div className={styles.detailHeader}>
-                        <h4>Filter</h4>
+                        <h4>{t("search.filter")}</h4>
                         <button
                             type="button"
                             className={styles.closeBtn}
@@ -199,7 +201,7 @@ export default function FilterableSearchBox({
                             type="button"
                             className={styles.clearBtn}
                             onClick={onFilterCleared}>
-                            リセット
+                            {t("search.reset")}
                         </button>
                         <button
                             type="button"
@@ -208,7 +210,7 @@ export default function FilterableSearchBox({
                                 handleSearchSubmit(e)
                             }
                             }>
-                            適用
+                            {t("search.apply")}
                         </button>
                     </div>
                 </div>

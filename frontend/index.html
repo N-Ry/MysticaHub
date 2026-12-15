@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/src/assets/images/icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // 読み込み時に一瞬明るい画面が出ないよう、描画前に配色を決める（以降は src/utils/theme.js が管理）
+      (() => {
+        const theme = localStorage.getItem("theme");
+        const isDark = theme === "dark" ||
+          (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.bsTheme = isDark ? "dark" : "light";
+      })();
+    </script>
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
     <title>
       Dashboard | MysticaHub

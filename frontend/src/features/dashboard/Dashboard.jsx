@@ -1,73 +1,64 @@
-import QuickAccess from "./components/QuickAccess";
-import RecentFiles from "./components/RecentFiles";
+import {useEffect, useState} from "react";
+import {useNavigate} from "react-router-dom";
+
+import Page from "../../components/layouts/Page/Page.jsx";
+import {Button} from "../../components/common/Buttons/Buttons.jsx";
+import {useAuth} from "../../context/AuthContext.jsx";
+import {useError} from "../../context/ErrorContext.jsx";
+import {getDashboard} from "../../api/dashboardApi.js";
+import {getFriendlyErrorMessage} from "../../utils/errorHandler.js";
+
+import QuickAccess from "./components/QuickAccess/QuickAccess.jsx";
+import RecentFiles from "./components/RecentFiles/RecentFiles.jsx";
 import Activity from "./components/Activity/Activity.jsx";
+import styles from "./Dashboard.module.css";
+import {useI18n} from "../../i18n/index.js";
 
-import { useAuth } from "../../context/AuthContext.jsx";
-import { getDashboard } from "../../api/dashboardApi.js";
-import {useEffect, useRef, useState} from "react";
-import Title from "../../components/layouts/Title/Title.jsx";
-import {Helmet} from "react-helmet-async";
-
-function Dashboard() {
-    const { user } = useAuth();
-    const [loginMessage, setLoginMessage] = useState( "Loading..." );
-
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+export default function Dashboard() {
+    const {t} = useI18n();
+    const {user} = useAuth();
+    const {showError} = useError();
+    const navigate = useNavigate();
+    const [loginMessage, setLoginMessage] = useState(undefined);
 
     useEffect(() => {
-        async function loadDashboard() {
-            setLoading(true);
-            setError(null);
+        let ignore = false;
 
-            try {
-                const data = await getDashboard();
+        getDashboard()
+            .then((data) => {
+                if (!ignore) setLoginMessage(data.loginMessage);
+            })
+            .catch((error) => {
+                if (ignore) return;
+                setLoginMessage(null);
+                showError(getFriendlyErrorMessage(error));
+            });
 
-                setLoginMessage(data.loginMessage);
-            } catch (error) {
-                console.error(error);
-
-                setError(
-                    "ダッシュボードを取得できませんでした。"
-                );
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        loadDashboard();
-
-    }, []);
-
+        return () => {
+            ignore = true;
+        };
+    }, [showError]);
 
     return (
-        <div className="dashboard-page">
-            <Helmet>
-                <title>Dashboard | MysticaHub</title>
-            </Helmet>
+        <Page
+            title={t("dashboard.title")}
+            heading={t("dashboard.welcome", {name: user.username})}
+            subtitle={loginMessage === undefined ? t("common.loading") : loginMessage}
+            actions={
+                <Button onClick={() => navigate("/files")}>
+                    <i className="bi bi-cloud-arrow-up"></i>
+                    {t("common.upload")}
+                </Button>
+            }
+        >
+            <div className={styles.content}>
+                <QuickAccess/>
 
-            {/* Welcome */}
-            <section className="dashboard-header">
-                <Title subtitle={loginMessage}>
-                    Welcome,
-                    <span>{user.username}</span>
-                </Title>
-                <button className="btn btn-success dashboard-upload-button">
-                    <i className="bi bi-cloud-arrow-up me-2"></i>
-                    Upload
-                </button>
-            </section>
-
-            {/* Quick Access */}
-            <QuickAccess />
-
-            {/* Main Grid */}
-            <div className="dashboard-grid">
-                <RecentFiles />
-                <Activity />
+                <div className={styles.grid}>
+                    <RecentFiles/>
+                    <Activity/>
+                </div>
             </div>
-        </div>
+        </Page>
     );
 }
-
-export default Dashboard;

@@ -13,7 +13,7 @@
 .field :global(.custom-select__control) {
     border-color: var(--border) !important;
     border-radius: var(--radius-sm) !important;
-    background-color: #ffffff !important;
+    background-color: var(--surface) !important;
     min-height: 42px !important;
 }
 
@@ -32,7 +32,7 @@
     border: 1px solid var(--border) !important;
     border-radius: var(--radius-sm) !important;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15) !important;
-    background-color: #ffffff !important;
+    background-color: var(--surface) !important;
     overflow: hidden !important;
     z-index: 1060 !important;
 }
@@ -52,7 +52,7 @@
 
 .field :global(.custom-select__option--is-selected) {
     background-color: var(--primary) !important;
-    color: #ffffff !important;
+    color: var(--on-primary) !important;
 }
 
 .field :global(.custom-select__placeholder) {
@@ -65,10 +65,33 @@
 }
 
 .field :global(.custom-select__clear-indicator) {
-    color: #9ca3af !important;
+    color: var(--text-muted) !important;
     cursor: pointer !important;
 }
 
 .field :global(.custom-select__clear-indicator:hover) {
     color: var(--destructive) !important;
+}
+
+.field :global(.custom-select__multi-value) {
+    background-color: var(--primary-light) !important;
+    border-radius: var(--radius-sm) !important;
+}
+
+.field :global(.custom-select__multi-value__label),
+.field :global(.custom-select__multi-value__remove) {
+    color: var(--primary) !important;
+}
+
+.field :global(.custom-select__multi-value__remove:hover) {
+    color: var(--on-destructive) !important;
+    background-color: var(--destructive) !important;
+}
+
+.field :global(.custom-select__indicator-separator) {
+    background-color: var(--border) !important;
+}
+
+.field :global(.custom-select__dropdown-indicator) {
+    color: var(--text-muted) !important;
 }

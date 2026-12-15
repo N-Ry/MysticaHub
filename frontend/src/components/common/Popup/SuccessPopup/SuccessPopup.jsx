@@ -35,7 +35,7 @@ export default function SuccessPopup() {
         <div className={styles.popupOverlay}>
             <div className={`${styles.popupCard} ${isExiting ? styles.exiting : ''}`}>
                 <div className={styles.content}>
-                    <i className="bi bi-check-circle-fill" style={{ color: 'var(--primary, #198754)' }}></i>
+                    <i className="bi bi-check-circle-fill" style={{ color: 'var(--primary)' }}></i>
                     <span className={styles.message}>{successMessage}</span>
                 </div>
                 <button className={styles.closeBtn} onClick={handleClose} type="button">

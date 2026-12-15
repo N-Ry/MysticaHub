@@ -31,7 +31,7 @@
 /* ホバー時の背景色 */
 .customDropdownItem:hover,
 .customDropdownItem:focus {
-    background-color: #f9fafb !important;
+    background-color: var(--surface-muted) !important;
     color: var(--text) !important;
 }
 
@@ -49,12 +49,12 @@
 
 /* --- 削除などの危険なアクション用 --- */
 .dangerItem {
-    color: #dc3545 !important;
+    color: var(--destructive) !important;
 }
 .dangerItem i {
-    color: #dc3545 !important;
+    color: var(--destructive) !important;
 }
 .dangerItem:hover,
 .dangerItem:focus {
-    background-color: #fee2e2 !important; /* 薄い赤色 */
+    background-color: var(--destructive-background) !important; /* 薄い赤色 */
 }

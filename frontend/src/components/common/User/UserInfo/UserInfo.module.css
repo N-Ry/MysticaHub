@@ -11,12 +11,12 @@
 }
 
 .displayName {
-    color: #1f2937;
+    color: var(--text);
     font-weight: 600;
 }
 
 .username {
-    color: #9ca3af;
+    color: var(--text-muted);
     font-size: 12px;
 }
 

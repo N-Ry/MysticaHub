@@ -11,8 +11,8 @@
 .searchInputWrapper {
     display: flex;
     align-items: center;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
     border-radius: 8px;
     padding: 6px 12px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -29,16 +29,16 @@
 }
 
 .searchInputWrapper input::placeholder {
-    color: #9ca3af;
+    color: var(--text-muted);
 }
 
 .searchInputWrapper i {
-    color: #9ca3af;
+    color: var(--text-muted);
     margin-right: 8px;
 }
 
 .searchInput {
-    background: #f9fafb;
+    background: var(--surface-muted);
     flex-grow: 1;
     border: none;
     outline: none;
@@ -51,7 +51,7 @@
     position: relative;
     background: transparent;
     border: none;
-    color: #6b7280;
+    color: var(--text-secondary);
     padding: 6px 10px;
     cursor: pointer;
     border-radius: 6px;
@@ -72,8 +72,8 @@
     left: 0;
     right: 0;
     margin-top: 4px;
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
     border-radius: 6px;
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
     z-index: 100;
@@ -84,9 +84,9 @@
     padding: 8px 12px;
     font-size: 0.8rem;
     font-weight: 600;
-    color: #6b7280;
-    background: #f9fafb;
-    border-bottom: 1px solid #f3f4f6;
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--background-hover);
 }
 
 .historyItem {
@@ -107,7 +107,7 @@
 .historyDeleteBtn {
     background: transparent;
     border: none;
-    color: #9ca3af;
+    color: var(--text-muted);
     cursor: pointer;
     padding: 2px 6px;
     border-radius: 4px;
@@ -124,8 +124,8 @@
     left: 0;
     width: 100%;
     margin-top: 8px;
-    background: #ffffff; /* 白背景を明示的化 */
-    border: 1px solid #d0d7de; /* GitHubライクなボーダー色 */
+    background: var(--surface); /* 白背景を明示的化 */
+    border: 1px solid var(--border); /* GitHubライクなボーダー色 */
     border-radius: 8px;
     box-shadow: 0 8px 24px rgba(140, 149, 159, 0.2); /* 柔らかく広がるシャドウ */
     z-index: 110;
@@ -145,21 +145,21 @@
     justify-content: space-between;
     align-items: center;
     padding: 12px 16px;
-    background-color: #f6f8fa; /* 薄いグレーのヘッダー */
-    border-bottom: 1px solid #d0d7de;
+    background-color: var(--surface-muted); /* 薄いグレーのヘッダー */
+    border-bottom: 1px solid var(--border);
 }
 
 .detailHeader h4 {
     font-size: 14px;
     font-weight: 600;
     margin: 0;
-    color: #24292f;
+    color: var(--text);
 }
 
 .closeBtn {
     background: transparent;
     border: none;
-    color: #57606a;
+    color: var(--text-secondary);
     cursor: pointer;
     padding: 4px;
     border-radius: 4px;
@@ -170,14 +170,14 @@
 }
 
 .closeBtn:hover {
-    background: rgba(175, 184, 193, 0.2);
-    color: #24292f;
+    background: var(--background-hover);
+    color: var(--text);
 }
 
 /* filterFormを囲むための新しいクラス */
 .detailBody {
     padding: 20px 16px;
-    background-color: #ffffff;
+    background-color: var(--surface);
 }
 
 .detailFooter {
@@ -185,14 +185,14 @@
     justify-content: flex-end;
     gap: 12px;
     padding: 12px 16px;
-    border-top: 1px solid #d0d7de;
-    background-color: #ffffff;
+    border-top: 1px solid var(--border);
+    background-color: var(--surface);
 }
 
 .clearBtn {
-    background: #f6f8fa;
-    border: 1px solid #d0d7de;
-    color: #24292f;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    color: var(--text);
     padding: 6px 16px;
     border-radius: 6px;
     cursor: pointer;
@@ -202,14 +202,14 @@
 }
 
 .clearBtn:hover {
-    background: #f3f4f6;
-    border-color: #1f232840;
+    background: var(--background-hover);
+    border-color: var(--border);
 }
 
 .applyBtn {
     background: var(--primary);
     border: 1px solid rgba(27, 31, 36, 0.15);
-    color: #ffffff;
+    color: var(--on-primary);
     padding: 6px 16px;
     border-radius: 6px;
     cursor: pointer;
@@ -230,5 +230,5 @@
     height: 8px;
     background-color: var(--primary);
     border-radius: 50%;
-    border: 1px solid #fff;
+    border: 1px solid var(--surface);
 }

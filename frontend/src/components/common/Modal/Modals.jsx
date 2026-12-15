@@ -1,131 +1,185 @@
-import styles from "./Modals.module.css";
-import {CloseButton, CancelButton, DangerButton, SubmitButton} from "../Buttons/Buttons.jsx";
 import {useEffect} from "react";
+import styles from "./Modals.module.css";
+import {Button, CloseButton} from "../Buttons/Buttons.jsx";
+import {useI18n} from "../../../i18n/index.js";
 
-export function SuccessModal({children,
+const SIZE_CLASS = {
+    sm: styles.sm,
+    md: styles.md,
+    lg: styles.lg,
+};
+
+const TONE_CLASS = {
+    success: styles.iconSuccess,
+    danger: styles.iconDanger,
+};
+
+/** モーダル表示中のみ Escape キーで handler を呼ぶ */
+function useEscapeKey(isActive, handler) {
+    useEffect(() => {
+        if (!isActive || !handler) return;
+
+        const handleKeyDown = (event) => {
+            if (event.key === "Escape") {
+                handler();
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [isActive, handler]);
+}
+
+/**
+ * モーダルの共通枞（オーバーレイ + ヘッダー + 本文 + フッター）。
+ * - size: sm / md / lg
+ * - tone: タイトルアイコンの色（success / danger）
+ * - padded=false で本文の余白を無くす（エディタ等用）
+ * - closeOnEscape=false で Escape キーでのクローズを無効化（編集中の内容を失わないため）
+ */
+export function Modal({
+                          children,
+                          title,
+                          icon,
+                          tone,
+                          isOpen = false,
+                          onClose,
+                          footer,
+                          size = "md",
+                          padded = true,
+                          closeOnEscape = true,
+                      }) {
+    useEscapeKey(isOpen && closeOnEscape, onClose);
+
+    if (!isOpen) return null;
+
+    return (
+        <div className={styles.overlay}>
+            <div className={`${styles.content} ${SIZE_CLASS[size] ?? styles.md}`} role="dialog" aria-modal="true">
+                <div className={styles.header}>
+                    <h4 className={styles.title}>
+                        {icon && <i className={`bi ${icon} ${TONE_CLASS[tone] ?? ""}`}></i>}
+                        {title}
+                    </h4>
+                    {onClose && <CloseButton onClick={onClose}/>}
+                </div>
+                <div className={`${styles.body} ${padded ? styles.padded : ""}`}>
+                    {children}
+                </div>
+                {footer && (
+                    <div className={styles.footer}>
+                        {footer}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+export function SuccessModal({
+                                 children,
                                  title,
                                  isOpen = false,
                                  onAction,
-                                 actionButtonText = "Confirm",
-}) {
+                                 actionButtonText,
+                             }) {
+    const {t} = useI18n();
+    useEscapeKey(isOpen, onAction);
+
+    if (!isOpen) return null;
+
     const handleBackdropClick = (event) => {
         if (event.target === event.currentTarget) {
             onAction();
         }
     };
 
-    useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                onAction();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [isOpen, onAction]);
-
-    if (isOpen) {
-        return (
-            <div className={styles.overlay} onClick={handleBackdropClick}>
-                <div className={`${styles.successModalContent} ${styles.successModalLayout}`}>
-                    <div className={styles.successModalBody}>
-                        <i className={`bi bi-check-circle-fill ${styles.successModalIcon}`}></i>
-                        <h3 className={styles.successModalTitle}>
-                            {title}
-                        </h3>
-                        <p className={styles.successModalText}>
-                            {children}
-                        </p>
-                        <SubmitButton onClick={onAction}>
-                            {actionButtonText}
-                        </SubmitButton>
-                    </div>
+    return (
+        <div className={styles.overlay} onClick={handleBackdropClick}>
+            <div className={`${styles.content} ${styles.sm} ${styles.success}`} role="dialog" aria-modal="true">
+                <i className={`bi bi-check-circle-fill ${styles.successIcon}`}></i>
+                <h3 className={styles.successTitle}>
+                    {title}
+                </h3>
+                <div className={styles.successText}>
+                    {children}
                 </div>
+                <Button className={styles.successAction} onClick={onAction}>
+                    {actionButtonText ?? t("common.confirm")}
+                </Button>
             </div>
-        );
-    } else {
-        return null;
-    }
+        </div>
+    );
 }
 
-export function ConfirmationModal({children,
+export function ConfirmationModal({
+                                      children,
+                                      title,
+                                      isOpen = false,
+                                      confirmDisabled = false,
+                                      onConfirm,
+                                      onCancel,
+                                      confirmButtonText,
+                                      cancelButtonText,
+                                      size = "md",
+                                  }) {
+    const {t} = useI18n();
+    return (
+        <Modal
+            isOpen={isOpen}
+            title={title}
+            icon="bi-check-circle"
+            tone="success"
+            size={size}
+            onClose={onCancel}
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onCancel}>
+                        {cancelButtonText ?? t("common.cancel")}
+                    </Button>
+                    <Button onClick={onConfirm} disabled={confirmDisabled}>
+                        {confirmButtonText ?? t("common.confirm")}
+                    </Button>
+                </>
+            }
+        >
+            {children}
+        </Modal>
+    );
+}
+
+export function ExclamationModal({
+                                     children,
                                      title,
                                      isOpen = false,
-                                     isEnabledConfirmButton = true,
+                                     confirmDisabled = false,
                                      onConfirm,
                                      onCancel,
-                                     confirmButtonText = "Confirm",
-                                     cancelButtonText = "Cancel"
+                                     confirmButtonText,
+                                     cancelButtonText,
+                                     size = "md",
                                  }) {
-    if (isOpen) {
-        return (
-            <div className={styles.overlay}>
-                <div className={styles.content}>
-                    <div className={styles.header}>
-                        <h4 className={styles.title}>
-                            <i className="bi bi-check-circle" style={{ color: '#198754' }}></i>
-                            {title}
-                        </h4>
-                        <CloseButton onClick={onCancel}></CloseButton>
-                    </div>
-                    <div className={styles.body}>
-                        {children}
-                    </div>
-                    <div className={styles.footer}>
-                        <CancelButton onClick={onCancel}>
-                            {cancelButtonText}
-                        </CancelButton>
-                        <SubmitButton onClick={onConfirm} disabled={isEnabledConfirmButton}>
-                            {confirmButtonText}
-                        </SubmitButton>
-                    </div>
-                </div>
-            </div>
-        )
-    } else {
-        return null;
-    }
-}
-
-export function ExclamationModal({children,
-                                             title,
-                                             isOpen = false,
-                                             isEnabledConfirmButton = true,
-                                             onConfirm,
-                                             onCancel,
-                                             confirmButtonText = "Delete",
-                                             cancelButtonText = "Cancel"
-                                         }) {
-    if (isOpen) {
-        return (
-            <div className={styles.overlay}>
-                <div className={styles.content}>
-                    <div className={styles.header}>
-                        <h4 className={styles.title}>
-                            <i className="bi bi-exclamation-triangle-fill" style={{ color: '#dc3545' }}></i>
-                            {title}
-                        </h4>
-                        <CloseButton onClick={onCancel}></CloseButton>
-                    </div>
-                    <div className={styles.body}>
-                        {children}
-                    </div>
-                    <div className={styles.footer}>
-                        <CancelButton onClick={onCancel}>
-                            {cancelButtonText}
-                        </CancelButton>
-                        <DangerButton onClick={onConfirm} disabled={isEnabledConfirmButton}>
-                            {confirmButtonText}
-                        </DangerButton>
-                    </div>
-                </div>
-            </div>
-        )
-    } else {
-        return null;
-    }
+    const {t} = useI18n();
+    return (
+        <Modal
+            isOpen={isOpen}
+            title={title}
+            icon="bi-exclamation-triangle-fill"
+            tone="danger"
+            size={size}
+            onClose={onCancel}
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onCancel}>
+                        {cancelButtonText ?? t("common.cancel")}
+                    </Button>
+                    <Button variant="danger" onClick={onConfirm} disabled={confirmDisabled}>
+                        {confirmButtonText ?? t("common.delete")}
+                    </Button>
+                </>
+            }
+        >
+            {children}
+        </Modal>
+    );
 }

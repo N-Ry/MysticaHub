@@ -1,58 +1,50 @@
-import modalStyles from "../Modals.module.css";
-import styles from "./FileEditor.module.css"
 import Editor from "@monaco-editor/react";
-import {CloseButton, CancelButton, SubmitButton} from "../../Buttons/Buttons.jsx";
+import {Modal} from "../Modals.jsx";
+import {Button} from "../../Buttons/Buttons.jsx";
+import {getEditorLanguage} from "../../../../utils/fileType.js";
+import styles from "./FileEditor.module.css";
+import {useI18n} from "../../../../i18n/index.js";
 
-export default function FileEditorModal({title,
-                                    isOpen = false,
-                                    file,
-                                    value,
-                                    onSave,
-                                    onCancel,
-                                    onChange,
-                                    isSaving
-                                }) {
-    const getLanguage = (fileName) => {
-        if (!fileName) return 'plaintext';
-        if (fileName.endsWith('.json')) return 'json';
-        if (fileName.endsWith('.yml') || fileName.endsWith('.yaml')) return 'yaml';
-        if (fileName.endsWith('.properties')) return 'ini';
-        if (fileName.endsWith('.js')) return 'javascript';
-        return 'plaintext';
-    };
-
-    if (isOpen) {
-        return (
-            <div className={modalStyles.overlay}>
-                <div className={modalStyles.content}>
-                    <div className={modalStyles.header}>
-                        <h4 className={modalStyles.title}>
-                            <i className="bi bi-file-earmark-text"></i>
-                            {title}
-                        </h4>
-                        <CloseButton onClick={onCancel}></CloseButton>
-                    </div>
-                    <div className={styles.editorWrapper}>
-                        <Editor
-                            height="100%"
-                            language={getLanguage(file)}
-                            theme="vs-dark"
-                            value={value}
-                            onChange={onChange}
-                        />
-                    </div>
-                    <div className={modalStyles.footer}>
-                        <CancelButton onClick={onCancel}>
-                            Cancel
-                        </CancelButton>
-                        <SubmitButton onClick={onSave} disabled={isSaving}>
-                            {isSaving ? 'Saving...' : 'Save changes'}
-                        </SubmitButton>
-                    </div>
-                </div>
+export default function FileEditorModal({
+                                            title,
+                                            isOpen = false,
+                                            file,
+                                            value,
+                                            onSave,
+                                            onCancel,
+                                            onChange,
+                                            isSaving,
+                                        }) {
+    const {t} = useI18n();
+    return (
+        <Modal
+            isOpen={isOpen}
+            title={title}
+            icon="bi-file-earmark-text"
+            size="lg"
+            padded={false}
+            closeOnEscape={false}
+            onClose={onCancel}
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onCancel}>
+                        {t("common.cancel")}
+                    </Button>
+                    <Button onClick={onSave} disabled={isSaving}>
+                        {isSaving ? t("common.saving") : t("fileManager.saveChanges")}
+                    </Button>
+                </>
+            }
+        >
+            <div className={styles.editorWrapper}>
+                <Editor
+                    height="100%"
+                    language={getEditorLanguage(file)}
+                    theme="vs-dark"
+                    value={value}
+                    onChange={onChange}
+                />
             </div>
-        )
-    } else {
-        return null;
-    }
+        </Modal>
+    );
 }

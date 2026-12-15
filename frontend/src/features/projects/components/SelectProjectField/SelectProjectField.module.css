@@ -15,7 +15,7 @@
     padding: 10px 14px;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background-color: #ffffff;
+    background-color: var(--surface);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -25,7 +25,7 @@
 
 .projectSelectTrigger:hover {
     border-color: var(--primary);
-    background-color: #f9fafb;
+    background-color: var(--surface-muted);
 }
 
 .projectSelectTrigger i {
@@ -45,11 +45,11 @@
 
 .clearIcon {
     font-size: 1.2rem;
-    color: #9ca3af !important;
+    color: var(--text-muted) !important;
     border-radius: 50%;
     transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .clearIcon:hover {
-    color: var(--destructive, #dc3545) !important;
+    color: var(--destructive) !important;
 }

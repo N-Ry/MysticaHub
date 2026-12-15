@@ -51,7 +51,7 @@
 
 .sendBtn {
     background: var(--primary);
-    color: white;
+    color: var(--on-primary);
     border: none;
     border-radius: var(--radius-sm);
     padding: 4px 12px;
@@ -86,7 +86,7 @@
 
 .reconnectBtn {
     background-color: var(--primary);
-    color: white;
+    color: var(--on-primary);
     border: none;
     padding: 2px 8px;
     border-radius: 4px;

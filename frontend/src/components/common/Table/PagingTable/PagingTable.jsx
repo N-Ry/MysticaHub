@@ -1,7 +1,9 @@
 
 import styles from "./PagingTable.module.css"
+import {useI18n} from "../../../../i18n/index.js";
 
 export default function PagingTable({children, totalPages, page, onPageChange, isLoading}) {
+    const {t} = useI18n();
     function getPageNumbers() {
         const pages = [];
         const currentPage = page;
@@ -51,14 +53,15 @@ export default function PagingTable({children, totalPages, page, onPageChange, i
         onPageChange(pageNumber);
     }
 
+    // page は 1 始まり
     function handlePrevious() {
-        if (page > 0) {
+        if (page > 1) {
             onPageChange(page - 1);
         }
     }
 
     function handleNext() {
-        if (page < totalPages - 1) {
+        if (page < totalPages) {
             onPageChange(page + 1);
         }
     }
@@ -69,7 +72,7 @@ export default function PagingTable({children, totalPages, page, onPageChange, i
             <div className={styles.tableContainerWrapper}>
                 {isLoading && (
                     <div className={styles.loadingOverlay}>
-                        <div className={styles.spinner}>読み込み中...</div>
+                        <div className={styles.spinner}>{t("common.loading")}</div>
                     </div>
                 )}
 
@@ -83,7 +86,7 @@ export default function PagingTable({children, totalPages, page, onPageChange, i
             {/* Pagination */}
             <div className={styles.pagination}>
                 <span className={styles.paginationInfo}>
-                    {totalPages > 0 ? `Page ${page} of ${totalPages}` : "No entries"}
+                    {totalPages > 0 ? t("table.page", {page, total: totalPages}) : t("table.noEntries")}
                 </span>
                 <div className={styles.paginationButtons}>
                     {/* Previous */}
@@ -92,7 +95,7 @@ export default function PagingTable({children, totalPages, page, onPageChange, i
                         className={styles.paginationArrow}
                         onClick={handlePrevious}
                         disabled={page === 1}
-                        aria-label="Previous page"
+                        aria-label={t("table.previous")}
                     >
                         <i className="bi bi-chevron-left"></i>
                     </button>
@@ -133,7 +136,7 @@ export default function PagingTable({children, totalPages, page, onPageChange, i
                         className={styles.paginationArrow}
                         onClick={handleNext}
                         disabled={page >= totalPages}
-                        aria-label="Next page"
+                        aria-label={t("table.next")}
                     >
                         <i className="bi bi-chevron-right"></i>
                     </button>

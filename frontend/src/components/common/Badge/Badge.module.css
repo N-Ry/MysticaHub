@@ -5,6 +5,30 @@
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
-    background: #eaf7f0;
-    color: #198754
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.badge + .badge {
+    margin-left: 4px;
+}
+
+.success {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.warning {
+    background: var(--warning-background);
+    color: var(--warning);
+}
+
+.danger {
+    background: var(--destructive-background);
+    color: var(--destructive);
+}
+
+.neutral {
+    background: var(--neutral-background);
+    color: var(--neutral);
 }

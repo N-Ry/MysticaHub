@@ -1,7 +1,7 @@
 .card {
     width: 100%;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
     border-radius: 12px;
     overflow: hidden;
 }
@@ -12,7 +12,7 @@
     justify-content: center;
     gap: 10px;
     min-height: 200px;
-    color: var(--text-secondary, #6b7280);
+    color: var(--text-secondary);
     font-size: 14px;
 }
 
@@ -20,7 +20,7 @@
     content: "";
     width: 18px;
     height: 18px;
-    border: 2px solid var(--border, #e5e7eb);
+    border: 2px solid var(--border);
     border-top-color: currentColor;
     border-radius: 50%;
     animation: loadingSpin 0.7s linear infinite;
@@ -39,10 +39,10 @@
     justify-content: center;
     min-height: 200px;
     padding: 24px;
-    border: 1px solid var(--border, #e5e7eb);
-    border-radius: var(--radius, 12px);
-    background: var(--card, #ffffff);
-    color: var(--destructive, #dc2626);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--destructive);
     text-align: center;
     font-size: 14px;
 }
@@ -59,7 +59,7 @@
     background:
             color-mix(
                     in srgb,
-                    var(--destructive, #dc2626) 10%,
+                    var(--destructive) 10%,
                     transparent
     );
     font-size: 16px;
@@ -81,16 +81,16 @@
 }
 
 .tableWrapper table thead{
-    background: #f9fafb;
+    background: var(--surface-muted);
 }
 
 .tableWrapper table th {
     padding: 14px 20px;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--border-subtle);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: #6b7280;
+    color: var(--text-secondary);
     font-size: 12px;
     font-weight: 600;
     text-align: left;
@@ -100,8 +100,8 @@
 .tableWrapper table td {
     padding: 16px 20px;
     white-space: nowrap;
-    border-bottom: 1px solid #f0f1f2;
-    color: #374151;
+    border-bottom: 1px solid var(--background-hover);
+    color: var(--text);
     font-size: 14px;
 }
 
@@ -114,7 +114,7 @@
 }
 
 .tableWrapper table tbody tr:hover {
-    background: #f9fafb;
+    background: var(--surface-muted);
 }
 
 .pagination {
@@ -122,11 +122,11 @@
     align-items: center;
     justify-content: space-between;
     padding: 16px 20px;
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid var(--border-subtle);
 }
 
 .paginationInfo {
-    color: #6b7280;
+    color: var(--text-secondary);
     font-size: 13px;
 }
 
@@ -143,7 +143,7 @@
 }
 
 .paginationArrow {
-    color: #6b7280;
+    color: var(--text-secondary);
 }
 
 .paginationArrow i {
@@ -166,7 +166,7 @@
     border: 1px solid transparent;
     border-radius: 7px;
     background: transparent;
-    color: #374151;
+    color: var(--text);
     font-size: 13px;
     cursor: pointer;
     transition:
@@ -177,14 +177,14 @@
 
 .paginationPage:hover:not(.active),
 .paginationArrow:hover:not(:disabled) {
-    background: #f3f4f6;
-    border-color: #e5e7eb;
+    background: var(--background-hover);
+    border-color: var(--border-subtle);
 }
 
 .paginationPage.active {
     background: var(--primary);
     border-color: var(--primary);
-    color: #ffffff;
+    color: var(--on-primary);
     font-weight: 600;
 }
 
@@ -194,7 +194,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #9ca3af;
+    color: var(--text-muted);
     font-size: 13px;
     user-select: none;
 }
@@ -227,7 +227,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(255, 255, 255, 0.7);
+    background-color: color-mix(in srgb, var(--surface) 70%, transparent);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -239,7 +239,7 @@
     font-size: 0.95rem;
     font-weight: 500;
     color: var(--primary);
-    background: #fff;
+    background: var(--surface);
     padding: 8px 16px;
     border-radius: 20px;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);

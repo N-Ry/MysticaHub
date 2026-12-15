@@ -4,8 +4,10 @@ import { sendCommand, fetchServerLogs } from "../../../../api/serverApi.js";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
 export default function ConsoleViewer({ status }) {
+    const {t} = useI18n();
     const {showSuccess} = useSuccess();
     const {showError} = useError();
     const [logs, setLogs] = useState([]);
@@ -27,8 +29,8 @@ export default function ConsoleViewer({ status }) {
 
         ws.onopen = () => {
             setIsConnected(true);
-            showSuccess("コンソールに接続されました")
-            setLogs(prev => [...prev, "[System] 🟢 コンソールに接続しました。"]);
+            showSuccess(t("console.connectedPopup"))
+            setLogs(prev => [...prev, t("console.connectedLog")]);
         };
 
         ws.onmessage = (event) => {
@@ -41,7 +43,7 @@ export default function ConsoleViewer({ status }) {
 
         ws.onclose = () => {
             setIsConnected(false);
-            setLogs(prev => [...prev, "[System] 🔴 切断されました。"]);
+            setLogs(prev => [...prev, t("console.disconnectedLog")]);
         };
 
         ws.onerror = () => {
@@ -61,7 +63,7 @@ export default function ConsoleViewer({ status }) {
         try {
             await sendCommand(cmd);
         } catch (error) {
-            setLogs(prev => [...prev, `[Error] Failed to send command: ${error.message}`]);
+            setLogs(prev => [...prev, t("console.sendFailed", {message: error.message})]);
         }
     };
 
@@ -77,7 +79,7 @@ export default function ConsoleViewer({ status }) {
             } catch (error) {
                 showError(getFriendlyErrorMessage(error));
                 if (!isUnmounted) {
-                    setLogs(prev => [...prev, "[System] ⚠️ 過去ログの取得に失敗しました。"]);
+                    setLogs(prev => [...prev, t("console.historyFailed")]);
                 }
             }
 
@@ -108,11 +110,11 @@ export default function ConsoleViewer({ status }) {
             {/* Header */}
             <div className={styles.consoleHeader}>
                 <span className={isConnected ? styles.connectedText : styles.disconnectedText}>
-                    {isConnected ? '● Connected' : '○ Disconnected'}
+                    {isConnected ? t("console.connected") : t("console.disconnected")}
                 </span>
                 {!isConnected && (
                     <button className={styles.reconnectBtn} onClick={connectWebSocket} type="button">
-                        再接続
+                        {t("console.reconnect")}
                     </button>
                 )}
             </div>
@@ -133,7 +135,7 @@ export default function ConsoleViewer({ status }) {
                 <input
                     type="text"
                     className={styles.commandInput}
-                    placeholder="Enter command..."
+                    placeholder={t("console.placeholder")}
                     value={command}
                     onChange={(e) => setCommand(e.target.value)}
                     disabled={status !== 'ONLINE'}
@@ -143,7 +145,7 @@ export default function ConsoleViewer({ status }) {
                     className={styles.sendBtn}
                     disabled={status !== 'ONLINE' || !command.trim()}
                 >
-                    Send
+                    {t("console.send")}
                 </button>
             </form>
         </div>

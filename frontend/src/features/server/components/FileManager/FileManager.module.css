@@ -60,7 +60,7 @@
 }
 
 .toolBtn:hover {
-    background: #f9fafb;
+    background: var(--surface-muted);
 }
 
 .tableContainer {
@@ -79,7 +79,7 @@
 }
 
 .fileTable th {
-    background: #f9fafb;
+    background: var(--surface-muted);
     padding: 8px 10px;
     color: var(--text-secondary);
     border-bottom: 1px solid var(--border);
@@ -196,10 +196,6 @@
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
 }
 
-.uploadConfirmWrapper {
-    padding: 8px 16px;
-}
-
 .loadingCell {
     text-align: center;
     padding: 24px !important;
@@ -227,213 +223,19 @@
     border-color: var(--border);
 }
 .cancelBtn:hover {
-    background: #f3f4f6;
+    background: var(--background-hover);
 }
 
 .saveBtn {
     background: var(--primary);
-    color: var(--background);
+    color: var(--on-primary);
 }
 
 .saveBtn:hover:not(:disabled) {
-    background: #146c43;
+    background: var(--primary-dark);
 }
 
 .saveBtn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-}
-
-.uploadFileInfoGroup {
-    display: flex;
-    align-items: center;
-    padding: 12px 16px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    margin-bottom: 20px;
-}
-
-.uploadFileInfoIcon {
-    width: 45px;
-    height: 45px;
-    background-color: #f5f5f5;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-right: 16px;
-    font-size: 30px;
-}
-
-.uploadFileInfoText {
-    flex: 1;
-    padding-right: 16px;
-}
-
-.uploadFileInfoTitle {
-    font-size: 14px;
-    font-weight: 500;
-    color: #333;
-    margin-bottom: 4px;
-}
-
-.uploadFileInfoSubtitle {
-    font-size: 12px;
-    color: #777;
-}
-
-.uploadFileList {
-    margin-top: 8px;
-    padding: 8px;
-    background-color: #fafafa;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    max-height: 120px;
-    overflow: auto;
-    min-width: 72%;
-}
-
-.uploadFileList ul {
-    margin: 0;
-    padding-left: 16px;
-    font-size: 12px;
-    color: #555;
-}
-
-.uploadFileList li {
-    margin-bottom: 4px;
-    word-break: break-all;
-}
-
-.uploadFileInputGroup {
-    margin-top: 20px;
-}
-
-.uploadFileLabel {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 16px;
-    font-weight: 500;
-    color: #333;
-}
-
-.uploadFileInputTextarea {
-    width: 100%;
-    padding: 10px 12px;
-    box-sizing: border-box;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    resize: vertical;
-    font-size: 13px;
-    font-family: inherit;
-    transition: border-color 0.2s;
-}
-
-.uploadFileInputTextarea:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(0, 119, 255, 0.1); /* primaryの色に合わせて調整推奨 */
-}
-
-.uploadFileChangeBtn {
-    display: inline-block;
-    margin-top: 8px;
-    padding: 4px 10px;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--primary);
-    background-color: transparent;
-    border: 1px solid var(--primary);
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.uploadFileChangeBtn:hover {
-    background-color: var(--primary);
-    color: #ffffff;
-}
-
-.uploadFileChangeBtn:disabled,
-.uploadFileChangeBtn input:disabled ~ * {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-/* 設定グループ全体（横並びにしてスペースを節約） */
-.uploadSettingsGroup {
-    display: flex;
-    gap: 16px; /* 横の隙間 */
-    margin-top: 20px;
-}
-
-/* 個別の設定項目 */
-.uploadSettingItem {
-    flex: 1; /* 幅を均等に分割 */
-    display: flex;
-    flex-direction: column;
-}
-
-/* セレクトボックスのラベル */
-.uploadSettingLabel {
-    margin-bottom: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    color: #333;
-}
-
-/* セレクトボックス本体 */
-.uploadSelect {
-    width: 100%;
-    padding: 10px 32px 10px 12px; /* 右側に矢印用の余白を取る */
-    box-sizing: border-box;
-    border: 1px solid var(--border); /* textareaと同じボーダー色 */
-    border-radius: 6px;
-    font-size: 13px;
-    font-family: inherit;
-    color: #333;
-    background-color: #fff;
-
-    /* OS標準の見た目を消してカスタム矢印を設定 */
-    appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23333333%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
-    background-repeat: no-repeat;
-    background-position: right 12px top 50%;
-    background-size: 10px auto;
-    transition: border-color 0.2s, box-shadow 0.2s;
-    cursor: pointer;
-}
-
-/* フォーカス時のアウトライン（textareaと統一） */
-.uploadSelect:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(0, 119, 255, 0.1);
-}
-
-.uploadSettingWarning {
-    margin-top: 8px;
-    padding: 8px 12px;
-    background-color: var(--destructive-background); /* 薄いオレンジの背景 */
-    color: var(--destructive); /* 濃いオレンジの文字色 */
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 12px;
-    line-height: 1.4;
-    display: flex;
-    align-items: flex-start;
-    animation: fadeIn 0.3s ease; /* ふわっと表示させるアニメーション */
-}
-
-/* 表示時のふわっとアニメーション */
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(-4px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
 }
