@@ -5,15 +5,15 @@ import UploadForm from "../../../../components/common/Form/UploadForm/UploadForm
 import styles from "./UploadSection.module.css";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
-import {CancelButton, SubmitButton} from "../../../../components/common/Buttons/Buttons.jsx";
+import {getPreviewType, PREVIEWABLE_EXTENSIONS} from "../../../../utils/fileType.js";
+import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
+import Card from "../../../../components/common/Card/Card.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024; // 10MB
-const ALLOWED_FILE_TYPES = [
-    'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-    'application/pdf', 'model/gltf+json', 'model/gltf-binary'
-];
+const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
 
 export default function UploadSection({ onFileUpload }) {
+    const {t} = useI18n();
     const {showError} = useError();
     const [isUploading, setUploading] = useState(false);
     const [selectedFile, setSelectedFile] = useState(null);
@@ -21,20 +21,13 @@ export default function UploadSection({ onFileUpload }) {
         name: '', projectId: null, tags: [], version: 1000, isPublic: true, comment: ''
     });
 
-    const is3DModel = (file) => {
-        if (!file) return false;
-        const fileName = file.name.toLowerCase();
-        return fileName.endsWith('.gltf') || fileName.endsWith('.glb') ||
-            file.type === 'model/gltf+json' || file.type === 'model/gltf-binary';
-    };
-
     const validateFile = (file) => {
-        if (!ALLOWED_FILE_TYPES.includes(file.type) && !is3DModel(file)) {
-            showError('画像、PDF、または3Dモデル（GLTF/GLB）のみアップロード可能です。');
+        if (getPreviewType({name: file.name, mimeType: file.type}) === null) {
+            showError(t("upload.typeNotAllowed"));
             return false;
         }
         if (file.size > MAX_FILE_SIZE) {
-            showError('ファイルサイズは20MB以下にしてください。');
+            showError(t("upload.tooLarge"));
             return false;
         }
         return true;
@@ -55,7 +48,6 @@ export default function UploadSection({ onFileUpload }) {
             handleCancel();
 
         } catch (error) {
-            console.log(error)
             showError(getFriendlyErrorMessage(error));
         } finally {
             setUploading(false);
@@ -79,25 +71,26 @@ export default function UploadSection({ onFileUpload }) {
     };
 
     return (
-        <div className={styles.uploadSection}>
+        <Card>
             {!selectedFile ? (
                 <UploadForm
                     validator={validateFile}
                     onFileSelected={handleFileSelected}
-                    hint={"※ 画像、PDF、または GLTF/GLB (20MB以下)"}
+                    hint={t("upload.hint")}
+                    accept={PREVIEWABLE_EXTENSIONS}
                 />
             ) : (
                 <EditForm file={selectedFile} value={fileMetadata} onPropertyChange={handlePropertyChange}>
                     <div className={styles.settingsActions}>
-                        <CancelButton onClick={handleCancel} disabled={isUploading}>
-                            キャンセル
-                        </CancelButton>
-                        <SubmitButton type="button" onClick={handleUpload} disabled={isUploading}>
-                            {isUploading ? 'アップロード中...' : <><i className="bi bi-upload"></i> この設定でアップロード</>}
-                        </SubmitButton>
+                        <Button variant="secondary" onClick={handleCancel} disabled={isUploading}>
+                            {t("common.cancel")}
+                        </Button>
+                        <Button onClick={handleUpload} disabled={isUploading}>
+                            {isUploading ? t("upload.uploading") : <><i className="bi bi-upload"></i> {t("upload.submit")}</>}
+                        </Button>
                     </div>
                 </EditForm>
             )}
-        </div>
+        </Card>
     );
 }

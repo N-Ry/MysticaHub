@@ -1,25 +1,29 @@
-.listSection {
-    background: #ffffff;
-    padding: 24px;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border);
-}
-
-.listHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 24px;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-
 .searchBoxWrapper {
     display: flex;
     justify-content: flex-end;
-    flex-grow: 1;
-    max-width: 450px;
     width: 100%;
+    max-width: 450px;
+}
+
+.sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.row {
+    cursor: pointer;
+}
+
+.colFile {
+    width: 320px;
+}
+
+.colUser {
+    width: 240px;
+}
+
+.colActions {
+    width: 60px;
 }
 
 .tableData {
@@ -28,37 +32,25 @@
 }
 
 .actionCell {
-    text-align: right;
     width: 60px;
     padding-right: 16px;
+    text-align: right;
+    cursor: default;
 }
 
-/* 拡張コンポーネント用（FileInfoなどで利用想定） */
-.fileName {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.fileName i {
-    font-size: 18px;
-    color: var(--primary);
-}
-
-/* 拡張コンポーネント用（ItemDropdownMenuなどで利用想定） */
-.actionBtn {
-    background: transparent;
-    border: none;
+.empty {
+    padding: 32px 16px;
     color: var(--text-secondary);
-    cursor: pointer;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm, 4px);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    text-align: center;
 }
 
-.actionBtn i {
-    font-size: 16px;
+.fileLink {
+    display: block;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+}
+
+.fileLink:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--primary);
 }

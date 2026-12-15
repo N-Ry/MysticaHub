@@ -1,17 +1,22 @@
 import {useEffect, useState} from "react";
 import styles from "./EditForm.module.css";
 import FileIcon from "../../../../components/common/File/FileIcon/FileIcon.jsx";
+import TextViewer from "../../../../components/common/File/TextViewer/TextViewer.jsx";
+import {getPreviewType, readText} from "../../../../utils/fileType.js";
 import SelectProjectField from "../../../projects/components/SelectProjectField/SelectProjectField.jsx";
 import MultiSelectForm from "../../../../components/common/Form/MultiSelectForm/MultiSelectForm.jsx";
+import {useI18n} from "../../../../i18n/index.js";
 
 const INITIAL_TAG_OPTIONS = [
-    { value: 'model', label: 'Model' },
-    { value: 'animation', label: 'Animation' },
-    { value: 'texture', label: 'Texture' },
+    { value: 'model', labelKey: 'tags.model' },
+    { value: 'animation', labelKey: 'tags.animation' },
+    { value: 'texture', labelKey: 'tags.texture' },
 ];
 
 export default function EditForm({children, file, value, onPropertyChange}) {
+    const {t} = useI18n();
     const [previewUrl, setPreviewUrl] = useState(null);
+    const [previewText, setPreviewText] = useState(null);
     const [majorVersion, setMajorVersion] = useState(1);
     const [minorVersion, setMinorVersion] = useState(0);
 
@@ -53,12 +58,7 @@ export default function EditForm({children, file, value, onPropertyChange}) {
         changeProperty("tags", [...value.tags, newOption]);
     };
 
-    const is3DModel = (file) => {
-        if (!file) return false;
-        const fileName = file.name.toLowerCase();
-        return fileName.endsWith('.gltf') || fileName.endsWith('.glb') ||
-            file.type === 'model/gltf+json' || file.type === 'model/gltf-binary';
-    };
+    const preview = file ? getPreviewType({name: file.name, mimeType: file.type}) : null;
 
     // onFileLoaded
     useEffect(() => {
@@ -70,19 +70,31 @@ export default function EditForm({children, file, value, onPropertyChange}) {
 
         changeProperty("name", file.name)
 
-        if (file.type.startsWith('image/') || file.type === 'application/pdf' || is3DModel(file)) {
-            const objectUrl = URL.createObjectURL(file);
+        if (preview?.kind === "text") {
+            let isCurrent = true;
+            readText(file).then((text) => {
+                if (isCurrent) setPreviewText(text);
+            }).catch(() => {
+                if (isCurrent) setPreviewText(t("files.readFailed"));
+            });
+            return () => {
+                isCurrent = false;
+            };
+        }
+
+        if (preview) {
+            const objectUrl = URL.createObjectURL(new Blob([file], {type: preview.mimeType}));
             setPreviewUrl(objectUrl);
             return () => URL.revokeObjectURL(objectUrl);
-        } else {
-            setPreviewUrl(null);
         }
+
+        setPreviewUrl(null);
     }, [file]);
 
     return (
         <div className={styles.editForm}>
             <div className={styles.header}>
-                <h3>File Configuration</h3>
+                <h3>{t("upload.configuration")}</h3>
             </div>
 
             <div className={styles.body}>
@@ -97,21 +109,25 @@ export default function EditForm({children, file, value, onPropertyChange}) {
                         </span>
                     </div>
                     <div className={styles.previewPane}>
-                        {previewUrl ? (
-                            is3DModel(file) ? (
+                        {previewText !== null ? (
+                            <div className={styles.previewText}>
+                                <TextViewer fileName={file.name} text={previewText}/>
+                            </div>
+                        ) : previewUrl ? (
+                            preview?.kind === "model" ? (
                                 <model-viewer
                                     src={previewUrl}
                                     auto-rotate
                                     camera-controls
-                                    style={{ width: '100%', height: '400px', backgroundColor: '#f0f0f0' }}>
+                                    style={{ width: '100%', height: '400px', backgroundColor: 'var(--surface-muted)' }}>
                                 </model-viewer>
-                            ) : file.type.startsWith('image/') ? (
+                            ) : preview?.kind === "image" ? (
                                 <img
                                     src={previewUrl}
                                     alt="Preview"
                                     className={styles.previewImage}
                                 />
-                            ) : file.type === 'application/pdf' ? (
+                            ) : preview?.kind === "pdf" ? (
                                 <iframe
                                     src={`${previewUrl}#toolbar=0`}
                                     title="PDF Preview"
@@ -120,12 +136,12 @@ export default function EditForm({children, file, value, onPropertyChange}) {
                             ) : (
                                 <div className={styles.previewUnsupported}>
                                     <FileIcon mimeType={file} />
-                                    <p>プレビュー非対応のファイルです</p>
+                                    <p>{t("files.previewUnsupported")}</p>
                                 </div>
                             )
                         ) : (
                             <div className={styles.previewLoading}>
-                                Loading...
+                                {t("common.loading")}
                             </div>
                         )}
                     </div>
@@ -133,11 +149,11 @@ export default function EditForm({children, file, value, onPropertyChange}) {
 
                 <div className={styles.formWrapper}>
                     <div className={styles.divider}>
-                        <span>File Settings</span>
+                        <span>{t("upload.fileSettings")}</span>
                     </div>
 
                     <div className={styles.form}>
-                        <label>File Name</label>
+                        <label>{t("files.field.name")}</label>
                         <input
                             type="text"
                             name="name"
@@ -151,23 +167,23 @@ export default function EditForm({children, file, value, onPropertyChange}) {
                         onSelect={setProject}
                         value={project.name}
                     >
-                        Project
+                        {t("files.field.project")}
                     </SelectProjectField>
 
                     <MultiSelectForm
-                        initialOptions={INITIAL_TAG_OPTIONS}
+                        initialOptions={INITIAL_TAG_OPTIONS.map(({value, labelKey}) => ({value, label: t(labelKey)}))}
                         value={value.tags}
                         onChange={handleTagChange}
                         onCreateOption={handleTagCreate}
-                        placeholder={"タグを選択、または入力して作成..."}
-                        noOptionsMessage={() => "タグが見つかりません"}
+                        placeholder={t("tags.placeholder")}
+                        noOptionsMessage={() => t("tags.notFound")}
                     >
-                        Tags
+                        {t("files.field.tags")}
                     </MultiSelectForm>
 
                     <div className={styles.form}>
                         <label>
-                            Version
+                            {t("files.field.version")}
                         </label>
                         <div className={styles.versionInputContainer}>
                             <span className={styles.versionPrefix}>
@@ -210,28 +226,28 @@ export default function EditForm({children, file, value, onPropertyChange}) {
                     </div>
 
                     <div className={styles.divider}>
-                        <span>Publish Settings</span>
+                        <span>{t("upload.publishSettings")}</span>
                     </div>
 
                     <div className={styles.form}>
-                        <label>Visibility Settings</label>
+                        <label>{t("files.field.visibility")}</label>
                         <select
                             name="isPublic"
                             value={value.isPublic}
                             onChange={handlePropertyChange}
                             className={styles.control}
                         >
-                            <option value="true">Public - 全体公開</option>
-                            <option value="false">Private - 非公開</option>
+                            <option value="true">{t("files.field.public")}</option>
+                            <option value="false">{t("files.field.private")}</option>
                         </select>
                     </div>
 
                     <div className={styles.form}>
-                        <label>Comment</label>
+                        <label>{t("files.field.comment")}</label>
                         <textarea
                             name="comment"
                             rows="3"
-                            placeholder="ファイルに関するメモや説明を入力"
+                            placeholder={t("files.field.commentPlaceholder")}
                             value={value.comment}
                             onChange={handlePropertyChange}
                             className={styles.control}>

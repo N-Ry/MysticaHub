@@ -1,14 +1,16 @@
 import SelectProjectField from "../../../projects/components/SelectProjectField/SelectProjectField.jsx";
 import MultiSelectForm from "../../../../components/common/Form/MultiSelectForm/MultiSelectForm.jsx";
 import styles from "./FilterForm.module.css";
+import {useI18n} from "../../../../i18n/index.js";
 
 const INITIAL_TAG_OPTIONS = [
-    { value: 'model', label: 'モデル' },
-    { value: 'animation', label: 'アニメーション' },
-    { value: 'texture', label: 'テクスチャ' },
+    { value: 'model', labelKey: 'tags.model' },
+    { value: 'animation', labelKey: 'tags.animation' },
+    { value: 'texture', labelKey: 'tags.texture' },
 ];
 
 export default function FilterForm({ filter }) {
+    const {t} = useI18n();
     const handleProjectChange = (project) => {
         filter.setValue({ ...filter.value, project });
     };
@@ -35,25 +37,25 @@ export default function FilterForm({ filter }) {
                 onSelect={handleProjectChange}
                 value={filter.value.project.name}
             >
-                プロジェクト
+                {t("files.field.project")}
             </SelectProjectField>
 
             <MultiSelectForm
                 value={filter.value.tags}
-                initialOptions={INITIAL_TAG_OPTIONS}
-                placeholder={"タグを選択、または入力して作成..."}
-                noOptionsMessage={() => "タグが見つかりません"}
+                initialOptions={INITIAL_TAG_OPTIONS.map(({value, labelKey}) => ({value, label: t(labelKey)}))}
+                placeholder={t("tags.placeholder")}
+                noOptionsMessage={() => t("tags.notFound")}
                 onChange={handleTagChange}
                 onCreateOption={handleTagCreate}
             >
-                タグ
+                {t("files.field.tags")}
             </MultiSelectForm>
 
             <div className={styles.detailField}>
-                <label>バージョン設定</label>
+                <label>{t("files.field.versionFilter")}</label>
                 <select value={filter.value.version} onChange={handleVersionChange}>
-                    <option value="ALL">全て</option>
-                    <option value="LATEST">最新版のみ</option>
+                    <option value="ALL">{t("files.field.allVersions")}</option>
+                    <option value="LATEST">{t("files.field.latestOnly")}</option>
                 </select>
             </div>
         </div>

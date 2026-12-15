@@ -1,0 +1,102 @@
+/* 共通の .title span の余白を打ち消し、長いファイル名は折り返す */
+h1 > .heading {
+    margin-left: 0;
+    font-size: 24px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.layout {
+    /* 画面に収まる高さ。246px は上部バー、見出し、上下の余白の合計 */
+    --card-height: clamp(320px, calc(100dvh - 246px), 646px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: var(--card-height);
+    gap: 24px;
+}
+
+.preview {
+    height: var(--card-height);
+}
+
+/* 収まらない分はカードの中でスクロールする */
+.information {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+}
+
+.message {
+    margin: 0;
+    padding: 48px 16px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.properties {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+}
+
+.group + .group {
+    padding-top: 20px;
+    border-top: 1px solid var(--background-hover);
+}
+
+.property {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+}
+
+.stacked {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+
+.property dt {
+    color: var(--text-light);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.property dd {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    /* コメントの改行を保持し、長い値は折り返す */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
+
+@media (max-width: 1024px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+    }
+
+    .information {
+        overflow-y: visible;
+    }
+}
+
+@media (max-width: 768px) {
+    .layout {
+        --card-height: clamp(320px, calc(100dvh - 300px), 486px);
+    }
+}
