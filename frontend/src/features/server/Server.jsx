@@ -3,6 +3,7 @@ import Page from "../../components/layouts/Page/Page.jsx";
 import Card from "../../components/common/Card/Card.jsx";
 import ServerControls from "./components/ServerControls/ServerControls.jsx";
 import ConsoleViewer from "./components/ConsoleViewer/ConsoleViewer.jsx";
+import BackupPanel from "./components/BackupPanel/BackupPanel.jsx";
 import FileManager from "./components/FileManager/FileManager.jsx";
 import styles from "./Server.module.css";
 import {useI18n} from "../../i18n/index.js";
@@ -45,6 +46,14 @@ export default function Server() {
                 >
                     <FileManager/>
                 </Card>
+            </div>
+
+            <div className={styles.worldPanels}>
+                <BackupPanel
+                    status={serverStatus}
+                    operation={operation}
+                    onOperationChange={setOperation}
+                />
             </div>
         </Page>
     );
