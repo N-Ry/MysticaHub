@@ -4,7 +4,7 @@ import {useI18n} from "../../../../i18n/index.js";
 const STATUS = {
     enabled: {labelKey: "users.active", variant: "success"},
     locked: {labelKey: "users.locked", variant: "danger"},
-    disabled: {labelKey: "users.disabled", variant: "neutral"},
+    pending: {labelKey: "users.pending", variant: "warning"},
 };
 
 export default function StatusBadge({status}) {

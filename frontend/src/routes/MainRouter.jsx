@@ -1,4 +1,5 @@
 import {Navigate, Route, Routes} from "react-router-dom";
+import AdminRoute from "./AdminRoute.jsx";
 import DashboardPage from "../features/dashboard/Dashboard.jsx";
 import UserList from "../features/users/pages/UserList/UserList.jsx";
 import Files from "../features/files/Files.jsx";
@@ -13,7 +14,7 @@ export default function MainRouter() {
             <Route path="/dashboard" element={<DashboardPage />}/>
 
             {/* Users */}
-            <Route path="/users" element={<UserList />}/>
+            <Route path="/users" element={<AdminRoute><UserList /></AdminRoute>}/>
 
             {/* Files */}
             <Route path="/files" element={<Files />}/>

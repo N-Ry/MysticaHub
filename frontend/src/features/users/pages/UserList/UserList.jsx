@@ -1,21 +1,37 @@
 import { useEffect, useState } from "react";
-import { getUsers } from "../../../../api/usersApi.js";
+import { changeUserStatus, getUsers } from "../../../../api/usersApi.js";
+import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
+import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
 import PagingTable from "../../../../components/common/Table/PagingTable/PagingTable.jsx";
 import styles from "./UserList.module.css"
 import StatusBadge from "../../../../components/common/User/StatusBadge/StatusBadge.jsx";
 import UserInfo from "../../../../components/common/User/UserInfo/UserInfo.jsx";
+import {useAuth} from "../../../../context/AuthContext.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
+import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
 
 const PAGE_SIZE = 10;
 
+// 状態ごとにできる操作
+const STATUS_ACTION = {
+    pending: {name: "enable", labelKey: "users.enable", doneKey: "users.enabledDone", variant: "primary"},
+    enabled: {name: "lock", labelKey: "users.lock", doneKey: "users.lockedDone", variant: "secondary"},
+    locked: {name: "unlock", labelKey: "users.unlock", doneKey: "users.unlockedDone", variant: "secondary"},
+};
+
 export default function UserList() {
-    const {t, locale} = useI18n();
+    const {t, tRich, locale} = useI18n();
+    const {user: currentUser} = useAuth();
     const [users, setUsers] = useState([]);
     const [page, setPage] = useState(1); // 1 始まり（API は 0 始まり）
     const [totalPages, setTotalPages] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [lockTarget, setLockTarget] = useState(null); // ロックの確認中のユーザー
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const {showError} = useError();
+    const {showSuccess} = useSuccess();
 
     useEffect(() => {
         // ページを続けて切り替えたとき、古い応答で上書きしないようにする
@@ -52,9 +68,36 @@ export default function UserList() {
         } else if (user.enabled) {
             return "enabled"
         } else {
-            return "disabled"
+            return "pending"
         }
     }
+
+    const changeStatus = async (user, action) => {
+        setIsSubmitting(true);
+        try {
+            const updated = await changeUserStatus(user.id, action.name);
+            setUsers((current) => current.map((item) => item.id === updated.id ? updated : item));
+            setLockTarget(null);
+            showSuccess(t(action.doneKey, {name: updated.username}));
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const renderAction = (user) => {
+        if (user.id === currentUser?.id) return null;
+
+        const action = STATUS_ACTION[getUserStatus(user)];
+        const handleClick = () => action.name === "lock" ? setLockTarget(user) : changeStatus(user, action);
+
+        return (
+            <Button variant={action.variant} size="sm" disabled={isSubmitting} onClick={handleClick}>
+                {t(action.labelKey)}
+            </Button>
+        );
+    };
 
     return (
         <div className={styles.page}>
@@ -83,6 +126,7 @@ export default function UserList() {
                         <th>{t("users.status")}</th>
                         <th>{t("users.created")}</th>
                         <th>{t("users.lastLogin")}</th>
+                        <th></th>
                     </tr>
                 </thead>
 
@@ -106,16 +150,51 @@ export default function UserList() {
                         </td>
 
                         <td>
-                            {user.lastLoginAt ? formatDate(user.lastLoginAt, locale) : t("users.never")}
+                            {user.lastLoginAt ? formatDateTime(user.lastLoginAt, locale) : t("users.never")}
+                        </td>
+
+                        <td className={styles.actions}>
+                            {renderAction(user)}
                         </td>
                     </tr>
                 ))}
                 </tbody>
             </PagingTable>
+
+            <ExclamationModal
+                title={t("users.lockTitle")}
+                isOpen={lockTarget !== null}
+                confirmDisabled={isSubmitting}
+                confirmButtonText={t("users.lock")}
+                onConfirm={() => changeStatus(lockTarget, STATUS_ACTION.enabled)}
+                onCancel={() => setLockTarget(null)}
+                size="sm"
+            >
+                <p>
+                    {lockTarget && tRich("users.lockConfirm", {
+                        name: <strong key="name">{lockTarget.username}</strong>,
+                    })}
+                </p>
+                <p>{t("users.lockNote")}</p>
+            </ExclamationModal>
         </div>
     );
 }
 
+
+// 日時を表示用に変換
+function formatDateTime(date, locale) {
+    return new Date(date).toLocaleString(
+        locale,
+        {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        }
+    );
+}
 
 // 日付を表示用に変換
 function formatDate(date, locale) {

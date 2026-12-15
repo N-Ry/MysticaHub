@@ -60,6 +60,8 @@ export default function Auth() {
 
             if (isNotEnabled) {
                 switchMode('pending');
+            } else if (errorMessage.includes("ACCOUNT_LOCKED")) {
+                setNotification({ message: t("auth.locked"), type: 'error' });
             } else {
                 setNotification({ message: t("auth.invalid"), type: 'error' });
             }

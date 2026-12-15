@@ -9,7 +9,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -46,6 +49,13 @@ public class AuthService {
         return userRepository
                 .findByEmail(authentication.getName())
                 .orElseThrow();
+    }
+
+    /** 最終ログイン日時を記録し、記録後のユーザーを返す */
+    @Transactional
+    public User recordLogin(Authentication authentication) {
+        userRepository.updateLastLoginAt(authentication.getName(), LocalDateTime.now(ZoneOffset.UTC));
+        return findUser(authentication);
     }
 
     public User register(String email, String password, String username) {

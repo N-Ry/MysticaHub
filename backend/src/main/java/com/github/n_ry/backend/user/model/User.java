@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @Entity
@@ -39,6 +40,7 @@ public class User {
     )
     private List<Role> roles;
 
+    // Both are in UTC
     private LocalDateTime createdAt;
     private LocalDateTime lastLoginAt;
 
@@ -58,6 +60,6 @@ public class User {
 
     @PrePersist
     public void onCreate(){
-        createdAt = LocalDateTime.now();
+        createdAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 }

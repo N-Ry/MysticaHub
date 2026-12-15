@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -64,10 +65,18 @@ public class AuthController {
 
             securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
-            User user = authService.findUser(authentication);
+            User user = authService.recordLogin(authentication);
 
             return ResponseEntity.ok(UserResponse.from(user));
 
+        } catch (LockedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    Map.of(
+                            "success", false,
+                            "error", "ACCOUNT_LOCKED",
+                            "message", "アカウントがロックされています"
+                    )
+            );
         } catch (DisabledException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
                     Map.of(

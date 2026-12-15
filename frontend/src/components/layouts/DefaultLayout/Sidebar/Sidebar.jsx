@@ -6,6 +6,7 @@ import Logo from "./components/Logo/Logo.jsx";
 import CollapseButton from "./components/CollapseButton/CollapseButton.jsx";
 
 import styles from "./Sidebar.module.css";
+import {useAuth} from "../../../../context/AuthContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 
 // ナビゲーション定義。labelKey の無いセクションは見出しを表示しない
@@ -27,7 +28,7 @@ const NAV_SECTIONS = [
     {
         labelKey: "nav.system",
         items: [
-            {to: "/users", icon: "bi-people", labelKey: "nav.users"},
+            {to: "/users", icon: "bi-people", labelKey: "nav.users", adminOnly: true},
             {to: "/settings", icon: "bi-gear", labelKey: "nav.settings"},
         ],
     },
@@ -35,6 +36,7 @@ const NAV_SECTIONS = [
 
 export default function Sidebar({onMenuClick, isCollapsed, onMouseEnter, onMouseLeave}) {
     const {t} = useI18n();
+    const {user} = useAuth();
     return (
         <div onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
             <aside className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : ""}`}>
@@ -54,7 +56,7 @@ export default function Sidebar({onMenuClick, isCollapsed, onMouseEnter, onMouse
                                 </div>
                             )}
 
-                            {section.items.map((item) => (
+                            {section.items.filter((item) => !item.adminOnly || user?.admin).map((item) => (
                                 <NavLink
                                     key={item.to}
                                     to={item.to}
