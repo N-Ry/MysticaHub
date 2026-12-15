@@ -57,18 +57,19 @@ public class WorldTaskRunner {
             WorldErrorCode error = null;
             try {
                 task.run();
-            } catch (WorldTaskException e) {
-                LOGGER.error("{} failed", kind, e);
-                error = e.getCode();
             } catch (Throwable e) {
                 LOGGER.error("{} failed", kind, e);
-                error = WorldErrorCode.FAILED;
+                error = codeOf(e);
             } finally {
                 lastResult = new WorldOperationResult(kind, error, Instant.now());
                 operation = WorldOperation.NONE;
                 server.endMaintenance();
             }
         });
+    }
+
+    public static WorldErrorCode codeOf(Throwable error) {
+        return error instanceof WorldTaskException e ? e.getCode() : WorldErrorCode.FAILED;
     }
 
     /** すぐ終わる処理を、他の処理と重ならないように実行する */

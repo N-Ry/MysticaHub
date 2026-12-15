@@ -189,6 +189,35 @@ class WorldOverrideServiceTest {
     }
 
     @Test
+    void recordsWhyCheckCouldNotStart() throws Exception {
+        byte[] zip = zip("", VERSION);
+        long id = create(zip, author);
+        upload(id, 0, zip, author);
+
+        serverStatus = "STARTING";
+        assertCode(WorldErrorCode.BUSY, () -> service.submit(id, author));
+        assertEquals("BUSY", service.getOverview(author).overrides().getFirst().errorCode());
+
+        // 同じ提案の検査をやり直して通ったら、エラーは消える
+        serverStatus = "OFFLINE";
+        service.submit(id, author);
+        await();
+        assertEquals(Status.SUBMITTED, database.get(id).getStatus());
+        assertNull(database.get(id).getErrorCode());
+    }
+
+    @Test
+    void recordsInterruptedCheck() throws Exception {
+        long id = create(new byte[1], author);
+        database.get(id).setStatus(Status.CHECKING);
+
+        service.resetInterruptedChecks();
+
+        assertEquals(Status.UPLOADING, database.get(id).getStatus());
+        assertEquals("FAILED", database.get(id).getErrorCode());
+    }
+
+    @Test
     void allowsOneProposalPerPerson() throws Exception {
         long unfinished = create(zip("", VERSION), author);
         long id = submitted(zip("", VERSION), author);
@@ -286,7 +315,10 @@ class WorldOverrideServiceTest {
         await();
 
         assertEquals(code, runner.getLastResult().error());
-        assertEquals(Status.UPLOADING, database.get(id).getStatus());
+        WorldOverride failed = database.get(id);
+        assertEquals(Status.UPLOADING, failed.getStatus());
+        assertEquals(code.name(), failed.getErrorCode());
+        assertNotNull(failed.getErrorDetail());
     }
 
     private void assertUntouched(long id) throws IOException {

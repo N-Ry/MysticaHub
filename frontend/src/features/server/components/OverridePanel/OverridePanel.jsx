@@ -22,6 +22,11 @@ const STATUS_VIEW = {
     APPLIED: {labelKey: "override.statuses.applied", variant: "success"},
 };
 
+// 検査に落ちた提案は UPLOADING のまま errorCode が入る
+const ERROR_VIEW = {labelKey: "override.statuses.error", variant: "danger"};
+
+const getStatusView = (override) => override.errorCode ? ERROR_VIEW : STATUS_VIEW[override.status];
+
 const OPERATION_VIEW = {
     OVERRIDE_CHECK: {progressKey: "override.progress.check", doneKey: "override.done.check"},
     OVERRIDE: {progressKey: "override.progress.apply", doneKey: "override.done.apply"},
@@ -177,7 +182,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
                         </thead>
                         <tbody>
                         {overrides.map((override) => {
-                            const view = STATUS_VIEW[override.status];
+                            const view = getStatusView(override);
 
                             return (
                                 <tr key={override.id} onClick={() => setSelectedId(override.id)}>
@@ -210,7 +215,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
                     key={selected.id}
                     override={selected}
                     warnings={getWarnings(selected)}
-                    statusView={STATUS_VIEW[selected.status]}
+                    statusView={getStatusView(selected)}
                     isBusy={isBusy}
                     run={run}
                     onConfirm={(action) => openConfirm(action, selected)}

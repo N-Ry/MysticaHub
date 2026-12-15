@@ -428,6 +428,7 @@ export default {
         createdAt: "提案日",
         statuses: {
             uploading: "送信未完了",
+            error: "エラー",
             checking: "検査中",
             submitted: "承認待ち",
             approved: "実行待ち",
@@ -474,7 +475,9 @@ export default {
         cancel: "提案を取り下げる",
         cancelTitle: "提案の取り下げ",
         cancelConfirm: "{title} を取り下げますか？送ったワールドは削除されます。",
-        unfinishedNote: "送信が終わっていないか、検査で問題が見つかりました。もう一度提案すると、この提案は置き換わります。",
+        unfinishedNote: "送信が終わっていません。もう一度提案すると、この提案は置き換わります。",
+        errorDetail: "詳細: {detail}",
+        errorNote: "問題を直してから、もう一度提案してください。この提案は、新しい提案に置き換わります。",
         restoreNote: "上書きする前の状態は、バックアップの一覧に「上書き前」として残っています。",
         progress: {
             check: "提案されたワールドを検査しています。大きいワールドでは数分かかることがあります。",

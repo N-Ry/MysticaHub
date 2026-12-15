@@ -428,6 +428,7 @@ export default {
         createdAt: "Proposed",
         statuses: {
             uploading: "Upload incomplete",
+            error: "Error",
             checking: "Checking",
             submitted: "Waiting for approval",
             approved: "Ready to apply",
@@ -474,7 +475,9 @@ export default {
         cancel: "Withdraw",
         cancelTitle: "Withdraw Proposal",
         cancelConfirm: "Withdraw {title}? The uploaded world will be deleted.",
-        unfinishedNote: "The upload did not finish, or the check found a problem. Proposing again replaces this one.",
+        unfinishedNote: "The upload did not finish. Proposing again replaces this one.",
+        errorDetail: "Details: {detail}",
+        errorNote: "After fixing the problem, propose again. The new proposal replaces this one.",
         restoreNote: "The world as it was before is in the backup list as \"Before replacement\".",
         progress: {
             check: "Checking the proposed world. Large worlds can take a few minutes.",

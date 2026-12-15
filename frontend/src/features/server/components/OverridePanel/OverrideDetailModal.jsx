@@ -5,6 +5,7 @@ import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import {Modal} from "../../../../components/common/Modal/Modals.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 import {formatBytes} from "../../../../utils/fileManager.js";
+import {getWorldResultMessage} from "../../../../utils/worldErrors.js";
 import styles from "../ChangesPanel/ChangesPanel.module.css";
 
 /** 提案の内容と、状態に応じて今できる操作 */
@@ -75,6 +76,15 @@ export default function OverrideDetailModal({override, warnings, statusView, isB
             <div className={styles.detail}>
                 <div><Badge variant={statusView.variant}>{t(statusView.labelKey)}</Badge></div>
 
+                {override.errorCode && (
+                    <div>
+                        <p className={styles.rangeError}>{getWorldResultMessage(override.errorCode)}</p>
+                        {override.errorDetail && (
+                            <p className={styles.note}>{t("override.errorDetail", {detail: override.errorDetail})}</p>
+                        )}
+                    </div>
+                )}
+
                 {warnings.length > 0 && (
                     <ul className={styles.warnings}>
                         {warnings.map((warning) => <li key={warning}>{warning}</li>)}
@@ -90,7 +100,11 @@ export default function OverrideDetailModal({override, warnings, statusView, isB
                     ))}
                 </dl>
 
-                {override.status === "UPLOADING" && <p className={styles.note}>{t("override.unfinishedNote")}</p>}
+                {override.status === "UPLOADING" && (
+                    <p className={styles.note}>
+                        {t(override.errorCode ? "override.errorNote" : "override.unfinishedNote")}
+                    </p>
+                )}
                 {override.status === "APPLIED" && <p className={styles.note}>{t("override.restoreNote")}</p>}
 
                 {can.download && (

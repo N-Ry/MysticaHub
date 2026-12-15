@@ -84,6 +84,7 @@ public class WorldOverrideService {
     void resetInterruptedChecks() {
         for (WorldOverride override : repository.findByStatusIn(List.of(Status.CHECKING))) {
             override.setStatus(Status.UPLOADING);
+            override.setError(WorldErrorCode.FAILED, "検査の途中でバックエンドが停止しました");
             repository.save(override);
         }
     }
@@ -159,28 +160,53 @@ public class WorldOverrideService {
 
     /** 送り終えた ZIP を検査し、問題がなければ承認待ちにする */
     public void submit(long id, SecurityUser user) throws IOException {
-        storage.requireComplete(id, requireUploading(id, user).getSize());
+        long size = requireUploading(id, user).getSize();
 
-        runner.start(WorldOperation.OVERRIDE_CHECK, () -> {
-            WorldOverride override = lockForCheck(id, user);
+        try {
+            storage.requireComplete(id, size);
+            runner.start(WorldOperation.OVERRIDE_CHECK, () -> check(id, user));
+        } catch (WorldTaskException e) {
+            recordSubmitError(id, e);
+            throw e;
+        }
+    }
 
-            boolean passed = false;
-            try {
-                storage.requireComplete(id, override.getSize());
-                inspect(override);
-                passed = true;
-            } finally {
-                override.setStatus(passed ? Status.SUBMITTED : Status.UPLOADING);
-                if (passed) override.setSubmittedAt(Instant.now());
-                repository.save(override);
-            }
-        });
+    private void check(long id, SecurityUser user) throws IOException {
+        WorldOverride override = lockForCheck(id, user);
+
+        try {
+            storage.requireComplete(id, override.getSize());
+            inspect(override);
+            override.setStatus(Status.SUBMITTED);
+            override.setSubmittedAt(Instant.now());
+        } catch (Throwable e) {
+            override.setStatus(Status.UPLOADING);
+            setError(override, e);
+            throw e;
+        } finally {
+            repository.save(override);
+        }
+    }
+
+    /** 検査を始められなかった理由を残す。同時に送られた別の要求で検査が始まっていたら、触らない */
+    private synchronized void recordSubmitError(long id, WorldTaskException error) throws IOException {
+        WorldOverride override = find(id);
+        if (override.getStatus() != Status.UPLOADING) return;
+        setError(override, error);
+        repository.save(override);
+    }
+
+    /** 想定外のエラーの文言はサーバー内の情報を含みうるため、ログだけに残す */
+    private static void setError(WorldOverride override, Throwable error) {
+        override.setError(WorldTaskRunner.codeOf(error),
+                error instanceof WorldTaskException ? error.getMessage() : null);
     }
 
     /** 検査した後に中身を差し替えられないよう、書き込みを締め切る */
     private synchronized WorldOverride lockForCheck(long id, SecurityUser user) throws IOException {
         WorldOverride override = requireUploading(id, user);
         override.setStatus(Status.CHECKING);
+        override.clearError();
         return repository.save(override);
     }
 
