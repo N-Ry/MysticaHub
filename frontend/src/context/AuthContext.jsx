@@ -45,6 +45,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: user !== null,
         login,
         logout,
+        updateUser: setUser,
     };
 
     return (

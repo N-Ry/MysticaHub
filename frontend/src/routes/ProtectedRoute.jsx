@@ -1,8 +1,9 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import UsernameSetup from "../features/auth/pages/UsernameSetup/UsernameSetup.jsx";
 
 export default function ProtectedRoute({children,}) {
-    const {isAuthenticated, loading} = useAuth();
+    const {user, isAuthenticated, loading} = useAuth();
 
     if (loading) {
         return (
@@ -17,6 +18,8 @@ export default function ProtectedRoute({children,}) {
             <Navigate to="/authentication" replace/>
         );
     }
+
+    if (!user.username) return <UsernameSetup/>;
 
     return children;
 }

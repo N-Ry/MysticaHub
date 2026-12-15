@@ -225,6 +225,18 @@ class WorldChangeServiceTest {
     }
 
     @Test
+    void closesEverythingWhenWholeWorldIsReplaced() throws Exception {
+        long merged = merged(1, "minecraft:gold_block");
+        long active = reserve(3, 3);
+
+        assertEquals(List.of(active), service.closeForOverride());
+
+        verify(repository).deleteAll(List.of(database.get(active)));
+        // 元の地形が無いので、取り消すと新しいワールドに古い地形が混ざってしまう
+        assertCode(WorldErrorCode.INVALID_STATE, () -> service.startRevert(merged));
+    }
+
+    @Test
     void rejectsUnusableUploads() throws Exception {
         long id = reserve(1, 1);
         service.startSnapshot(id, author);

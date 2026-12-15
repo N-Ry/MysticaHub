@@ -10,15 +10,15 @@ export default function UserInfo({user, withAvatar = true}) {
                 {
                     icon: "?",
                     name: t("common.unknown"),
-                    email: "-"
+                    address: "-"
                 }
             )
         } else {
             return (
                 {
-                    icon: user?.username.charAt(0).toUpperCase(),
-                    name: user?.username,
-                    email: user?.email
+                    icon: user?.displayName.charAt(0).toUpperCase(),
+                    name: user?.displayName,
+                    address: user?.address ?? t("username.notCreated")
                 }
             )
         }
@@ -32,8 +32,8 @@ export default function UserInfo({user, withAvatar = true}) {
                 <span className={styles.displayName}>
                     {info().name}
                 </span>
-                <span className={styles.username}>
-                    {info().email}
+                <span className={styles.username} title={info().address}>
+                    {info().address}
                 </span>
             </div>
         </div>

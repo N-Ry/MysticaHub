@@ -11,11 +11,21 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
+    Optional<User> findByUsername(String username);
+
     // 同時に行われた別の変更を上書きしないよう、以下は対象の列だけを更新する
 
     @Modifying(clearAutomatically = true)
     @Query("update User u set u.lastLoginAt = :at where u.email = :email")
     int updateLastLoginAt(String email, LocalDateTime at);
+
+    @Modifying(clearAutomatically = true)
+    @Query("update User u set u.username = :username where u.email = :email and u.username is null")
+    int createUsername(String email, String username);
+
+    @Modifying(clearAutomatically = true)
+    @Query("update User u set u.displayName = :displayName where u.email = :email")
+    int updateDisplayName(String email, String displayName);
 
     @Modifying(clearAutomatically = true)
     @Query("update User u set u.enabled = true where u.id = :id")

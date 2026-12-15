@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * マイクラの NBT 形式の読み取り。compound は Map、list は List になる。
+ * Minecraft の NBT 形式の読み取り。compound は Map、list は List になる。
  * 配列は内容で比較できるよう ByteBuffer / IntBuffer / LongBuffer で返す。
  */
 public final class Nbt {

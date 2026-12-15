@@ -42,7 +42,7 @@ export default function Dashboard() {
     return (
         <Page
             title={t("dashboard.title")}
-            heading={t("dashboard.welcome", {name: user.username})}
+            heading={t("dashboard.welcome", {name: user.displayName})}
             subtitle={loginMessage === undefined ? t("common.loading") : loginMessage}
             actions={
                 <Button onClick={() => navigate("/files")}>

@@ -63,7 +63,7 @@ public final class RegionFile {
         return Math.floorMod(chunkX, SIZE) + Math.floorMod(chunkZ, SIZE) * SIZE;
     }
 
-    /** ファイルが無い場合と、マイクラが作る 0 バイトのファイルは、空として扱う */
+    /** ファイルが無い場合と、Minecraft が作る 0 バイトのファイルは、空として扱う */
     public static RegionFile read(Path file) throws IOException {
         return Files.exists(file) ? parse(Files.readAllBytes(file)) : new RegionFile();
     }

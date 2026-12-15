@@ -2,6 +2,7 @@ import Page from "../../components/layouts/Page/Page.jsx";
 import Card from "../../components/common/Card/Card.jsx";
 import {LANGUAGES, useI18n} from "../../i18n/index.js";
 import {THEMES, useTheme} from "../../utils/theme.js";
+import ProfileForm from "./components/ProfileForm/ProfileForm.jsx";
 import styles from "./Settings.module.css";
 
 const THEME_ICONS = {
@@ -16,26 +17,32 @@ export default function Settings() {
 
     return (
         <Page title={t("settings.title")} subtitle={t("settings.subtitle")}>
-            <Card title={t("settings.appearance")} description={t("settings.savedInBrowser")}>
-                <OptionGroup
-                    name="theme"
-                    label={t("settings.theme")}
-                    value={theme}
-                    onChange={setTheme}
-                    options={THEMES.map((value) => ({
-                        value,
-                        label: t(`settings.themes.${value}`),
-                        icon: THEME_ICONS[value],
-                    }))}
-                />
-                <OptionGroup
-                    name="language"
-                    label={t("settings.language")}
-                    value={language}
-                    onChange={setLanguage}
-                    options={LANGUAGES}
-                />
-            </Card>
+            <div className={styles.cards}>
+                <Card title={t("settings.profile")} description={t("settings.profileDescription")}>
+                    <ProfileForm/>
+                </Card>
+
+                <Card title={t("settings.appearance")} description={t("settings.savedInBrowser")}>
+                    <OptionGroup
+                        name="theme"
+                        label={t("settings.theme")}
+                        value={theme}
+                        onChange={setTheme}
+                        options={THEMES.map((value) => ({
+                            value,
+                            label: t(`settings.themes.${value}`),
+                            icon: THEME_ICONS[value],
+                        }))}
+                    />
+                    <OptionGroup
+                        name="language"
+                        label={t("settings.language")}
+                        value={language}
+                        onChange={setLanguage}
+                        options={LANGUAGES}
+                    />
+                </Card>
+            </div>
         </Page>
     );
 }

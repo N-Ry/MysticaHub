@@ -51,6 +51,7 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.DELETE, "/api/server/backups/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/backups/*/restore").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/changes/merge", "/api/server/changes/*/revert").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/server/overrides/*/review", "/api/server/overrides/*/apply").hasRole("ADMIN")
 
                                 // Moderator以上
                                 .requestMatchers(HttpMethod.POST, "/api/server/backups").hasRole("MODERATOR")

@@ -87,6 +87,9 @@ public class WorldChange {
     private Instant reviewedAt;
     private Instant mergedAt;
 
+    /** 反映した後にワールド全体が上書きされた日時。元の地形が無いため、取り消せなくなる */
+    private Instant overriddenAt;
+
     public WorldChange(String title, Dimension dimension, ChunkArea area, User author) {
         this.title = title;
         this.dimension = dimension;

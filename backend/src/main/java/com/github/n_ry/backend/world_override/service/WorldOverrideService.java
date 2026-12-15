@@ -1,0 +1,358 @@
+package com.github.n_ry.backend.world_override.service;
+
+import com.github.n_ry.backend.auth.model.SecurityUser;
+import com.github.n_ry.backend.auth.service.RoleChecker;
+import com.github.n_ry.backend.minecraft_server.dto.WorldBackup;
+import com.github.n_ry.backend.minecraft_server.dto.WorldErrorCode;
+import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
+import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
+import com.github.n_ry.backend.minecraft_server.service.WorldLocator;
+import com.github.n_ry.backend.minecraft_server.service.WorldTaskException;
+import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
+import com.github.n_ry.backend.world_change.service.WorldChangeService;
+import com.github.n_ry.backend.world_change.service.WorldSnapshot;
+import com.github.n_ry.backend.world_override.dto.CreateOverrideRequest;
+import com.github.n_ry.backend.world_override.dto.OverrideOverview;
+import com.github.n_ry.backend.world_override.dto.WorldOverrideResponse;
+import com.github.n_ry.backend.world_override.model.WorldOverride;
+import com.github.n_ry.backend.world_override.model.WorldOverride.Status;
+import com.github.n_ry.backend.world_override.repository.WorldOverrideRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.util.unit.DataSize;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/** ワールド全体の上書き。提案 → 検査 → 管理者の承認 → 管理者の実行（必ずバックアップを取る） */
+@Service
+public class WorldOverrideService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(WorldOverrideService.class);
+
+    /** 送信を終えて、まだ結論が出ていないもの。1 人 1 件まで */
+    private static final Set<Status> IN_REVIEW = EnumSet.of(Status.CHECKING, Status.SUBMITTED, Status.APPROVED);
+
+    private final WorldOverrideRepository repository;
+    private final OverrideStorage storage;
+    private final WorldBackupService backups;
+    private final WorldChangeService changes;
+    private final WorldTaskRunner runner;
+    private final WorldLocator worldLocator;
+    private final RoleChecker roles;
+    private final TransactionOperations transaction;
+    private final long maxSize;
+
+    public WorldOverrideService(
+            WorldOverrideRepository repository,
+            OverrideStorage storage,
+            WorldBackupService backups,
+            WorldChangeService changes,
+            WorldTaskRunner runner,
+            WorldLocator worldLocator,
+            RoleChecker roles,
+            TransactionOperations transaction,
+            @Value("${minecraft.override.max-size}") DataSize maxSize
+    ) {
+        this.repository = repository;
+        this.storage = storage;
+        this.backups = backups;
+        this.changes = changes;
+        this.runner = runner;
+        this.worldLocator = worldLocator;
+        this.roles = roles;
+        this.transaction = transaction;
+        this.maxSize = maxSize.toBytes();
+    }
+
+    /** 検査の途中でバックエンドが落ちた提案を、出し直せる状態に戻す */
+    @EventListener(ApplicationReadyEvent.class)
+    void resetInterruptedChecks() {
+        for (WorldOverride override : repository.findByStatusIn(List.of(Status.CHECKING))) {
+            override.setStatus(Status.UPLOADING);
+            repository.save(override);
+        }
+    }
+
+    public OverrideOverview getOverview(SecurityUser user) throws IOException {
+        boolean admin = roles.hasRole(user, "ADMIN");
+        List<WorldOverride> overrides = repository.findAllByOrderByIdDesc();
+
+        List<WorldOverrideResponse> responses = overrides.stream().map(override -> {
+            boolean mine = admin || override.isAuthor(user.getUser());
+            Status status = override.getStatus();
+            boolean waiting = status == Status.SUBMITTED || status == Status.APPROVED;
+
+            return WorldOverrideResponse.from(override, new WorldOverrideResponse.Abilities(
+                    mine && waiting,
+                    admin && status == Status.SUBMITTED,
+                    mine && (waiting || status == Status.UPLOADING),
+                    admin && status == Status.APPROVED
+            ));
+        }).toList();
+
+        Path world = worldLocator.worldDir();
+        boolean hasActive = overrides.stream().anyMatch(override -> IN_REVIEW.contains(override.getStatus()));
+        return new OverrideOverview(
+                responses,
+                overrides.stream().noneMatch(override -> isProposedBy(override, user)),
+                maxSize,
+                world.getFileName().toString(),
+                hasActive ? lastTerrainChange(world) : null,
+                changes.findActive().stream().map(change -> new OverrideOverview.Reservation(
+                        change.getId(), change.getTitle(), change.getAuthor().getDisplayName())).toList(),
+                runner.getLastResult()
+        );
+    }
+
+    // ===== 提案する人 =====
+
+    /** 送信や検査で止まっている自分の提案があれば、新しいものに置き換える */
+    public synchronized Long create(CreateOverrideRequest request, SecurityUser user) throws IOException {
+        String title = request.title() == null ? "" : request.title().trim();
+        if (title.isEmpty() || title.length() > 100 || request.size() <= 0) {
+            throw new WorldTaskException(WorldErrorCode.BROKEN_WORLD, "件名とファイルを確認してください");
+        }
+        if (request.size() > maxSize) {
+            throw new WorldTaskException(WorldErrorCode.TOO_LARGE, "ファイルが大きすぎます");
+        }
+        if (repository.findByStatusIn(IN_REVIEW).stream().anyMatch(override -> isProposedBy(override, user))) {
+            throw new WorldTaskException(WorldErrorCode.ALREADY_PROPOSED, "提案は 1 人 1 件までです");
+        }
+
+        for (WorldOverride unfinished : repository.findByStatusIn(List.of(Status.UPLOADING))) {
+            if (!unfinished.isAuthor(user.getUser())) continue;
+            repository.delete(unfinished);
+            storage.delete(unfinished.getId());
+        }
+        storage.requireSpace(request.size());
+        return repository.save(new WorldOverride(title, request.comment(), request.size(), user.getUser())).getId();
+    }
+
+    public void upload(long id, long offset, InputStream in, SecurityUser user) throws IOException {
+        WorldOverride override = requireUploading(id, user);
+        Path part = storage.receive(id, override.getSize() - offset, in);
+
+        try {
+            synchronized (this) {
+                requireUploading(id, user); // 受け取っている間に検査が始まっていたら、書き込まない
+                storage.append(id, offset, part);
+            }
+        } finally {
+            Files.deleteIfExists(part);
+        }
+    }
+
+    /** 送り終えた ZIP を検査し、問題がなければ承認待ちにする */
+    public void submit(long id, SecurityUser user) throws IOException {
+        storage.requireComplete(id, requireUploading(id, user).getSize());
+
+        runner.start(WorldOperation.OVERRIDE_CHECK, () -> {
+            WorldOverride override = lockForCheck(id, user);
+
+            boolean passed = false;
+            try {
+                storage.requireComplete(id, override.getSize());
+                inspect(override);
+                passed = true;
+            } finally {
+                override.setStatus(passed ? Status.SUBMITTED : Status.UPLOADING);
+                if (passed) override.setSubmittedAt(Instant.now());
+                repository.save(override);
+            }
+        });
+    }
+
+    /** 検査した後に中身を差し替えられないよう、書き込みを締め切る */
+    private synchronized WorldOverride lockForCheck(long id, SecurityUser user) throws IOException {
+        WorldOverride override = requireUploading(id, user);
+        override.setStatus(Status.CHECKING);
+        return repository.save(override);
+    }
+
+    private void inspect(WorldOverride override) throws IOException {
+        int serverVersion = WorldSnapshot.dataVersion(requireWorld());
+
+        ProposedWorld.read(storage.zip(override.getId()), world -> {
+            world.requireVersion(serverVersion);
+            world.verify();
+            override.setRegionFiles(world.countRegionFiles());
+            override.setDatapacks(String.join("\n", world.datapacks()));
+            override.setLastPlayedAt(world.lastPlayedAt());
+        });
+    }
+
+    public Path getZip(long id, SecurityUser user) throws IOException {
+        WorldOverride override = find(id);
+        requireAuthorOrAdmin(override, user);
+        if (!IN_REVIEW.contains(override.getStatus()) || !Files.exists(storage.zip(id))) {
+            throw new NoSuchFileException("world.zip");
+        }
+        return storage.zip(id);
+    }
+
+    public void cancel(long id, SecurityUser user) throws IOException {
+        requireAuthorOrAdmin(find(id), user);
+
+        runner.runExclusively(() -> {
+            WorldOverride override = find(id);
+            requireStatus(override, Status.UPLOADING, Status.SUBMITTED, Status.APPROVED);
+            repository.delete(override);
+            storage.delete(id);
+            return null;
+        });
+    }
+
+    // ===== 承認・実行する人（SecurityConfig で Admin のみに制限） =====
+
+    /** 自分の提案も承認できる。誰が承認したかは記録に残る */
+    public void review(long id, boolean approve, String comment, SecurityUser user) throws IOException {
+        runner.runExclusively(() -> {
+            WorldOverride override = find(id);
+            requireStatus(override, Status.SUBMITTED);
+
+            override.setStatus(approve ? Status.APPROVED : Status.REJECTED);
+            override.setReviewer(user.getUser());
+            override.setReviewComment(comment);
+            override.setReviewedAt(Instant.now());
+            repository.save(override);
+            if (!approve) storage.delete(id);
+            return null;
+        });
+    }
+
+    /** @param worldName 押し間違いを防ぐために入力してもらう、サーバーのワールドの名前 */
+    public void startApply(long id, String worldName, SecurityUser user) throws IOException {
+        requireStatus(find(id), Status.APPROVED);
+        if (!worldLocator.worldDir().getFileName().toString().equals(worldName)) throw invalidState();
+
+        runner.start(WorldOperation.OVERRIDE, () -> {
+            requireStatus(find(id), Status.APPROVED);
+            OverrideReplacement replacement =
+                    new OverrideReplacement(id, WorldSnapshot.dataVersion(requireWorld()), user);
+
+            backups.replaceWorld("ワールド全体を上書きする", WorldBackup.Type.BEFORE_OVERRIDE, replacement);
+
+            changes.deleteFiles(replacement.withdrawn);
+            try {
+                storage.delete(id);
+            } catch (IOException e) {
+                LOGGER.warn("上書きに使った ZIP を削除できませんでした: {}", id, e);
+            }
+            runner.log("ワールド全体を上書きしました。");
+        });
+    }
+
+    private final class OverrideReplacement implements WorldBackupService.Replacement {
+        private final long id;
+        private final int serverVersion;
+        private final SecurityUser user;
+        private final List<Long> withdrawn = new ArrayList<>();
+
+        private OverrideReplacement(long id, int serverVersion, SecurityUser user) {
+            this.id = id;
+            this.serverVersion = serverVersion;
+            this.user = user;
+        }
+
+        @Override
+        public void extract(Path target) throws IOException {
+            ProposedWorld.read(storage.zip(id), world -> {
+                world.requireVersion(serverVersion); // 承認した後に、サーバーの版が上がっていることがある
+                world.extract(target);
+            });
+        }
+
+        @Override
+        public void finish(Path target, Path currentWorld) throws IOException {
+            ProposedWorld.copyPlayers(currentWorld, target);
+        }
+
+        @Override
+        public void onReplaced(String backupName) {
+            transaction.executeWithoutResult(status -> {
+                WorldOverride override = repository.findById(id).orElseThrow();
+                override.setStatus(Status.APPLIED);
+                override.setAppliedBy(user.getUser());
+                override.setAppliedAt(Instant.now());
+                override.setBackupName(backupName);
+                repository.save(override);
+
+                // ほかの承認済みの提案は、上書きする前のワールドを見て承認されたもの
+                for (WorldOverride other : repository.findByStatusIn(List.of(Status.APPROVED))) {
+                    if (other.getId().equals(id)) continue;
+                    other.setStatus(Status.SUBMITTED);
+                    repository.save(other);
+                }
+                withdrawn.addAll(changes.closeForOverride());
+            });
+        }
+    }
+
+    // ===== 共通 =====
+
+    private static boolean isProposedBy(WorldOverride override, SecurityUser user) {
+        return IN_REVIEW.contains(override.getStatus()) && override.isAuthor(user.getUser());
+    }
+
+    private static Instant lastTerrainChange(Path world) throws IOException {
+        Path dimensions = world.resolve("dimensions");
+        if (!Files.isDirectory(dimensions)) return null;
+
+        try (Stream<Path> walk = Files.walk(dimensions)) {
+            long latest = walk.filter(path -> path.toString().endsWith(".mca"))
+                    .mapToLong(path -> path.toFile().lastModified())
+                    .max().orElse(0);
+            return latest == 0 ? null : Instant.ofEpochMilli(latest);
+        }
+    }
+
+    private Path requireWorld() throws IOException {
+        Path world = worldLocator.worldDir();
+        if (!Files.isRegularFile(world.resolve("level.dat"))) {
+            throw new WorldTaskException(WorldErrorCode.WORLD_NOT_FOUND, "ワールドが見つかりません");
+        }
+        return world;
+    }
+
+    private WorldOverride requireUploading(long id, SecurityUser user) throws IOException {
+        WorldOverride override = find(id);
+        if (!override.isAuthor(user.getUser())) throw denied();
+        requireStatus(override, Status.UPLOADING);
+        return override;
+    }
+
+    private void requireAuthorOrAdmin(WorldOverride override, SecurityUser user) {
+        if (!override.isAuthor(user.getUser()) && !roles.hasRole(user, "ADMIN")) throw denied();
+    }
+
+    private static void requireStatus(WorldOverride override, Status... allowed) {
+        if (!List.of(allowed).contains(override.getStatus())) throw invalidState();
+    }
+
+    private WorldOverride find(long id) throws IOException {
+        return repository.findById(id).orElseThrow(() -> new NoSuchFileException("override " + id));
+    }
+
+    private static WorldTaskException invalidState() {
+        return new WorldTaskException(WorldErrorCode.INVALID_STATE, "提案の状態が変わっています");
+    }
+
+    private static AccessDeniedException denied() {
+        return new AccessDeniedException("この提案を操作する権限がありません");
+    }
+}

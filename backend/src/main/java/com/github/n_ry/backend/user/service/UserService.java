@@ -1,6 +1,6 @@
 package com.github.n_ry.backend.user.service;
 
-import com.github.n_ry.backend.auth.dto.UserResponse;
+import com.github.n_ry.backend.user.dto.AdminUserResponse;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.user.repository.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -21,19 +21,19 @@ public class UserService {
         this.events = events;
     }
 
-    public Page<UserResponse> findUsers(Pageable pageable) {
+    public Page<AdminUserResponse> findUsers(Pageable pageable) {
         return userRepository.findAll(pageable)
-                .map(UserResponse::from);
+                .map(AdminUserResponse::from);
     }
 
     @Transactional
-    public UserResponse enable(Long id) {
+    public AdminUserResponse enable(Long id) {
         userRepository.enable(id);
-        return UserResponse.from(find(id));
+        return AdminUserResponse.from(find(id));
     }
 
     @Transactional
-    public UserResponse lock(Long id, User operator) {
+    public AdminUserResponse lock(Long id, User operator) {
         // 管理者が一人もいなくなるのを防ぐ
         if (id.equals(operator.getId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "自分のアカウントはロックできません");
@@ -42,13 +42,13 @@ public class UserService {
         userRepository.updateLocked(id, true);
         User user = find(id);
         events.publishEvent(new UserLockedEvent(user.getEmail()));
-        return UserResponse.from(user);
+        return AdminUserResponse.from(user);
     }
 
     @Transactional
-    public UserResponse unlock(Long id) {
+    public AdminUserResponse unlock(Long id) {
         userRepository.updateLocked(id, false);
-        return UserResponse.from(find(id));
+        return AdminUserResponse.from(find(id));
     }
 
     private User find(Long id) {
