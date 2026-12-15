@@ -29,7 +29,8 @@ public class WorldOverrideController {
 
     public record ReviewRequest(boolean approve, String comment) {}
 
-    public record ApplyRequest(String worldName) {}
+    /** @param acceptedDataVersion 版の違いを確認した場合の、そのとき表示していたサーバーの版 */
+    public record ApplyRequest(String worldName, Integer acceptedDataVersion) {}
 
     @GetMapping
     public OverrideOverview getOverrides(@AuthenticationPrincipal SecurityUser user) throws IOException {
@@ -91,6 +92,6 @@ public class WorldOverrideController {
     public void apply(
             @PathVariable long id, @RequestBody ApplyRequest request, @AuthenticationPrincipal SecurityUser user
     ) throws IOException {
-        overrideService.startApply(id, request.worldName(), user);
+        overrideService.startApply(id, request.worldName(), request.acceptedDataVersion(), user);
     }
 }

@@ -69,9 +69,13 @@ public class WorldOverride {
 
     private int regionFiles;
 
-    /** 含まれるデータパックの名前（改行区切り）。サーバー上でコマンドを実行できるため、承認する人に知らせる */
+    /** 含まれるデータパックの名前（改行区切り）。上書きでは取り込まないことを知らせる */
     @Column(nullable = false, columnDefinition = "text")
     private String datapacks = "";
+
+    /** 提案されたワールドを保存した版。検査が済むまでは null */
+    private String versionName;
+    private Integer dataVersion;
 
     /** 提案されたワールドが最後に保存された日時 */
     private Instant lastPlayedAt;

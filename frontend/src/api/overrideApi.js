@@ -104,7 +104,10 @@ export async function reviewOverride(id, approve, comment) {
     await postJson(`/${id}/review`, {approve, comment});
 }
 
-/** @param worldName 確認のために入力してもらった、サーバーのワールドの名前 */
-export async function applyOverride(id, worldName) {
-    await postJson(`/${id}/apply`, {worldName});
+/**
+ * @param worldName 確認のために入力してもらった、サーバーのワールドの名前
+ * @param acceptedDataVersion 版の違いを確認した場合の、そのとき表示していたサーバーの版
+ */
+export async function applyOverride(id, worldName, acceptedDataVersion) {
+    await postJson(`/${id}/apply`, {worldName, acceptedDataVersion});
 }

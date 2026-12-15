@@ -14,6 +14,7 @@ import com.github.n_ry.backend.world_change.service.WorldSnapshot;
 import com.github.n_ry.backend.world_override.dto.CreateOverrideRequest;
 import com.github.n_ry.backend.world_override.dto.OverrideOverview;
 import com.github.n_ry.backend.world_override.dto.WorldOverrideResponse;
+import com.github.n_ry.backend.world_override.dto.WorldVersion;
 import com.github.n_ry.backend.world_override.model.WorldOverride;
 import com.github.n_ry.backend.world_override.model.WorldOverride.Status;
 import com.github.n_ry.backend.world_override.repository.WorldOverrideRepository;
@@ -113,6 +114,7 @@ public class WorldOverrideService {
                 overrides.stream().noneMatch(override -> isProposedBy(override, user)),
                 maxSize,
                 world.getFileName().toString(),
+                findServerVersion(),
                 hasActive ? lastTerrainChange(world) : null,
                 changes.findActive().stream().map(change -> new OverrideOverview.Reservation(
                         change.getId(), change.getTitle(), change.getAuthor().getDisplayName())).toList(),
@@ -211,11 +213,13 @@ public class WorldOverrideService {
     }
 
     private void inspect(WorldOverride override) throws IOException {
-        int serverVersion = WorldSnapshot.dataVersion(requireWorld());
+        WorldVersion serverVersion = serverVersion();
 
         ProposedWorld.read(storage.zip(override.getId()), world -> {
-            world.requireVersion(serverVersion);
-            world.verify();
+            world.verify(serverVersion);
+            // 版が違っても受け付け、実行する人に確認してもらう
+            override.setVersionName(world.version().name());
+            override.setDataVersion(world.version().dataVersion());
             override.setRegionFiles(world.countRegionFiles());
             override.setDatapacks(String.join("\n", world.datapacks()));
             override.setLastPlayedAt(world.lastPlayedAt());
@@ -261,15 +265,22 @@ public class WorldOverrideService {
         });
     }
 
-    /** @param worldName 押し間違いを防ぐために入力してもらう、サーバーのワールドの名前 */
-    public void startApply(long id, String worldName, SecurityUser user) throws IOException {
-        requireStatus(find(id), Status.APPROVED);
+    /**
+     * @param worldName            押し間違いを防ぐために入力してもらう、サーバーのワールドの名前
+     * @param acceptedDataVersion 版の違いを承知で上書きする場合の、確認したときのサーバーの版。確認していなければ null
+     */
+    public void startApply(long id, String worldName, Integer acceptedDataVersion, SecurityUser user) throws IOException {
+        WorldOverride proposed = find(id);
+        requireStatus(proposed, Status.APPROVED);
         if (!worldLocator.worldDir().getFileName().toString().equals(worldName)) throw invalidState();
+        if (proposed.getDataVersion() != null) {
+            requireAccepted(proposed.getDataVersion(), serverVersion().dataVersion(), acceptedDataVersion);
+        }
 
         runner.start(WorldOperation.OVERRIDE, () -> {
             requireStatus(find(id), Status.APPROVED);
             OverrideReplacement replacement =
-                    new OverrideReplacement(id, WorldSnapshot.dataVersion(requireWorld()), user);
+                    new OverrideReplacement(id, serverVersion().dataVersion(), acceptedDataVersion, user);
 
             backups.replaceWorld("ワールド全体を上書きする", WorldBackup.Type.BEFORE_OVERRIDE, replacement);
 
@@ -286,19 +297,21 @@ public class WorldOverrideService {
     private final class OverrideReplacement implements WorldBackupService.Replacement {
         private final long id;
         private final int serverVersion;
+        private final Integer acceptedDataVersion;
         private final SecurityUser user;
         private final List<Long> withdrawn = new ArrayList<>();
 
-        private OverrideReplacement(long id, int serverVersion, SecurityUser user) {
+        private OverrideReplacement(long id, int serverVersion, Integer acceptedDataVersion, SecurityUser user) {
             this.id = id;
             this.serverVersion = serverVersion;
+            this.acceptedDataVersion = acceptedDataVersion;
             this.user = user;
         }
 
         @Override
         public void extract(Path target) throws IOException {
             ProposedWorld.read(storage.zip(id), world -> {
-                world.requireVersion(serverVersion); // 承認した後に、サーバーの版が上がっていることがある
+                requireAccepted(world.version().dataVersion(), serverVersion, acceptedDataVersion);
                 world.extract(target);
             });
         }
@@ -344,6 +357,28 @@ public class WorldOverrideService {
                     .mapToLong(path -> path.toFile().lastModified())
                     .max().orElse(0);
             return latest == 0 ? null : Instant.ofEpochMilli(latest);
+        }
+    }
+
+    /** 版が違う場合は、今のサーバーの版を見て確認したものだけを通す */
+    private static void requireAccepted(int proposedVersion, int serverVersion, Integer acceptedDataVersion) {
+        if (proposedVersion == serverVersion) return;
+        if (acceptedDataVersion == null || acceptedDataVersion != serverVersion) {
+            throw new WorldTaskException(WorldErrorCode.VERSION_MISMATCH, "サーバーと違う版のワールドです");
+        }
+    }
+
+    private WorldVersion serverVersion() throws IOException {
+        return WorldVersion.of(WorldSnapshot.levelData(requireWorld()));
+    }
+
+    /** 読めなくても、一覧は表示できるようにする */
+    private WorldVersion findServerVersion() {
+        try {
+            return serverVersion();
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("サーバーのワールドの版を読み取れませんでした", e);
+            return null;
         }
     }
 

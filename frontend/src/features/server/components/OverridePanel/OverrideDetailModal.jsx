@@ -5,11 +5,12 @@ import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import {Modal} from "../../../../components/common/Modal/Modals.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 import {formatBytes} from "../../../../utils/fileManager.js";
+import {formatWorldVersion} from "../../../../utils/worldVersion.js";
 import {getWorldResultMessage} from "../../../../utils/worldErrors.js";
 import styles from "../ChangesPanel/ChangesPanel.module.css";
 
 /** 提案の内容と、状態に応じて今できる操作 */
-export default function OverrideDetailModal({override, warnings, statusView, isBusy, run, onConfirm, onClose}) {
+export default function OverrideDetailModal({override, serverVersion, warnings, statusView, isBusy, run, onConfirm, onClose}) {
     const {t, locale} = useI18n();
     const [reviewComment, setReviewComment] = useState("");
     const {can} = override;
@@ -22,6 +23,10 @@ export default function OverrideDetailModal({override, warnings, statusView, isB
 
     const details = [
         [t("override.author"), override.author],
+        override.version && [t("override.proposedVersion"), formatWorldVersion(override.version)],
+        // 上書きした後や却下した後は、今のサーバーと比べる意味がない
+        ["SUBMITTED", "APPROVED"].includes(override.status) && serverVersion
+            && [t("override.serverVersion"), formatWorldVersion(serverVersion)],
         [t("backup.size"), formatBytes(override.size, 1)],
         override.submittedAt && [t("override.regionFiles"), override.regionFiles.toLocaleString(locale)],
         override.lastPlayedAt && [t("override.lastPlayedAt"), formatDate(override.lastPlayedAt)],

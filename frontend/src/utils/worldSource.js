@@ -3,7 +3,7 @@ import {createZip, getZipSize} from "./zipWriter.js";
 const LEVEL_DAT = "level.dat";
 
 /** サーバー側のものを残すため送らないもの。サーバーの ProposedWorld と揃える */
-const EXCLUDED = new Set(["players", "playerdata", "advancements", "stats", "session.lock"]);
+const EXCLUDED = new Set(["players", "playerdata", "advancements", "stats", "datapacks", "session.lock"]);
 
 const depth = (path) => path.split("/").length;
 

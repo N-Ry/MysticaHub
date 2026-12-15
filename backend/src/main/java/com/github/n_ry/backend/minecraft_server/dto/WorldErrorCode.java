@@ -24,5 +24,10 @@ public enum WorldErrorCode {
     ALREADY_PROPOSED,
     TOO_LARGE,
     BROKEN_WORLD,
-    OLDER_VERSION
+    /** 版の違いを確認した後に、サーバーの版が変わった */
+    VERSION_MISMATCH,
+
+    INVALID_DATAPACK,
+    /** サーバーが有効・無効の切り替えを受け付けなかった */
+    DATAPACK_NOT_SWITCHED
 }

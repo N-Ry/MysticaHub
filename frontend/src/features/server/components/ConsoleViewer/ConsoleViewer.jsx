@@ -6,7 +6,7 @@ import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 
-export default function ConsoleViewer({ status }) {
+export default function ConsoleViewer({ status, isVisible }) {
     const {t} = useI18n();
     const {showSuccess} = useSuccess();
     const {showError} = useError();
@@ -14,7 +14,7 @@ export default function ConsoleViewer({ status }) {
     const [command, setCommand] = useState('');
     const [isConnected, setIsConnected] = useState(false); // 接続状態の管理
     const wsRef = useRef(null);
-    const logEndRef = useRef(null);
+    const logAreaRef = useRef(null);
 
     const connectWebSocket = () => {
         if (wsRef.current) {
@@ -100,10 +100,10 @@ export default function ConsoleViewer({ status }) {
     }, []);
 
     useEffect(() => {
-        if (logEndRef.current) {
-            logEndRef.current.scrollIntoView({ behavior: "instant" });
-        }
-    }, [logs]);
+        // ページ全体は動かさず、ログの中だけを一番下へ送る。隠れている間は動かせないので、開いたときにも行う
+        const area = logAreaRef.current;
+        if (area && isVisible) area.scrollTop = area.scrollHeight;
+    }, [logs, isVisible]);
 
     return (
         <div className={styles.consoleContainer}>
@@ -120,13 +120,12 @@ export default function ConsoleViewer({ status }) {
             </div>
 
             {/* Log */}
-            <div className={styles.logArea}>
+            <div className={styles.logArea} ref={logAreaRef}>
                 {logs.map((log, index) => (
                     <div key={index} className={styles.logLine}>
                         {log}
                     </div>
                 ))}
-                <div ref={logEndRef} />
             </div>
 
             {/* Command Line */}

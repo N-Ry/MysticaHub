@@ -21,6 +21,7 @@ public record WorldOverrideResponse(
         long size,
         int regionFiles,
         List<String> datapacks,
+        WorldVersion version,
         Instant lastPlayedAt,
         String backupName,
         Instant createdAt,
@@ -50,6 +51,8 @@ public record WorldOverrideResponse(
                 override.getSize(),
                 override.getRegionFiles(),
                 override.getDatapacks().lines().toList(),
+                override.getDataVersion() == null ? null
+                        : new WorldVersion(override.getVersionName(), override.getDataVersion()),
                 override.getLastPlayedAt(),
                 override.getBackupName(),
                 override.getCreatedAt(),

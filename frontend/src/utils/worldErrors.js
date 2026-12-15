@@ -21,7 +21,9 @@ const ERROR_KEYS = {
     TOO_LARGE: "worldErrors.tooLarge",
     BROKEN_WORLD: "worldErrors.brokenWorld",
     UNREADABLE_FILE: "worldErrors.unreadableFile",
-    OLDER_VERSION: "worldErrors.olderVersion",
+    VERSION_MISMATCH: "worldErrors.versionMismatch",
+    INVALID_DATAPACK: "worldErrors.invalidDatapack",
+    DATAPACK_NOT_SWITCHED: "worldErrors.datapackNotSwitched",
 };
 
 /** 裏で進んだ処理の結果（WorldErrorCode）を表示用の文言にする */

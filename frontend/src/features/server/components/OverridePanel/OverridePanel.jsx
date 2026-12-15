@@ -8,6 +8,7 @@ import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 import {formatBytes} from "../../../../utils/fileManager.js";
+import {formatWorldVersion} from "../../../../utils/worldVersion.js";
 import {getWorldErrorMessage, getWorldResultMessage} from "../../../../utils/worldErrors.js";
 import CreateOverrideModal from "./CreateOverrideModal.jsx";
 import OverrideDetailModal from "./OverrideDetailModal.jsx";
@@ -43,7 +44,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
     const [overview, setOverview] = useState(null);
     const [selectedId, setSelectedId] = useState(null);
     const [isCreating, setIsCreating] = useState(false);
-    const [confirm, setConfirm] = useState(null); // {action: "apply" | "cancel", override}
+    const [confirm, setConfirm] = useState(null); // {action: "apply" | "version" | "cancel", override}
     const [typedName, setTypedName] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
@@ -109,9 +110,16 @@ export default function OverridePanel({status, operation, onOperationChange}) {
 
     const handleConfirm = async () => {
         const {action, override} = confirm;
-        const isDone = action === "apply"
-            ? await run(() => applyOverride(override.id, typedName), "OVERRIDE")
-            : await run(() => cancelOverride(override.id));
+        // バージョンが違う場合は、もう一度確認する
+        if (action === "apply" && isVersionDifferent(override)) {
+            setConfirm({action: "version", override});
+            return;
+        }
+
+        const acceptedVersion = action === "version" ? overview.serverVersion.dataVersion : null;
+        const isDone = action === "cancel"
+            ? await run(() => cancelOverride(override.id))
+            : await run(() => applyOverride(override.id, typedName, acceptedVersion), "OVERRIDE");
 
         if (!isDone) return;
         setConfirm(null);
@@ -120,11 +128,24 @@ export default function OverridePanel({status, operation, onOperationChange}) {
 
     const formatDate = (value) => new Date(value).toLocaleString(locale, {dateStyle: "medium", timeStyle: "short"});
 
+    const isVersionDifferent = ({version}) =>
+        Boolean(version && overview.serverVersion && version.dataVersion !== overview.serverVersion.dataVersion);
+
+    const getVersionWarning = ({version}) => {
+        const {serverVersion} = overview;
+        const isOlder = version.dataVersion < serverVersion.dataVersion;
+        return t(isOlder ? "override.warnings.older" : "override.warnings.newer", {
+            server: formatWorldVersion(serverVersion),
+            proposed: formatWorldVersion(version),
+        });
+    };
+
     const getWarnings = (override) => {
         if (!["SUBMITTED", "APPROVED"].includes(override.status)) return [];
         const {serverChangedAt, reservations} = overview;
 
         return [
+            isVersionDifferent(override) && getVersionWarning(override),
             t("override.notes.replace"),
             serverChangedAt && new Date(serverChangedAt) > new Date(override.submittedAt)
                 && t("override.warnings.serverChanged", {date: formatDate(serverChangedAt)}),
@@ -141,6 +162,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
     const overrides = overview?.overrides ?? [];
     const selected = overrides.find(({id}) => id === selectedId);
     const isApply = confirm?.action === "apply";
+    const isVersionCheck = confirm?.action === "version";
 
     return (
         <Card
@@ -214,6 +236,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
                 <OverrideDetailModal
                     key={selected.id}
                     override={selected}
+                    serverVersion={overview.serverVersion}
                     warnings={getWarnings(selected)}
                     statusView={getStatusView(selected)}
                     isBusy={isBusy}
@@ -225,7 +248,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
 
             <ExclamationModal
                 title={isApply ? t("override.applyTitle") : t("override.cancelTitle")}
-                isOpen={confirm !== null}
+                isOpen={confirm !== null && !isVersionCheck}
                 confirmDisabled={isBusy || (isApply && typedName !== overview.worldName)}
                 confirmButtonText={isApply ? t("override.apply") : t("override.cancel")}
                 cancelButtonText={t("changes.back")}
@@ -257,6 +280,39 @@ export default function OverridePanel({status, operation, onOperationChange}) {
                     </div>
                 )}
             </ExclamationModal>
+
+            {isVersionCheck && (
+                <ExclamationModal
+                    title={t("override.versionTitle")}
+                    isOpen
+                    confirmDisabled={isBusy}
+                    confirmButtonText={t("override.forceApply")}
+                    cancelButtonText={t("changes.back")}
+                    onConfirm={handleConfirm}
+                    onCancel={() => setConfirm({...confirm, action: "apply"})}
+                >
+                    <div className={styles.form}>
+                        <dl className={styles.versions}>
+                            <div>
+                                <dt>{t("override.serverVersion")}</dt>
+                                <dd>{formatWorldVersion(overview.serverVersion)}</dd>
+                            </div>
+                            <i className="bi bi-arrow-right" aria-hidden="true"></i>
+                            <div>
+                                <dt>{t("override.proposedVersion")}</dt>
+                                <dd>{formatWorldVersion(confirm.override.version)}</dd>
+                            </div>
+                        </dl>
+                        {isVersionDifferent(confirm.override) && (
+                            <ul className={styles.warnings}>
+                                <li>{getVersionWarning(confirm.override)}</li>
+                            </ul>
+                        )}
+                        <p>{t("override.versionConfirm")}</p>
+                        <p className={styles.note}>{t("override.versionRestoreNote")}</p>
+                    </div>
+                </ExclamationModal>
+            )}
         </Card>
     );
 }

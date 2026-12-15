@@ -4,6 +4,7 @@ import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.config.SecurityConfig;
 import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
+import com.github.n_ry.backend.minecraft_server.service.DatapackService;
 import com.github.n_ry.backend.minecraft_server.service.MinecraftFileService;
 import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
@@ -26,13 +27,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({WorldBackupController.class, MinecraftFileController.class})
+@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class})
 @Import({SecurityConfig.class, RoleChecker.class})
 class ServerPermissionTest {
     private static final String BACKUP = "/api/server/backups/20260101T000000000Z_MANUAL.zip";
@@ -43,6 +48,8 @@ class ServerPermissionTest {
     private WorldBackupService backupService;
     @MockitoBean
     private WorldTaskRunner taskRunner;
+    @MockitoBean
+    private DatapackService datapackService;
     @MockitoBean
     private MinecraftFileService fileService;
     @MockitoBean
@@ -81,6 +88,40 @@ class ServerPermissionTest {
         mvc.perform(delete(BACKUP).with(role("MODERATOR"))).andExpect(status().isForbidden());
         mvc.perform(post(BACKUP + "/restore").with(role("ADMIN"))).andExpect(status().isAccepted());
         mvc.perform(delete(BACKUP).with(role("ADMIN"))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void onlyAdminsManageDatapacks() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "a.zip", null, new byte[1]);
+        String datapacks = "/api/server/datapacks";
+
+        mvc.perform(get(datapacks).with(role("GUEST"))).andExpect(jsonPath("$.canManage").value(false));
+        mvc.perform(multipart(datapacks).file(file).with(role("MODERATOR"))).andExpect(status().isForbidden());
+        mvc.perform(delete(datapacks + "/a.zip").with(role("MODERATOR"))).andExpect(status().isForbidden());
+        mvc.perform(put(datapacks + "/a.zip").with(role("MODERATOR"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}")).andExpect(status().isForbidden());
+
+        mvc.perform(get(datapacks).with(role("ADMIN"))).andExpect(jsonPath("$.canManage").value(true));
+        mvc.perform(multipart(datapacks).file(file).with(role("ADMIN"))).andExpect(status().isNoContent());
+        mvc.perform(delete(datapacks + "/a.zip").with(role("ADMIN"))).andExpect(status().isNoContent());
+        mvc.perform(put(datapacks + "/a.zip").with(role("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void onlyModeratorsDownloadDatapacks(@TempDir Path temp) throws Exception {
+        Path zip = Files.writeString(temp.resolve("街.zip"), "pack");
+        when(datapackService.find("街.zip")).thenReturn(zip);
+        when(datapackService.find("folder")).thenReturn(temp);
+
+        mvc.perform(get("/api/server/datapacks/{name}/file", "街.zip").with(role("GUEST"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/server/datapacks/{name}/file", "街.zip").with(role("MODERATOR")))
+                .andExpect(content().string("pack"))
+                .andExpect(header().string("Content-Disposition", containsString("filename*=UTF-8''%E8%A1%97.zip")));
+        mvc.perform(get("/api/server/datapacks/{name}/file", "folder").with(role("MODERATOR")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("folder.zip")));
+        verify(datapackService).writeZip(eq(temp), any());
     }
 
     @Test

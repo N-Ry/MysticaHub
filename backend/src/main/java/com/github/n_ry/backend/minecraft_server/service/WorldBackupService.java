@@ -33,7 +33,7 @@ import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-/** ワールドのバックアップと復元。一覧はファイル名から組み立て、DB は使わない */
+/** ワールドのバックアップと復元。データパックは別に管理するため含めない。一覧はファイル名から組み立て、DB は使わない */
 @Service
 public class WorldBackupService {
     private static final Logger LOGGER = LoggerFactory.getLogger(WorldBackupService.class);
@@ -172,6 +172,7 @@ public class WorldBackupService {
             runner.whileStopped(reason, () -> {
                 String backupName = Files.exists(world) ? createBackup(backupType) : null;
                 replacement.finish(incoming, world);
+                if (Files.exists(world)) DatapackService.carryOver(world, incoming);
                 swap(world, incoming, outgoing, () -> replacement.onReplaced(backupName));
             });
         } finally {
@@ -218,6 +219,7 @@ public class WorldBackupService {
         try (Stream<Path> walk = Files.walk(world)) {
             files = walk.filter(Files::isRegularFile)
                     .filter(path -> !path.getFileName().toString().equals("session.lock"))
+                    .filter(path -> !path.startsWith(world.resolve(DatapackService.FOLDER)))
                     .toList();
         }
         WorldTaskRunner.requireSpace(backupDir, totalSize(files));
@@ -286,7 +288,9 @@ public class WorldBackupService {
 
         long lastBackup = backups.getFirst().createdAt().toEpochMilli();
         try (Stream<Path> walk = Files.walk(world)) {
-            return walk.filter(Files::isRegularFile).anyMatch(path -> path.toFile().lastModified() > lastBackup);
+            return walk.filter(Files::isRegularFile)
+                    .filter(path -> !path.startsWith(world.resolve(DatapackService.FOLDER)))
+                    .anyMatch(path -> path.toFile().lastModified() > lastBackup);
         }
     }
 

@@ -15,6 +15,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.zip.ZipFile;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.startsWith;
@@ -64,6 +65,27 @@ class WorldBackupServiceTest {
         assertNoLeftovers();
         verify(server, never()).startProcess();
         verify(server, never()).pauseSaving();
+    }
+
+    @Test
+    void leavesDatapacksOutOfBackupAndRestore() throws Exception {
+        Path pack = Files.createDirectories(world.resolve("datapacks")).resolve("a.zip");
+        Files.writeString(pack, "old");
+        DatapackServiceTest.writeLevel(world, List.of("vanilla", "file/a.zip"), List.of());
+        backup(Type.MANUAL);
+        Path file = backups.resolve(service.list().getFirst().name());
+        try (ZipFile zip = new ZipFile(file.toFile())) {
+            assertTrue(zip.stream().noneMatch(entry -> entry.getName().startsWith("datapacks")));
+        }
+
+        Files.writeString(pack, "new");
+        DatapackServiceTest.writeLevel(world, List.of(), List.of("vanilla", "file/a.zip"));
+        restore(file.getFileName().toString());
+
+        assertNull(runner.getLastResult().error());
+        assertEquals("new", Files.readString(pack));
+        // データパックの設定だけを引き継ぎ、最初から入っているものはバックアップの状態に戻す
+        assertEquals(new DatapackSettings(List.of("vanilla"), List.of("file/a.zip")), DatapackSettings.read(world));
     }
 
     @Test

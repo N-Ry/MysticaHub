@@ -125,7 +125,7 @@ export default function BackupPanel({status, operation, onOperationChange}) {
             {backups.length === 0 ? (
                 <p className={styles.empty}>{overview ? t("backup.empty") : t("common.loading")}</p>
             ) : (
-                <div className={styles.scroll}>
+                <div className={styles.tallScroll}>
                     <table className={styles.table}>
                         <thead>
                         <tr>

@@ -18,8 +18,9 @@
     text-align: center;
 }
 
-.scroll {
-    max-height: 360px;
+.tallScroll {
+    max-height: calc(100vh - 320px);
+    min-height: 200px;
     overflow: auto;
 }
 

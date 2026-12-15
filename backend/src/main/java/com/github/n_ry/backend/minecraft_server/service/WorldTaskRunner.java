@@ -142,7 +142,7 @@ public class WorldTaskRunner {
         if (!server.beginMaintenance()) throw busy();
     }
 
-    private static WorldTaskException busy() {
+    static WorldTaskException busy() {
         return new WorldTaskException(WorldErrorCode.BUSY, "サーバーが起動・停止の途中か、別の処理を実行中です");
     }
 }
