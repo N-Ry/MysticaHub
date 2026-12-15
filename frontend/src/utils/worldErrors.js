@@ -17,6 +17,10 @@ const ERROR_KEYS = {
     NEWER_VERSION: "worldErrors.newerVersion",
     MISSING_CHUNKS: "worldErrors.missingChunks",
     CONFLICT: "worldErrors.conflict",
+    ALREADY_PROPOSED: "worldErrors.alreadyProposed",
+    TOO_LARGE: "worldErrors.tooLarge",
+    BROKEN_WORLD: "worldErrors.brokenWorld",
+    OLDER_VERSION: "worldErrors.olderVersion",
 };
 
 /** 裏で進んだ処理の結果（WorldErrorCode）を表示用の文言にする */
