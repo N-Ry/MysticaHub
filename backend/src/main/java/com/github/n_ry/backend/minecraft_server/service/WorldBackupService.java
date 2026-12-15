@@ -22,14 +22,11 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
-import java.util.Enumeration;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import java.util.zip.CRC32;
-import java.util.zip.CheckedInputStream;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -44,7 +41,7 @@ public class WorldBackupService {
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter
             .ofPattern("uuuuMMdd'T'HHmmssSSSX")
             .withZone(ZoneOffset.UTC);
-    private static final Pattern FILE_NAME = Pattern.compile("(\\d{8}T\\d{9}Z)_(MANUAL|AUTO|BEFORE_RESTORE)\\.zip");
+    private static final Pattern FILE_NAME = Pattern.compile("(\\d{8}T\\d{9}Z)_(MANUAL|AUTO|BEFORE_RESTORE|BEFORE_OVERRIDE)\\.zip");
     private static final String PARTIAL_SUFFIX = ".part";
 
     // 復元の作業用。入れ替えを改名だけで済ませるため、ワールドと同じ場所に置く
@@ -130,37 +127,59 @@ public class WorldBackupService {
 
     // ===== 実行 =====
 
-    private void createBackup(Type type) throws Exception {
+    private String createBackup(Type type) throws Exception {
         runner.log("バックアップを開始しました。");
         runner.whileSavingPaused(() -> writeZip(type));
 
-        publish(type);
+        String name = publish(type);
         prune(Type.AUTO, keepAuto);
         prune(Type.BEFORE_RESTORE, KEEP_BEFORE_RESTORE);
         runner.log("バックアップが完了しました。");
+        return name;
     }
 
     private void restore(Path file) throws Exception {
+        replaceWorld("ワールドを復元する", Type.BEFORE_RESTORE, target -> unzip(file, target));
+        runner.log("ワールドを復元しました。");
+    }
+
+    /** ワールド全体を入れ替える処理のうち、目的ごとに違う部分 */
+    public interface Replacement {
+        /** 新しいワールドを置く。サーバーはまだ動いている */
+        void extract(Path target) throws IOException;
+
+        /** サーバーが止まった後、入れ替える直前に手を加える */
+        default void finish(Path target, Path currentWorld) throws IOException {}
+
+        /** 入れ替えた直後に呼ばれる。ここで失敗すると、元のワールドに戻る */
+        default void onReplaced(String backupName) {}
+    }
+
+    /**
+     * サーバーを止め、今のワールドをバックアップしてから丸ごと入れ替える。WorldTaskRunner.start の中で使う。
+     * バックアップを含め、途中で失敗した場合は元のワールドのままになる。
+     */
+    public void replaceWorld(String reason, Type backupType, Replacement replacement) throws Exception {
         Path world = worldLocator.worldDir();
         Path incoming = worldLocator.dataDir().resolve(INCOMING_DIR);
         Path outgoing = worldLocator.dataDir().resolve(OUTGOING_DIR);
 
         try {
-            // 壊れたバックアップで止めてしまわないよう、展開まで済ませてからサーバーを止める
+            // 壊れたデータで止めてしまわないよう、展開まで済ませてからサーバーを止める
             FileSystemUtils.deleteRecursively(incoming);
-            unzip(file, incoming);
+            replacement.extract(incoming);
 
-            runner.whileStopped("ワールドを復元する", () -> {
-                if (Files.exists(world)) createBackup(Type.BEFORE_RESTORE);
-                swap(world, incoming, outgoing);
-                runner.log("ワールドを復元しました。");
+            runner.whileStopped(reason, () -> {
+                String backupName = Files.exists(world) ? createBackup(backupType) : null;
+                replacement.finish(incoming, world);
+                swap(world, incoming, outgoing, () -> replacement.onReplaced(backupName));
             });
         } finally {
             FileSystemUtils.deleteRecursively(incoming);
         }
     }
 
-    private void swap(Path world, Path incoming, Path outgoing) throws IOException {
+    private void swap(Path world, Path incoming, Path outgoing, Runnable onReplaced) throws IOException {
         boolean hadWorld = Files.exists(world);
 
         if (hadWorld) {
@@ -169,7 +188,9 @@ public class WorldBackupService {
         }
         try {
             Files.move(incoming, world);
-        } catch (IOException e) {
+            onReplaced.run();
+        } catch (IOException | RuntimeException e) {
+            if (Files.exists(world)) Files.move(world, incoming);
             if (hadWorld) Files.move(outgoing, world);
             throw e;
         }
@@ -226,9 +247,16 @@ public class WorldBackupService {
     }
 
     /** 書き終えたファイルだけを一覧に出すため、最後に正式な名前へ変える */
-    private void publish(Type type) throws IOException {
+    private String publish(Type type) throws IOException {
+        if (type == Type.BEFORE_OVERRIDE) {
+            // 元に戻す唯一の手段になるため、読めることまで確かめる
+            try (ZipFile zip = WorldArchive.open(partialFile(type))) {
+                WorldArchive.verify(zip);
+            }
+        }
         Path target = backupDir.resolve(TIMESTAMP.format(Instant.now()) + "_" + type + ".zip");
         Files.move(partialFile(type), target, StandardCopyOption.ATOMIC_MOVE);
+        return target.getFileName().toString();
     }
 
     private Path partialFile(Type type) {
@@ -236,32 +264,9 @@ public class WorldBackupService {
     }
 
     private void unzip(Path file, Path target) throws IOException {
-        try (ZipFile zip = new ZipFile(file.toFile())) {
-            if (zip.getEntry("level.dat") == null) {
-                throw new WorldTaskException(WorldErrorCode.BROKEN_BACKUP, "level.dat がありません");
-            }
-            Files.createDirectories(target);
-            WorldTaskRunner.requireSpace(target, zip.stream().mapToLong(entry -> Math.max(entry.getSize(), 0)).sum());
-
-            Enumeration<? extends ZipEntry> entries = zip.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                Path path = target.resolve(entry.getName()).normalize();
-
-                if (!path.startsWith(target)) {
-                    throw new WorldTaskException(WorldErrorCode.BROKEN_BACKUP, "不正なパスを含んでいます");
-                }
-                if (entry.isDirectory()) continue;
-
-                Files.createDirectories(path.getParent());
-                CRC32 crc = new CRC32(); // ZipFile は CRC を検証しないため、自分で確かめる
-                try (InputStream in = new CheckedInputStream(zip.getInputStream(entry), crc)) {
-                    Files.copy(in, path);
-                }
-                if (crc.getValue() != entry.getCrc()) {
-                    throw new WorldTaskException(WorldErrorCode.BROKEN_BACKUP, "内容が壊れています: " + entry.getName());
-                }
-            }
+        try (ZipFile zip = WorldArchive.open(file)) {
+            if (zip.getEntry("level.dat") == null) throw new ZipException("level.dat がありません");
+            WorldArchive.extract(zip, target, name -> name);
         } catch (ZipException e) {
             throw new WorldTaskException(WorldErrorCode.BROKEN_BACKUP, "バックアップを読み込めません: " + e.getMessage());
         }

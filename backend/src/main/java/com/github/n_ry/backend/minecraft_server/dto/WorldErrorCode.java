@@ -18,5 +18,11 @@ public enum WorldErrorCode {
     BROKEN_UPLOAD,
     NEWER_VERSION,
     MISSING_CHUNKS,
-    CONFLICT
+    CONFLICT,
+
+    /** 1 人が同時に出せる全上書きの提案は 1 件まで */
+    ALREADY_PROPOSED,
+    TOO_LARGE,
+    BROKEN_WORLD,
+    OLDER_VERSION
 }

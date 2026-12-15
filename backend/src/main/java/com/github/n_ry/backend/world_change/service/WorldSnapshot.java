@@ -27,9 +27,10 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 /** 手元で開けるワールドの書き出しと、その読み取り */
-final class WorldSnapshot {
+public final class WorldSnapshot {
     /** 範囲の端でも周りの地形を見ながら作業できるよう、余分に含めるチャンク数 */
     private static final int MARGIN = 8;
+    private static final int MAX_LEVEL_BYTES = 64 * 1024 * 1024;
 
     private WorldSnapshot() {}
 
@@ -95,14 +96,22 @@ final class WorldSnapshot {
     }
 
     /** サーバーのワールドのデータ形式の番号。Minecraft の版が上がるほど大きくなる */
-    static int dataVersion(Path world) throws IOException {
-        if (levelData(world).get("DataVersion") instanceof Integer version) return version;
+    public static int dataVersionOf(Map<?, ?> levelData) throws IOException {
+        if (levelData.get("DataVersion") instanceof Integer version) return version;
         throw new IOException("level.dat に DataVersion がありません");
+    }
+
+    public static int dataVersion(Path world) throws IOException {
+        return dataVersionOf(levelData(world));
     }
 
     /** ワールド全体の設定 */
     static Map<?, ?> levelData(Path world) throws IOException {
-        Map<String, Object> level = Nbt.read(gunzip(Files.readAllBytes(world.resolve("level.dat"))));
+        return levelData(Files.readAllBytes(world.resolve("level.dat")));
+    }
+
+    public static Map<?, ?> levelData(byte[] levelDat) throws IOException {
+        Map<String, Object> level = Nbt.read(gunzip(levelDat));
         return level.get("Data") instanceof Map<?, ?> data ? data : Map.of();
     }
 
@@ -137,7 +146,9 @@ final class WorldSnapshot {
 
     private static byte[] gunzip(byte[] bytes) throws IOException {
         try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
-            return in.readAllBytes();
+            byte[] content = in.readNBytes(MAX_LEVEL_BYTES);
+            if (in.read() != -1) throw new IOException("level.dat が大きすぎます");
+            return content;
         }
     }
 }

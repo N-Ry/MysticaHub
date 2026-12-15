@@ -102,7 +102,7 @@ public class WorldChangeService {
                     moderator && (status == Status.SUBMITTED || status == Status.APPROVED),
                     ACTIVE.contains(status) && status != Status.CHECKING && (author || admin),
                     admin && status == Status.APPROVED,
-                    admin && status == Status.MERGED
+                    admin && status == Status.MERGED && change.getOverriddenAt() == null
             ));
         }).toList();
     }
@@ -370,10 +370,45 @@ public class WorldChangeService {
         }
     }
 
+    // ===== 全上書き =====
+
+    /** 予約や申請が残っているもの。全上書きをすると取り下げられる */
+    public List<WorldChange> findActive() {
+        return repository.findByStatusIn(ACTIVE);
+    }
+
+    /**
+     * 元にした地形が無くなるため、進行中の申請は取り下げ、反映済みのものは取り消せなくする。
+     * 変えるのは DB だけで、取り下げた申請の ID を返す。ファイルは確定した後に deleteFiles で消す。
+     */
+    public List<Long> closeForOverride() {
+        List<WorldChange> active = findActive();
+        repository.deleteAll(active);
+
+        List<WorldChange> merged = repository.findByStatusIn(List.of(Status.MERGED)).stream()
+                .filter(change -> change.getOverriddenAt() == null)
+                .toList();
+        merged.forEach(change -> change.setOverriddenAt(Instant.now()));
+        repository.saveAll(merged);
+
+        return active.stream().map(WorldChange::getId).toList();
+    }
+
+    public void deleteFiles(List<Long> ids) {
+        for (long id : ids) {
+            try {
+                FileSystemUtils.deleteRecursively(storage.dir(id));
+            } catch (IOException e) {
+                LOGGER.warn("取り下げた申請 {} のファイルを削除できませんでした", id, e);
+            }
+        }
+    }
+
     // ===== 共通 =====
 
     private void requireRevertible(WorldChange change) {
         requireStatus(change, Status.MERGED);
+        if (change.getOverriddenAt() != null) throw invalidState();
 
         boolean covered = repository.findByStatusIn(List.of(Status.MERGED)).stream()
                 .anyMatch(other -> other.getMergedAt().isAfter(change.getMergedAt()) && change.overlaps(other));
