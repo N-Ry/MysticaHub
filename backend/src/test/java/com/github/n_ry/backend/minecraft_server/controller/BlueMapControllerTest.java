@@ -3,8 +3,8 @@ package com.github.n_ry.backend.minecraft_server.controller;
 import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.config.SecurityConfig;
-import com.github.n_ry.backend.minecraft_server.dto.WorldMapResource;
-import com.github.n_ry.backend.minecraft_server.service.WorldMapService;
+import com.github.n_ry.backend.minecraft_server.dto.BlueMapResource;
+import com.github.n_ry.backend.minecraft_server.service.BlueMapService;
 import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
 import org.junit.jupiter.api.Test;
@@ -31,15 +31,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(WorldMapController.class)
+@WebMvcTest(BlueMapController.class)
 @Import({SecurityConfig.class, RoleChecker.class})
-class WorldMapControllerTest {
-    private static final String MAP = "/api/server/map/";
+class BlueMapControllerTest {
+    private static final String MAP = "/api/server/bluemap/";
 
     @Autowired
     private MockMvc mvc;
     @MockitoBean
-    private WorldMapService mapService;
+    private BlueMapService mapService;
     @MockitoBean
     private UserDetailsService userDetailsService;
 
@@ -87,11 +87,11 @@ class WorldMapControllerTest {
 
     @Test
     void addsTrailingSlashForRelativePaths() throws Exception {
-        mvc.perform(get("/api/server/map").with(role("GUEST"))).andExpect(redirectedUrl(MAP));
+        mvc.perform(get("/api/server/bluemap").with(role("GUEST"))).andExpect(redirectedUrl(MAP));
     }
 
-    private static WorldMapResource page(Map<String, String> headers) {
-        return new WorldMapResource(200, headers, new ByteArrayInputStream("page".getBytes()));
+    private static BlueMapResource page(Map<String, String> headers) {
+        return new BlueMapResource(200, headers, new ByteArrayInputStream("page".getBytes()));
     }
 
     private static RequestPostProcessor role(String name) {

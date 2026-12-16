@@ -1,6 +1,6 @@
 package com.github.n_ry.backend.minecraft_server.service;
 
-import com.github.n_ry.backend.minecraft_server.dto.WorldMapResource;
+import com.github.n_ry.backend.minecraft_server.dto.BlueMapResource;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,10 +15,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class WorldMapServiceTest {
+class BlueMapServiceTest {
     private final List<String> requests = new CopyOnWriteArrayList<>();
     private HttpServer blueMap;
-    private WorldMapService service;
+    private BlueMapService service;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -40,7 +40,7 @@ class WorldMapServiceTest {
             exchange.close();
         });
         blueMap.start();
-        service = new WorldMapService("http://127.0.0.1:" + blueMap.getAddress().getPort());
+        service = new BlueMapService("http://127.0.0.1:" + blueMap.getAddress().getPort());
     }
 
     @AfterEach
@@ -50,7 +50,7 @@ class WorldMapServiceTest {
 
     @Test
     void relaysTilesWithoutDecompressing() throws Exception {
-        WorldMapResource tile = service.fetch("/maps/world/tiles/0/x1/z-2.prbm", Map.of("Accept-Encoding", "gzip"));
+        BlueMapResource tile = service.fetch("/maps/world/tiles/0/x1/z-2.prbm", Map.of("Accept-Encoding", "gzip"));
 
         assertEquals(200, tile.status());
         assertEquals("tile", new String(tile.body().readAllBytes()));

@@ -34,8 +34,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-    private static final RequestMatcher WORLD_MAP =
-            PathPatternRequestMatcher.withDefaults().matcher("/api/server/map/**");
+    private static final RequestMatcher BLUE_MAP =
+            PathPatternRequestMatcher.withDefaults().matcher("/api/server/bluemap/**");
 
     @Bean
     public SecurityFilterChain securityFilterChain(
@@ -54,9 +54,9 @@ public class SecurityConfig {
                 .headers(headers -> headers
                         .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
                         .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
-                                WORLD_MAP, new XFrameOptionsHeaderWriter(XFrameOptionsMode.SAMEORIGIN)))
+                                BLUE_MAP, new XFrameOptionsHeaderWriter(XFrameOptionsMode.SAMEORIGIN)))
                         .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
-                                new NegatedRequestMatcher(WORLD_MAP), new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY)))
+                                new NegatedRequestMatcher(BLUE_MAP), new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY)))
                 )
 
                 .addFilterBefore(new AccountStateFilter(userDetailsService, securityContextRepository), AuthorizationFilter.class)

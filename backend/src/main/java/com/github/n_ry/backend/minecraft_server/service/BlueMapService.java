@@ -1,6 +1,6 @@
 package com.github.n_ry.backend.minecraft_server.service;
 
-import com.github.n_ry.backend.minecraft_server.dto.WorldMapResource;
+import com.github.n_ry.backend.minecraft_server.dto.BlueMapResource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +21,7 @@ import java.util.Set;
  * BlueMap には認証が無いため外部には公開せず、必ずここを通す
  */
 @Service
-public class WorldMapService {
+public class BlueMapService {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration RESPONSE_TIMEOUT = Duration.ofSeconds(20);
 
@@ -36,7 +36,7 @@ public class WorldMapService {
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 
-    public WorldMapService(@Value("${minecraft.map.url}") String baseUrl) {
+    public BlueMapService(@Value("${minecraft.bluemap.url}") String baseUrl) {
         this.baseUrl = baseUrl;
     }
 
@@ -45,7 +45,7 @@ public class WorldMapService {
      * @param headers BlueMap に渡すヘッダー。Cookie などの認証情報は含めないこと
      * @throws IOException BlueMap に接続できない（サーバーの停止中や、プラグインが無いとき）
      */
-    public WorldMapResource fetch(String path, Map<String, String> headers) throws IOException, InterruptedException {
+    public BlueMapResource fetch(String path, Map<String, String> headers) throws IOException, InterruptedException {
         // 閲覧中ずっと接続を占有するため中継しない。地図側は、つながらなければ定期的な取得に切り替わる
         if (path.endsWith("/live/sse")) return empty(204);
 
@@ -67,10 +67,10 @@ public class WorldMapService {
         for (String name : RELAYED_HEADERS) {
             response.headers().firstValue(name).ifPresent(value -> relayed.put(name, value));
         }
-        return new WorldMapResource(response.statusCode(), relayed, response.body());
+        return new BlueMapResource(response.statusCode(), relayed, response.body());
     }
 
-    private static WorldMapResource empty(int status) {
-        return new WorldMapResource(status, Map.of(), InputStream.nullInputStream());
+    private static BlueMapResource empty(int status) {
+        return new BlueMapResource(status, Map.of(), InputStream.nullInputStream());
     }
 }

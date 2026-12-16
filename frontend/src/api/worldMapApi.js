@@ -1,5 +1,5 @@
 /** 地図の画面。相対パスでファイルを読むため、末尾の / が要る */
-export const WORLD_MAP_URL = "/api/server/map/";
+export const WORLD_MAP_URL = "/api/server/bluemap/";
 
 /** 地図を表示できるか確かめる。サーバーの停止中などは status が 503 のエラーになる */
 export async function checkWorldMap() {

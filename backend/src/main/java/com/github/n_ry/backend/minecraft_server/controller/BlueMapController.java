@@ -1,7 +1,7 @@
 package com.github.n_ry.backend.minecraft_server.controller;
 
-import com.github.n_ry.backend.minecraft_server.dto.WorldMapResource;
-import com.github.n_ry.backend.minecraft_server.service.WorldMapService;
+import com.github.n_ry.backend.minecraft_server.dto.BlueMapResource;
+import com.github.n_ry.backend.minecraft_server.service.BlueMapService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,14 +14,14 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-public class WorldMapController {
-    private static final String BASE_PATH = "/api/server/map";
+public class BlueMapController {
+    private static final String BASE_PATH = "/api/server/bluemap";
     private static final List<String> FORWARDED_HEADERS =
             List.of("Accept-Encoding", "If-None-Match", "If-Modified-Since");
 
-    private final WorldMapService mapService;
+    private final BlueMapService mapService;
 
-    public WorldMapController(WorldMapService mapService) {
+    public BlueMapController(BlueMapService mapService) {
         this.mapService = mapService;
     }
 
@@ -41,7 +41,7 @@ public class WorldMapController {
             if (value != null) headers.put(name, value);
         }
 
-        WorldMapResource resource;
+        BlueMapResource resource;
         try {
             resource = mapService.fetch(path, headers);
         } catch (IOException e) {
