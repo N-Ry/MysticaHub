@@ -23,7 +23,7 @@ const CONFIRMATIONS = {
 };
 
 /** 参加者の一覧と、追加・役割の変更・削除 */
-export default function ParticipantsCard({project, onChange}) {
+export default function ParticipantsCard({project, className, bodyClassName, onChange}) {
     const {t, tRich} = useI18n();
     const {user: currentUser} = useAuth();
     const {showError} = useError();
@@ -76,7 +76,11 @@ export default function ParticipantsCard({project, onChange}) {
 
         const removal = isSelf ? "leave" : "remove";
         return (
-            <ItemDropdownMenu id={`member-${user.id}`} label={t("projects.memberActions", {name: user.displayName})}>
+            <ItemDropdownMenu
+                id={`member-${user.id}`}
+                label={t("projects.memberActions", {name: user.displayName})}
+                isInScrollArea
+            >
                 {project.canAdminister && (
                     <>
                         <Dropdown.Item
@@ -104,6 +108,8 @@ export default function ParticipantsCard({project, onChange}) {
         <Card
             title={t("projects.participants")}
             mutedHeader
+            className={className}
+            bodyClassName={bodyClassName}
             actions={project.canEdit && (
                 <Button variant="secondary" size="sm" onClick={() => setIsAdding(true)}>
                     <i className="bi bi-person-plus"></i> {t("projects.addMember")}

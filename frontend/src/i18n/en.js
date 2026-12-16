@@ -246,11 +246,6 @@ export default {
     projects: {
         title: "Projects",
         detailTitle: "Project",
-        tabs: {
-            label: "Project views",
-            overview: "Overview",
-            roadmap: "Roadmap",
-        },
         subtitle: "Create projects and check their status and due dates.",
         count: "{count} projects",
         status: "Status",
@@ -328,6 +323,8 @@ export default {
         creating: "Creating...",
     },
     roadmap: {
+        title: "Roadmap",
+        expand: "Enlarge view",
         empty: "No items yet. Add the first item.",
         emptyReadOnly: "No items yet",
         add: "Add item",

@@ -36,6 +36,12 @@
     max-width: 1100px;
 }
 
+/* 中のグラフが開いた直後に大きさを測るため、拡大のアニメーションは付けない */
+.full {
+    height: calc(100dvh - 32px);
+    animation: none;
+}
+
 /* Header */
 .header {
     display: flex;

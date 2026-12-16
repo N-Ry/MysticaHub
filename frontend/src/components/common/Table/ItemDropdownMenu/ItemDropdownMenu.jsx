@@ -2,7 +2,8 @@ import styles from "./ItemDropdownMenu.module.css"
 import {Dropdown} from "react-bootstrap";
 import React from "react";
 
-export default function ItemDropdownMenu({children, id, label}) {
+/** isInScrollArea=true で、スクロールする枠の中でもメニューが切れないようにする */
+export default function ItemDropdownMenu({children, id, label, isInScrollArea = false}) {
     const CustomToggle = React.forwardRef(({ children, onClick }, ref) => (
         <button
             ref={ref}
@@ -24,7 +25,10 @@ export default function ItemDropdownMenu({children, id, label}) {
                 <i className="bi bi-three-dots-vertical fs-5"></i>
             </Dropdown.Toggle>
 
-            <Dropdown.Menu className={styles.customDropdownMenu}>
+            <Dropdown.Menu
+                className={styles.customDropdownMenu}
+                popperConfig={isInScrollArea ? {strategy: "fixed"} : undefined}
+            >
                 {children}
             </Dropdown.Menu>
         </Dropdown>

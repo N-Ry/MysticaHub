@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from "react";
+import {createPortal} from "react-dom";
 import {useLocation} from "react-router-dom";
 import {
     addDeliverable, addEdge, addNode, changeNodeStatus, deleteEdge, deleteNode, getRoadmap, moveNodes,
@@ -39,10 +40,11 @@ const toFlowNodes = (nodes, current) => {
 };
 
 /**
- * ロードマップの表示と編集。onStale は、参加者を含むプロジェクトが古くなったおそれがあるときに、
+ * ロードマップの表示と編集。親の高さいっぱいに広がり、選んだ項目の詳細は detailsContainer に表示する（狭い画面ではモーダル）。
+ * participantsVersion が変わると読み込み直す。onStale は、参加者を含むプロジェクトが古くなったおそれがあるときに、
  * onProgress は、変更した後のタスクの進み具合を伝えるときに呼ぶ
  */
-export default function Roadmap({project, onStale, onProgress}) {
+export default function Roadmap({project, participantsVersion, detailsContainer, onStale, onProgress}) {
     const {t, tRich} = useI18n();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
@@ -54,6 +56,7 @@ export default function Roadmap({project, onStale, onProgress}) {
     const requestedId = Number(new URLSearchParams(search).get("node")) || null;
     const [handledKey, setHandledKey] = useState(locationKey);
     const [selectedId, setSelectedId] = useState(requestedId);
+    const [isExpanded, setIsExpanded] = useState(false); // モーダルで大きく表示している
     const [modal, setModal] = useState(null); // {node}。追加では node が無い
     const [taskDialog, setTaskDialog] = useState(null); // {type: "deliverable" | "return" | "reopen", node}
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -74,22 +77,6 @@ export default function Roadmap({project, onStale, onProgress}) {
         setFlowNodes((current) => toFlowNodes(data.nodes, current));
     }, []);
 
-    useEffect(() => {
-        let ignore = false;
-
-        getRoadmap(project.id)
-            .then((data) => {
-                if (!ignore) applyRoadmap(data);
-            })
-            .catch((error) => {
-                if (!ignore) setErrorMessage(getFriendlyErrorMessage(error));
-            });
-
-        return () => {
-            ignore = true;
-        };
-    }, [project.id, locationKey, applyRoadmap]); // 通知から来たときに、開いたままの古い内容を見せない
-
     const saveMoves = useCallback(async () => {
         clearTimeout(moveTimer.current);
         if (moves.current.size === 0) return;
@@ -102,6 +89,24 @@ export default function Roadmap({project, onStale, onProgress}) {
             showError(getFriendlyErrorMessage(error));
         }
     }, [project.id, showError]);
+
+    useEffect(() => {
+        let ignore = false;
+
+        saveMoves() // 読み込んだ位置で、動かしたばかりの項目を戻さない
+            .then(() => getRoadmap(project.id))
+            .then((data) => {
+                if (!ignore) applyRoadmap(data);
+            })
+            .catch((error) => {
+                if (!ignore) setErrorMessage(getFriendlyErrorMessage(error));
+            });
+
+        return () => {
+            ignore = true;
+        };
+        // locationKey: 通知から来たときに、開いたままの古い内容を見せない
+    }, [project.id, locationKey, participantsVersion, applyRoadmap, saveMoves]);
 
     // 移動した直後に画面を離れても、保存する
     useEffect(() => () => {
@@ -230,7 +235,7 @@ export default function Roadmap({project, onStale, onProgress}) {
 
     if (!roadmap) {
         return (
-            <Card>
+            <Card fill>
                 <p className={styles.message} role={errorMessage ? "alert" : "status"}>
                     {errorMessage ?? t("common.loading")}
                 </p>
@@ -259,18 +264,61 @@ export default function Roadmap({project, onStale, onProgress}) {
         />
     );
 
-    return (
+    const hasCanvas = !isNarrow && (canEdit || !isEmpty);
+    const canvas = (
         <>
-            {roadmap.canEdit && (
-                <div className={styles.toolbar}>
-                    <p>{t(isNarrow ? "roadmap.mobileHint" : "roadmap.hint")}</p>
+            <div className={styles.toolbar}>
+                {canEdit && <p>{t("roadmap.hint")}</p>}
+                <div className={styles.toolbarActions}>
+                    {!isExpanded && (
+                        <Button variant="secondary" size="sm" onClick={() => setIsExpanded(true)}>
+                            <i className="bi bi-arrows-fullscreen"></i> {t("roadmap.expand")}
+                        </Button>
+                    )}
                     {canEdit && (
                         <Button size="sm" onClick={() => setModal({})}>
                             <i className="bi bi-plus-lg"></i> {t("roadmap.add")}
                         </Button>
                     )}
                 </div>
-            )}
+            </div>
+            <div className={styles.workspace} ref={canvasRef}>
+                <RoadmapCanvas
+                    flowNodes={flowNodes}
+                    roadmap={roadmap}
+                    selectedId={selectedId}
+                    fitMaxZoom={isExpanded ? 1.5 : 1}
+                    onNodesChange={handleNodesChange}
+                    onSelect={setSelectedId}
+                    onConnect={handleConnect}
+                    onLoop={() => showError(t("roadmap.cycle"))}
+                    onInit={(instance) => {
+                        flowRef.current = instance;
+                    }}
+                />
+                {isEmpty && <p className={styles.empty}>{t("roadmap.empty")}</p>}
+            </div>
+        </>
+    );
+    const detailsPanel = !isNarrow && selectedNode && (
+        <aside className={styles.details} aria-label={selectedNode.title}>
+            {/* 別の項目を選んだら、先頭から表示する */}
+            <Card
+                key={selectedNode.id}
+                title={<span className={styles.detailsTitle}>{selectedNode.title}</span>}
+                mutedHeader
+                fill
+                bodyClassName={styles.detailsBody}
+                actions={<CloseButton onClick={() => setSelectedId(null)}/>}
+            >
+                {details}
+            </Card>
+        </aside>
+    );
+
+    return (
+        <div className={styles.roadmap}>
+            {isNarrow && roadmap.canEdit && <div className={styles.toolbar}><p>{t("roadmap.mobileHint")}</p></div>}
 
             {isEmpty && (isNarrow || !canEdit) && (
                 <Card><p className={styles.message}>{t("roadmap.emptyReadOnly")}</p></Card>
@@ -289,32 +337,26 @@ export default function Roadmap({project, onStale, onProgress}) {
                 </Modal>
             )}
 
-            {!isNarrow && (canEdit || !isEmpty) && (
-                <div className={styles.workspace} ref={canvasRef}>
-                    <RoadmapCanvas
-                        flowNodes={flowNodes}
-                        roadmap={roadmap}
-                        selectedId={selectedId}
-                        onNodesChange={handleNodesChange}
-                        onSelect={setSelectedId}
-                        onConnect={handleConnect}
-                        onLoop={() => showError(t("roadmap.cycle"))}
-                        onInit={(instance) => {
-                            flowRef.current = instance;
-                        }}
-                    />
-                    {isEmpty && <p className={styles.empty}>{t("roadmap.empty")}</p>}
-                    {selectedNode && (
-                        <aside className={styles.panel} aria-label={selectedNode.title}>
-                            <div className={styles.panelHeader}>
-                                <h2>{selectedNode.title}</h2>
-                                <CloseButton onClick={() => setSelectedId(null)}/>
-                            </div>
-                            <div className={styles.panelBody}>{details}</div>
-                        </aside>
-                    )}
-                </div>
+            {/* グラフは 1 つだけ表示し、拡大中はモーダルの中へ移す */}
+            {hasCanvas && (isExpanded ? <div className={styles.workspace}></div> : canvas)}
+
+            {hasCanvas && isExpanded && (
+                <Modal
+                    isOpen
+                    title={`${project.name} - ${t("roadmap.title")}`}
+                    icon="bi-diagram-3"
+                    size="full"
+                    padded={false}
+                    onClose={() => setIsExpanded(false)}
+                >
+                    <div className={styles.expanded}>
+                        <div className={styles.expandedCanvas}>{canvas}</div>
+                        {detailsPanel}
+                    </div>
+                </Modal>
             )}
+
+            {!isExpanded && detailsPanel && detailsContainer && createPortal(detailsPanel, detailsContainer)}
 
             {modal && (
                 <NodeModal
@@ -371,6 +413,6 @@ export default function Roadmap({project, onStale, onProgress}) {
                 <p>{tRich("roadmap.deleteConfirm", {name: <strong key="name">{deleteTarget?.title}</strong>})}</p>
                 <p>{t("roadmap.deleteNote")}</p>
             </ExclamationModal>
-        </>
+        </div>
     );
 }

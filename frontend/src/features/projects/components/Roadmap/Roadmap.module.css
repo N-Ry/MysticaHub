@@ -1,3 +1,9 @@
+.roadmap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
 .message {
     margin: 0;
     padding: 48px 16px;
@@ -19,9 +25,17 @@
     font-size: 13px;
 }
 
+.toolbarActions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    margin-left: auto;
+}
+
 .workspace {
     position: relative;
-    height: clamp(420px, calc(100dvh - 310px), 900px);
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -38,41 +52,32 @@
     pointer-events: none;
 }
 
-/* グラフの幅が変わって表示位置がずれないよう、上に重ねる */
-.panel {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 5;
+.expanded {
+    display: flex;
+    gap: 16px;
+    height: 100%;
+    padding: 16px;
+}
+
+.expandedCanvas {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    width: 320px;
-    max-height: calc(100% - 24px);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-}
-
-.panelHeader {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border-subtle);
-}
-
-.panelHeader h2 {
     min-width: 0;
-    margin: 4px 0 0;
-    color: var(--text);
-    font-size: 15px;
-    font-weight: 600;
+}
+
+.expanded > .details {
+    flex: 0 0 clamp(280px, 27vw, 380px);
+}
+
+.details {
+    height: 100%;
+}
+
+.detailsTitle {
     overflow-wrap: anywhere;
 }
 
-.panelBody {
-    padding: 16px;
+.detailsBody {
     overflow-y: auto;
 }

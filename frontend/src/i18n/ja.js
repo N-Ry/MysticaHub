@@ -246,11 +246,6 @@ export default {
     projects: {
         title: "Projects",
         detailTitle: "Project",
-        tabs: {
-            label: "プロジェクトの表示の切り替え",
-            overview: "概要",
-            roadmap: "ロードマップ",
-        },
         subtitle: "プロジェクトを作成し、状態と期日を確認します。",
         count: "{count} 件",
         status: "状態",
@@ -328,6 +323,8 @@ export default {
         creating: "作成中...",
     },
     roadmap: {
+        title: "ロードマップ",
+        expand: "拡大表示",
         empty: "項目がまだありません。最初の項目を追加してください。",
         emptyReadOnly: "項目がまだありません",
         add: "項目を追加",

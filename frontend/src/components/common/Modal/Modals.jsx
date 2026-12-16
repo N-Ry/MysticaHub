@@ -7,6 +7,7 @@ const SIZE_CLASS = {
     sm: styles.sm,
     md: styles.md,
     lg: styles.lg,
+    full: styles.full,
 };
 
 const TONE_CLASS = {
@@ -41,7 +42,7 @@ function useEscapeKey(isActive, handler) {
 
 /**
  * モーダルの共通枞（オーバーレイ + ヘッダー + 本文 + フッター）。
- * - size: sm / md / lg
+ * - size: sm / md / lg / full（画面いっぱい。中身は本文の高さに合わせて広げる）
  * - tone: タイトルアイコンの色（success / danger）
  * - padded=false で本文の余白を無くす（エディタ等用）
  * - closeOnEscape=false で Escape キーでのクローズを無効化（編集中の内容を失わないため）
