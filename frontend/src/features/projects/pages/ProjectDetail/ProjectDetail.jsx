@@ -13,6 +13,7 @@ import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
 import {formatProjectDate, isOverdue} from "../../../../utils/project.js";
 import ParticipantsCard from "../../components/ParticipantsCard/ParticipantsCard.jsx";
 import ProjectForm from "../../components/ProjectForm/ProjectForm.jsx";
+import ProjectProgress from "../../components/ProjectProgress/ProjectProgress.jsx";
 import ProjectStatusBadge from "../../components/ProjectStatusBadge/ProjectStatusBadge.jsx";
 import styles from "./ProjectDetail.module.css";
 
@@ -124,6 +125,11 @@ function ProjectDetailContent({id}) {
                     <Button variant="secondary" onClick={() => navigate("/projects")}>
                         <i className="bi bi-arrow-left"></i> {t("projects.backToList")}
                     </Button>
+                    {isOverview && project && (
+                        <Button variant="secondary" onClick={() => navigate(`/files?project=${project.id}`)}>
+                            <i className="bi bi-folder2-open"></i> {t("projects.viewFiles")}
+                        </Button>
+                    )}
                     {isOverview && project?.canAdminister && (
                         <Button variant="danger" onClick={() => setIsDeleting(true)}>
                             <i className="bi bi-trash"></i> {t("common.delete")}
@@ -155,7 +161,11 @@ function ProjectDetailContent({id}) {
 
             {project && activeTab === "roadmap" && (
                 <Suspense fallback={<Card><p className={styles.message} role="status">{t("common.loading")}</p></Card>}>
-                    <Roadmap project={project} onStale={refresh}/>
+                    <Roadmap
+                        project={project}
+                        onStale={refresh}
+                        onProgress={(progress) => setProject((current) => ({...current, progress}))}
+                    />
                 </Suspense>
             )}
 
@@ -214,6 +224,10 @@ function ProjectProperties({project}) {
             <div className={styles.property}>
                 <dt>{t("projects.status")}</dt>
                 <dd><ProjectStatusBadge status={project.status}/></dd>
+            </div>
+            <div className={styles.property}>
+                <dt>{t("projects.progress")}</dt>
+                <dd><ProjectProgress progress={project.progress}/></dd>
             </div>
             <div className={styles.property}>
                 <dt>{t("projects.startDate")}</dt>

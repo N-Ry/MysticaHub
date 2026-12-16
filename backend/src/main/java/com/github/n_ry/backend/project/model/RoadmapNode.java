@@ -1,5 +1,6 @@
 package com.github.n_ry.backend.project.model;
 
+import com.github.n_ry.backend.user.model.User;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -8,6 +9,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 /** ロードマップ上の 1 項目 */
 @Entity
@@ -25,7 +27,13 @@ public class RoadmapNode {
         EVENT
     }
 
-    public enum Status { TODO, IN_PROGRESS, DONE }
+    public enum Status {
+        TODO,
+        IN_PROGRESS,
+        /** 成果物を提出し、承認を待っている。タスクだけで使う */
+        IN_REVIEW,
+        DONE
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,6 +64,22 @@ public class RoadmapNode {
 
     private Instant completedAt;
 
+    /** 承認を待っているか、承認された提出。取り下げや差し戻しで null に戻す */
+    @ManyToOne(fetch = FetchType.LAZY)
+    private User submittedBy;
+
+    private Instant submittedAt;
+
+    /** 最後に承認または差し戻した人 */
+    @ManyToOne(fetch = FetchType.LAZY)
+    private User reviewedBy;
+
+    private Instant reviewedAt;
+
+    /** 差し戻しの理由。直したかを確認できるよう、次に承認するまで残す */
+    @Column(columnDefinition = "text")
+    private String reviewComment;
+
     /**
      * 内容を編集するたびに増やし、編集中にほかの人が変更したことを見分ける。
      * 移動や着手では編集中の人を妨げないよう、すべての変更で増える @Version は使わない。
@@ -72,12 +96,50 @@ public class RoadmapNode {
         return Type.valueOf(type);
     }
 
+    public Status status() {
+        return Status.valueOf(status);
+    }
+
     public boolean isDone() {
-        return Status.DONE.name().equals(status);
+        return status() == Status.DONE;
     }
 
     public void changeStatus(Status status) {
         this.status = status.name();
         this.completedAt = status == Status.DONE ? Instant.now() : null;
+    }
+
+    public void submit(User user) {
+        changeStatus(Status.IN_REVIEW);
+        this.submittedBy = user;
+        // 画面から送り返された値と比べるため、DB に保存すると落ちる桁を先に切り捨てる
+        this.submittedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    public void withdraw() {
+        changeStatus(Status.IN_PROGRESS);
+        this.submittedBy = null;
+        this.submittedAt = null;
+    }
+
+    public void approve(User reviewer) {
+        changeStatus(Status.DONE);
+        recordReview(reviewer, Instant.now(), null);
+    }
+
+    public void sendBack(User reviewer, String comment) {
+        withdraw();
+        recordReview(reviewer, Instant.now(), comment);
+    }
+
+    public void reopen() {
+        withdraw();
+        recordReview(null, null, null);
+    }
+
+    private void recordReview(User reviewer, Instant at, String comment) {
+        this.reviewedBy = reviewer;
+        this.reviewedAt = at;
+        this.reviewComment = comment;
     }
 }

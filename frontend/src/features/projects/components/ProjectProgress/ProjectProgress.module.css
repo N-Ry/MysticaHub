@@ -1,0 +1,30 @@
+.progress {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 120px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.progress progress {
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    appearance: none;
+    background: var(--border);
+    border: none;
+    border-radius: 3px;
+}
+
+.progress progress::-webkit-progress-bar {
+    background: var(--border);
+}
+
+.progress progress::-webkit-progress-value {
+    background: var(--primary);
+}
+
+.progress progress::-moz-progress-bar {
+    background: var(--primary);
+}

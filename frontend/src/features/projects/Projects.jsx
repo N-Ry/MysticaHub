@@ -12,6 +12,7 @@ import {useI18n} from "../../i18n/index.js";
 import {getFriendlyErrorMessage} from "../../utils/errorHandler.js";
 import {formatProjectDate, isOverdue, PROJECT_STATUSES} from "../../utils/project.js";
 import CreateModal from "./components/CreateModal/CreateModal.jsx";
+import ProjectProgress from "./components/ProjectProgress/ProjectProgress.jsx";
 import ProjectStatusBadge from "./components/ProjectStatusBadge/ProjectStatusBadge.jsx";
 import styles from "./Projects.module.css";
 
@@ -106,6 +107,7 @@ export default function Projects() {
                         <tr>
                             <th className={styles.wide}>{t("projects.name")}</th>
                             <th>{t("projects.status")}</th>
+                            <th>{t("projects.progress")}</th>
                             <th>{t("projects.dueDate")}</th>
                             <th>{t("projects.owner")}</th>
                             <th>{t("projects.participants")}</th>
@@ -114,7 +116,7 @@ export default function Projects() {
                     <tbody>
                         {visible.length === 0 && !isLoading && (
                             <tr>
-                                <td colSpan={5} className={styles.empty} role={errorMessage ? "alert" : undefined}>
+                                <td colSpan={6} className={styles.empty} role={errorMessage ? "alert" : undefined}>
                                     {errorMessage ?? t("projects.empty")}
                                 </td>
                             </tr>
@@ -127,6 +129,7 @@ export default function Projects() {
                                     </Link>
                                 </td>
                                 <td><ProjectStatusBadge status={project.status}/></td>
+                                <td><ProjectProgress progress={project.progress}/></td>
                                 <td>
                                     {project.dueDate ? formatProjectDate(project.dueDate, locale) : t("common.notSet")}{" "}
                                     {isOverdue(project) && <Badge variant="danger">{t("projects.overdue")}</Badge>}

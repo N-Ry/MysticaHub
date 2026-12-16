@@ -4,28 +4,27 @@ import UserInfo from "../../../../../../components/common/User/UserInfo/UserInfo
 import {useI18n} from "../../../../../../i18n/index.js";
 import {formatProjectDate} from "../../../../../../utils/project.js";
 import {isNodeOverdue, NODE_STATUS_VARIANT, wouldLoop} from "../../../../../../utils/roadmap.js";
+import Deliverables from "../Deliverables/Deliverables.jsx";
+import TaskActions from "../TaskActions/TaskActions.jsx";
 import styles from "./NodeDetails.module.css";
 
-// 種類と状態ごとの、次にできる操作。マイルストーンは自動で変わるため無い
-const STATUS_ACTION = {
-    TASK: {
-        TODO: {status: "IN_PROGRESS", labelKey: "roadmap.start", variant: "primary"},
-        IN_PROGRESS: {status: "TODO", labelKey: "roadmap.stop", variant: "secondary"},
-    },
-    EVENT: {
-        TODO: {status: "DONE", labelKey: "roadmap.finishEvent", variant: "primary"},
-        DONE: {status: "TODO", labelKey: "roadmap.reopenEvent", variant: "secondary"},
-    },
+// イベントの状態ごとの、次にできる操作
+const EVENT_ACTION = {
+    TODO: {status: "DONE", labelKey: "roadmap.finishEvent", variant: "primary"},
+    DONE: {status: "TODO", labelKey: "roadmap.reopenEvent", variant: "secondary"},
 };
 
-/** 選んだ項目の内容と操作。前の項目は、線を引けない環境でも変えられるようここにも置く */
+/**
+ * 選んだ項目の内容と操作。前の項目は、線を引けない環境でも変えられるようここにも置く。
+ * canEdit は項目を編集できるか（狭い画面では false）。taskHandlers は TaskActions に渡す操作
+ */
 export default function NodeDetails({
                                         node, roadmap, canEdit, isSubmitting,
-                                        onChangeStatus, onConnect, onDisconnect, onEdit, onDelete,
+                                        onChangeStatus, taskHandlers, onAddDeliverable, onRemoveDeliverable, onConnect, onDisconnect, onEdit, onDelete,
                                     }) {
     const {t, locale} = useI18n();
     const {nodes, edges} = roadmap;
-    const action = node.canChangeStatus && STATUS_ACTION[node.type]?.[node.status];
+    const action = node.type === "EVENT" && node.canChangeStatus && EVENT_ACTION[node.status];
 
     const incoming = edges
         .filter(({targetId}) => targetId === node.id)
@@ -44,8 +43,18 @@ export default function NodeDetails({
                 {isNodeOverdue(node) && <Badge variant="danger">{t("projects.overdue")}</Badge>}
             </div>
 
+            {node.type === "TASK" && (
+                <TaskActions
+                    node={node}
+                    canReview={roadmap.canEdit}
+                    isSubmitting={isSubmitting}
+                    onChangeStatus={onChangeStatus}
+                    {...taskHandlers}
+                />
+            )}
+
             {action && (
-                <div className={styles.action}>
+                <div>
                     <Button
                         variant={action.variant}
                         size="sm"
@@ -54,9 +63,6 @@ export default function NodeDetails({
                     >
                         {t(action.labelKey)}
                     </Button>
-                    {node.type === "TASK" && node.status === "TODO" && node.waiting && (
-                        <p className={styles.note}>{t("roadmap.waitingNote")}</p>
-                    )}
                 </div>
             )}
 
@@ -72,6 +78,20 @@ export default function NodeDetails({
                         <dd className={styles.assignees}>
                             {node.assignees.length === 0 && t("roadmap.noAssignees")}
                             {node.assignees.map((person) => <UserInfo key={person.id} user={person}/>)}
+                        </dd>
+                    </div>
+                )}
+
+                {node.type === "TASK" && (
+                    <div>
+                        <dt>{t("roadmap.deliverables")}</dt>
+                        <dd>
+                            <Deliverables
+                                node={node}
+                                isSubmitting={isSubmitting}
+                                onAdd={onAddDeliverable}
+                                onRemove={onRemoveDeliverable}
+                            />
                         </dd>
                     </div>
                 )}

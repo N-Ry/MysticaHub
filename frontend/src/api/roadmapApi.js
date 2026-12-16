@@ -35,6 +35,22 @@ export const moveNodes = (projectId, positions) => request(projectId, "/position
 export const changeNodeStatus = (projectId, nodeId, status) =>
     request(projectId, `/nodes/${nodeId}/status`, "PUT", {status});
 
+export const addDeliverable = (projectId, nodeId, fileId) =>
+    request(projectId, `/nodes/${nodeId}/deliverables`, "POST", {fileId});
+
+export const removeDeliverable = (projectId, nodeId, deliverableId) =>
+    request(projectId, `/nodes/${nodeId}/deliverables/${deliverableId}`, "DELETE");
+
+export const submitTask = (projectId, nodeId) => request(projectId, `/nodes/${nodeId}/submit`, "POST");
+
+export const withdrawTask = (projectId, nodeId) => request(projectId, `/nodes/${nodeId}/withdraw`, "POST");
+
+/** review: {approved, comment}。確認した提出と違う内容を承認しないよう、その node の submittedAt も送る */
+export const reviewTask = (projectId, node, review) =>
+    request(projectId, `/nodes/${node.id}/review`, "POST", {...review, submittedAt: node.submittedAt});
+
+export const reopenTask = (projectId, nodeId) => request(projectId, `/nodes/${nodeId}/reopen`, "POST");
+
 export const addEdge = (projectId, sourceId, targetId) =>
     request(projectId, "/edges", "POST", {sourceId, targetId});
 

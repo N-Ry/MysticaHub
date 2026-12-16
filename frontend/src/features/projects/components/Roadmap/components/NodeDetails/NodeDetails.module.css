@@ -10,19 +10,6 @@
     gap: 4px;
 }
 
-.action {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-}
-
-.note {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 12px;
-}
-
 .properties {
     display: flex;
     flex-direction: column;

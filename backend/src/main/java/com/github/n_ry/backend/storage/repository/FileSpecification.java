@@ -84,6 +84,12 @@ public class FileSpecification {
         return (root, query, builder) -> builder.equal(root.get("user").get("username"), username);
     }
 
+    public Specification<FileMetadata> inProject(Long projectId) {
+        if (projectId == null) return null;
+
+        return (root, query, builder) -> builder.equal(root.get("project").get("id"), projectId);
+    }
+
     public Specification<FileMetadata> withConditions(String search, FileFilterDto filter, SecurityUser currentUser) {
         String versionType = (filter != null) ? filter.version() : null;
         List<String> tags = (filter != null) ? filter.getTagList() : null;
@@ -108,6 +114,11 @@ public class FileSpecification {
         Specification<FileMetadata> uploaderSpec = uploadedBy(filter != null ? filter.uploader() : null);
         if (uploaderSpec != null) {
             spec = spec.and(uploaderSpec);
+        }
+
+        Specification<FileMetadata> projectSpec = inProject(filter != null ? filter.projectId() : null);
+        if (projectSpec != null) {
+            spec = spec.and(projectSpec);
         }
 
         return spec;

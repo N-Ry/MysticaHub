@@ -2,6 +2,7 @@ package com.github.n_ry.backend.project.service;
 
 import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.project.dto.ProjectPerson;
+import com.github.n_ry.backend.project.dto.ProjectProgress;
 import com.github.n_ry.backend.project.dto.ProjectRequest;
 import com.github.n_ry.backend.project.dto.ProjectResponse;
 import com.github.n_ry.backend.project.model.Project;
@@ -10,6 +11,7 @@ import com.github.n_ry.backend.project.model.ProjectMember.Role;
 import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapDeliverableRepository;
 import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
@@ -24,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -35,6 +38,7 @@ public class ProjectService {
     private final RoadmapNodeRepository nodes;
     private final RoadmapEdgeRepository edges;
     private final RoadmapAssigneeRepository assignees;
+    private final RoadmapDeliverableRepository deliverables;
     private final ProjectAccessPolicy policy;
 
     public ProjectService(
@@ -45,6 +49,7 @@ public class ProjectService {
             RoadmapNodeRepository nodes,
             RoadmapEdgeRepository edges,
             RoadmapAssigneeRepository assignees,
+            RoadmapDeliverableRepository deliverables,
             ProjectAccessPolicy policy
     ) {
         this.projects = projects;
@@ -54,6 +59,7 @@ public class ProjectService {
         this.nodes = nodes;
         this.edges = edges;
         this.assignees = assignees;
+        this.deliverables = deliverables;
         this.policy = policy;
     }
 
@@ -62,9 +68,15 @@ public class ProjectService {
     public List<ProjectResponse> findAll(SecurityUser user) {
         Map<Long, List<ProjectMember>> membersByProject = members.findAllWithUser().stream()
                 .collect(Collectors.groupingBy(member -> member.getProject().getId()));
+        Map<Long, ProjectProgress> progressByProject = nodes.countTasks().stream()
+                .collect(Collectors.toMap(ProjectProgress::projectId, Function.identity()));
 
         return projects.findAllNewestFirst().stream()
-                .map(project -> toResponse(project, membersByProject.getOrDefault(project.getId(), List.of()), user))
+                .map(project -> toResponse(
+                        project,
+                        membersByProject.getOrDefault(project.getId(), List.of()),
+                        progressByProject.getOrDefault(project.getId(), ProjectProgress.none(project.getId())),
+                        user))
                 .toList();
     }
 
@@ -108,6 +120,7 @@ public class ProjectService {
         require(policy.canAdminister(project, user));
 
         files.detachFromProject(id);
+        deliverables.deleteByProject(id);
         assignees.deleteByProject(id);
         edges.deleteByProject(id);
         nodes.deleteByProject(id);
@@ -201,9 +214,18 @@ public class ProjectService {
     }
 
     private ProjectResponse toResponse(Project project, List<ProjectMember> members, SecurityUser user) {
+        ProjectProgress progress = nodes.countTasks(project.getId())
+                .orElseGet(() -> ProjectProgress.none(project.getId()));
+        return toResponse(project, members, progress, user);
+    }
+
+    private ProjectResponse toResponse(
+            Project project, List<ProjectMember> members, ProjectProgress progress, SecurityUser user
+    ) {
         return ProjectResponse.from(
                 project,
                 members,
+                progress,
                 policy.isJoined(project, members, user),
                 policy.canEdit(project, members, user),
                 policy.canAdminister(project, user)

@@ -4,6 +4,7 @@ import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.project.dto.RoadmapNodeRequest;
 import com.github.n_ry.backend.project.dto.RoadmapPosition;
 import com.github.n_ry.backend.project.dto.RoadmapResponse;
+import com.github.n_ry.backend.project.dto.RoadmapReviewRequest;
 import com.github.n_ry.backend.project.model.RoadmapNode;
 import com.github.n_ry.backend.project.service.RoadmapService;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,8 @@ import java.util.List;
 @RequestMapping("/api/projects/{projectId}/roadmap")
 public class RoadmapController {
     public record StatusRequest(RoadmapNode.Status status) {}
+
+    public record DeliverableRequest(Long fileId) {}
 
     public record EdgeRequest(Long sourceId, Long targetId) {}
 
@@ -84,6 +87,57 @@ public class RoadmapController {
             @AuthenticationPrincipal SecurityUser user
     ) {
         return service.changeStatus(projectId, nodeId, request.status(), user);
+    }
+
+    @PostMapping("/nodes/{nodeId}/deliverables")
+    public RoadmapResponse addDeliverable(
+            @PathVariable Long projectId,
+            @PathVariable Long nodeId,
+            @RequestBody DeliverableRequest request,
+            @AuthenticationPrincipal SecurityUser user
+    ) {
+        return service.addDeliverable(projectId, nodeId, request.fileId(), user);
+    }
+
+    @DeleteMapping("/nodes/{nodeId}/deliverables/{deliverableId}")
+    public RoadmapResponse removeDeliverable(
+            @PathVariable Long projectId,
+            @PathVariable Long nodeId,
+            @PathVariable Long deliverableId,
+            @AuthenticationPrincipal SecurityUser user
+    ) {
+        return service.removeDeliverable(projectId, nodeId, deliverableId, user);
+    }
+
+    @PostMapping("/nodes/{nodeId}/submit")
+    public RoadmapResponse submit(
+            @PathVariable Long projectId, @PathVariable Long nodeId, @AuthenticationPrincipal SecurityUser user
+    ) {
+        return service.submit(projectId, nodeId, user);
+    }
+
+    @PostMapping("/nodes/{nodeId}/withdraw")
+    public RoadmapResponse withdraw(
+            @PathVariable Long projectId, @PathVariable Long nodeId, @AuthenticationPrincipal SecurityUser user
+    ) {
+        return service.withdraw(projectId, nodeId, user);
+    }
+
+    @PostMapping("/nodes/{nodeId}/review")
+    public RoadmapResponse review(
+            @PathVariable Long projectId,
+            @PathVariable Long nodeId,
+            @RequestBody RoadmapReviewRequest request,
+            @AuthenticationPrincipal SecurityUser user
+    ) {
+        return service.review(projectId, nodeId, request, user);
+    }
+
+    @PostMapping("/nodes/{nodeId}/reopen")
+    public RoadmapResponse reopen(
+            @PathVariable Long projectId, @PathVariable Long nodeId, @AuthenticationPrincipal SecurityUser user
+    ) {
+        return service.reopen(projectId, nodeId, user);
     }
 
     @PostMapping("/edges")

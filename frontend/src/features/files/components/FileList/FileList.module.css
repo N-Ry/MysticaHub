@@ -76,6 +76,13 @@
     font-weight: 500;
 }
 
+.filterName {
+    overflow: hidden;
+    max-width: 240px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .uploader button {
     padding: 4px 6px;
     color: inherit;

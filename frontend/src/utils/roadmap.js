@@ -12,8 +12,15 @@ export const NODE_TYPES = Object.keys(NODE_TYPE_ICON);
 export const NODE_STATUS_VARIANT = {
     TODO: "neutral",
     IN_PROGRESS: "warning",
+    IN_REVIEW: "warning",
     DONE: "success",
 };
+
+/** バックエンドの ProjectResponse.progress と同じ数え方 */
+export function getProgress(nodes) {
+    const tasks = nodes.filter(({type}) => type === "TASK");
+    return {total: tasks.length, done: tasks.filter(({status}) => status === "DONE").length};
+}
 
 /** イベントの日付は期日ではないため、過ぎても期限切れにしない */
 export const isNodeOverdue = (node) => node.type !== "EVENT" && node.status !== "DONE" && isOverdue(node);

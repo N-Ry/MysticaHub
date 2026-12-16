@@ -1,20 +1,23 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {
-    addEdge, addNode, changeNodeStatus, deleteEdge, deleteNode, getRoadmap, moveNodes, updateNode,
+    addDeliverable, addEdge, addNode, changeNodeStatus, deleteEdge, deleteNode, getRoadmap, moveNodes,
+    removeDeliverable, reopenTask, reviewTask, submitTask, updateNode, withdrawTask,
 } from "../../../../api/roadmapApi.js";
 import {Button, CloseButton} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
-import {ExclamationModal, Modal} from "../../../../components/common/Modal/Modals.jsx";
+import {ConfirmationModal, ExclamationModal, Modal} from "../../../../components/common/Modal/Modals.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
-import {NODE_TYPE_ICON} from "../../../../utils/roadmap.js";
+import {getProgress, NODE_TYPE_ICON} from "../../../../utils/roadmap.js";
 import {useMediaQuery} from "../../../../utils/useMediaQuery.js";
+import DeliverableModal from "./components/DeliverableModal/DeliverableModal.jsx";
 import NodeDetails from "./components/NodeDetails/NodeDetails.jsx";
 import NodeList from "./components/NodeList/NodeList.jsx";
 import NodeModal from "./components/NodeModal/NodeModal.jsx";
 import RoadmapCanvas from "./components/RoadmapCanvas/RoadmapCanvas.jsx";
+import ReturnModal from "./components/ReturnModal/ReturnModal.jsx";
 import styles from "./Roadmap.module.css";
 
 const MOVE_SAVE_DELAY_MS = 400; // 矢印キーでの移動を、1 回ずつ保存しないようにする
@@ -34,8 +37,11 @@ const toFlowNodes = (nodes, current) => {
     }));
 };
 
-/** ロードマップの表示と編集。onStale は、参加者を含むプロジェクトが古くなったおそれがあるときに呼ぶ */
-export default function Roadmap({project, onStale}) {
+/**
+ * ロードマップの表示と編集。onStale は、参加者を含むプロジェクトが古くなったおそれがあるときに、
+ * onProgress は、変更した後のタスクの進み具合を伝えるときに呼ぶ
+ */
+export default function Roadmap({project, onStale, onProgress}) {
     const {t, tRich} = useI18n();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
@@ -45,6 +51,7 @@ export default function Roadmap({project, onStale}) {
     const [errorMessage, setErrorMessage] = useState(null);
     const [selectedId, setSelectedId] = useState(null);
     const [modal, setModal] = useState(null); // {node}。追加では node が無い
+    const [taskDialog, setTaskDialog] = useState(null); // {type: "deliverable" | "return" | "reopen", node}
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const canvasRef = useRef(null);
@@ -117,6 +124,7 @@ export default function Roadmap({project, onStale}) {
             await saveMoves(); // 返ってくる位置が古くならないよう、先に保存する
             const data = await request();
             applyRoadmap(data);
+            onProgress(getProgress(data.nodes));
             if (message) showSuccess(message);
             return data;
         } catch (error) {
@@ -125,6 +133,7 @@ export default function Roadmap({project, onStale}) {
                 await Promise.all([reload(), onStale()]);
                 // 開いたままでは、古い内容をもとに何度も保存しようとしてしまう
                 setModal(null);
+                setTaskDialog(null);
                 showError(t("roadmap.conflict"));
             } else {
                 showError(getFriendlyErrorMessage(error));
@@ -181,6 +190,32 @@ export default function Roadmap({project, onStale}) {
         t("roadmap.statusChanged", {name: node.title, status: t(`roadmap.statuses.${node.type}.${status}`)}),
     );
 
+    const taskHandlers = {
+        onSubmit: (node) => submit(
+            () => submitTask(project.id, node.id), t("roadmap.submitted", {name: node.title})),
+        onWithdraw: (node) => submit(
+            () => withdrawTask(project.id, node.id), t("roadmap.withdrawn", {name: node.title})),
+        onApprove: (node) => submit(
+            () => reviewTask(project.id, node, {approved: true}), t("roadmap.approved", {name: node.title})),
+        onReturn: (node) => setTaskDialog({type: "return", node}),
+        onReopen: (node) => setTaskDialog({type: "reopen", node}),
+    };
+
+    const handleReturn = async (comment) => {
+        const {node} = taskDialog;
+        const data = await submit(
+            () => reviewTask(project.id, node, {approved: false, comment}),
+            t("roadmap.returned", {name: node.title}),
+        );
+        if (data) setTaskDialog(null);
+    };
+
+    const handleReopen = async () => {
+        const {node} = taskDialog;
+        await submit(() => reopenTask(project.id, node.id), t("roadmap.reopened", {name: node.title}));
+        setTaskDialog(null);
+    };
+
     const handleConnect = (sourceId, targetId) => submit(() => addEdge(project.id, sourceId, targetId));
 
     if (!roadmap) {
@@ -203,6 +238,10 @@ export default function Roadmap({project, onStale}) {
             canEdit={canEdit}
             isSubmitting={isSubmitting}
             onChangeStatus={handleChangeStatus}
+            taskHandlers={taskHandlers}
+            onAddDeliverable={(node) => setTaskDialog({type: "deliverable", node})}
+            onRemoveDeliverable={(node, deliverable) => submit(
+                () => removeDeliverable(project.id, node.id, deliverable.id), t("roadmap.deliverableRemoved"))}
             onConnect={handleConnect}
             onDisconnect={(edgeId) => submit(() => deleteEdge(project.id, edgeId))}
             onEdit={(node) => setModal({node})}
@@ -276,6 +315,40 @@ export default function Roadmap({project, onStale}) {
                     onClose={() => setModal(null)}
                 />
             )}
+
+            {/* 追加した結果を表に出せるよう、開いたときの node ではなく最新の内容を渡す */}
+            {taskDialog?.type === "deliverable" && selectedNode && (
+                <DeliverableModal
+                    node={selectedNode}
+                    isSubmitting={isSubmitting}
+                    onAdd={(node, file) => submit(
+                        () => addDeliverable(project.id, node.id, file.id),
+                        t("roadmap.deliverableAdded", {name: file.name}),
+                    )}
+                    onClose={() => setTaskDialog(null)}
+                />
+            )}
+
+            {taskDialog?.type === "return" && (
+                <ReturnModal
+                    isSubmitting={isSubmitting}
+                    onSubmit={handleReturn}
+                    onClose={() => setTaskDialog(null)}
+                />
+            )}
+
+            <ConfirmationModal
+                title={t("roadmap.reopen")}
+                isOpen={taskDialog?.type === "reopen"}
+                confirmDisabled={isSubmitting}
+                confirmButtonText={t("roadmap.reopen")}
+                onConfirm={handleReopen}
+                onCancel={() => setTaskDialog(null)}
+                size="sm"
+            >
+                <p>{tRich("roadmap.reopenConfirm", {name: <strong key="name">{taskDialog?.node.title}</strong>})}</p>
+                <p>{t("roadmap.reopenNote")}</p>
+            </ConfirmationModal>
 
             <ExclamationModal
                 title={t("common.delete")}

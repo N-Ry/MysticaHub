@@ -5,11 +5,13 @@ import com.github.n_ry.backend.auth.service.CustomUserDetailsService;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.config.SecurityConfig;
 import com.github.n_ry.backend.project.controller.ProjectController;
+import com.github.n_ry.backend.project.dto.ProjectProgress;
 import com.github.n_ry.backend.project.model.Project;
 import com.github.n_ry.backend.project.model.ProjectMember;
 import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapDeliverableRepository;
 import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
 import com.github.n_ry.backend.project.service.ProjectAccessPolicy;
@@ -77,6 +79,8 @@ class ProjectTest {
     private RoadmapEdgeRepository edges;
     @MockitoBean
     private RoadmapAssigneeRepository assignees;
+    @MockitoBean
+    private RoadmapDeliverableRepository deliverables;
 
     private final List<ProjectMember> saved = new ArrayList<>();
     private Project project;
@@ -129,6 +133,10 @@ class ProjectTest {
 
     @Test
     void everyoneSeesProjectsWithoutPrivateAccountDetails() throws Exception {
+        ProjectProgress progress = new ProjectProgress(10L, 4, 3);
+        when(nodes.countTasks()).thenReturn(List.of(progress));
+        when(nodes.countTasks(10L)).thenReturn(Optional.of(progress));
+
         for (String url : List.of("/api/projects", URL)) {
             String root = url.equals(URL) ? "$" : "$[0]";
 
@@ -137,6 +145,8 @@ class ProjectTest {
                     .andExpect(jsonPath(root + ".owner.email").doesNotExist())
                     .andExpect(jsonPath(root + ".owner.password").doesNotExist())
                     .andExpect(jsonPath(root + ".members.length()").value(2))
+                    .andExpect(jsonPath(root + ".progress.total").value(4))
+                    .andExpect(jsonPath(root + ".progress.done").value(3))
                     .andExpect(jsonPath(root + ".joined").value(false))
                     .andExpect(jsonPath(root + ".canEdit").value(false));
         }
@@ -209,6 +219,7 @@ class ProjectTest {
         perform(delete(URL), owner).andExpect(status().isNoContent());
         perform(delete(URL), admin).andExpect(status().isNoContent());
         verify(files, times(2)).detachFromProject(10L);
+        verify(deliverables, times(2)).deleteByProject(10L);
         verify(nodes, times(2)).deleteByProject(10L);
     }
 

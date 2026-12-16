@@ -75,6 +75,9 @@ export const getFiles = async (
     if (filter.uploader) {
         params.append("uploader", filter.uploader);
     }
+    if (filter.projectId) {
+        params.append("projectId", filter.projectId);
+    }
     if (filter.tags && filter.tags.length > 0) {
         const tags = []
         filter.tags.map(tag => tags.push(tag.value))

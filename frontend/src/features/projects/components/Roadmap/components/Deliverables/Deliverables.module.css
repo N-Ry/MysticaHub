@@ -1,0 +1,39 @@
+.list {
+    margin: 0 0 6px;
+    padding: 0;
+    list-style: none;
+}
+
+.list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+}
+
+.name {
+    flex: 1;
+    min-width: 0;
+}
+
+.name a {
+    color: var(--primary);
+}
+
+.list button {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+}
+
+.list button:hover,
+.list button:focus-visible {
+    color: var(--destructive);
+    background: var(--background-hover);
+}

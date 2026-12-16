@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import { deleteFile, downloadFile, getFiles } from '../../../../api/fileApi.js';
+import {getProjects} from "../../../../api/projectApi.js";
 import TagFilter from "../TagFilter/TagFilter.jsx";
 import UploaderFilter from "../UploaderFilter/UploaderFilter.jsx";
 import PagingTable from "../../../../components/common/Table/PagingTable/PagingTable.jsx";
@@ -30,13 +31,15 @@ const COLUMNS = [
     {key: "userId", labelKey: "files.column.user", className: styles.colUser},
 ];
 
-export default function FileList({ refreshKey, uploader, onUploaderChange }) {
+export default function FileList({ refreshKey, uploader, projectId, onUrlFiltersChange }) {
     const {t, tRich, locale} = useI18n();
     const navigate = useNavigate();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [query, setQuery] = useState(NO_CONDITIONS); // 条件を変えたら page を 1 に戻す
-    const [listedUploader, setListedUploader] = useState(uploader);
+    const urlFilters = `${projectId}/${uploader}`;
+    const [listedUrlFilters, setListedUrlFilters] = useState(urlFilters);
+    const [projects, setProjects] = useState([]);
     const [reloadKey, setReloadKey] = useState(0);
     const [files, setFiles] = useState([]);
     const [totalPages, setTotalPages] = useState(0);
@@ -46,9 +49,9 @@ export default function FileList({ refreshKey, uploader, onUploaderChange }) {
     const [isDeleting, setIsDeleting] = useState(false);
     const [downloadingId, setDownloadingId] = useState(null);
 
-    // 投稿者は URL で決まり、ブラウザーの「戻る」でも変わるため、ここで最初のページに戻す
-    if (uploader !== listedUploader) {
-        setListedUploader(uploader);
+    // 投稿者とプロジェクトは URL で決まり、ブラウザーの「戻る」でも変わるため、ここで最初のページに戻す
+    if (urlFilters !== listedUrlFilters) {
+        setListedUrlFilters(urlFilters);
         setQuery((current) => ({...current, page: 1}));
     }
 
@@ -60,7 +63,7 @@ export default function FileList({ refreshKey, uploader, onUploaderChange }) {
             setIsLoadingList(true);
             try {
                 const {page, keyword, tags, version, sortBy, sortDirection} = query;
-                const data = await getFiles(page, PAGE_SIZE, keyword, {tags, version, uploader}, sortBy, sortDirection);
+                const data = await getFiles(page, PAGE_SIZE, keyword, {tags, version, uploader, projectId}, sortBy, sortDirection);
                 if (ignore) return;
 
                 setFiles(data.content || []);
@@ -78,7 +81,19 @@ export default function FileList({ refreshKey, uploader, onUploaderChange }) {
         return () => {
             ignore = true;
         };
-    }, [query, uploader, refreshKey, reloadKey, showError]);
+    }, [query, uploader, projectId, refreshKey, reloadKey, showError]);
+
+    useEffect(() => {
+        let ignore = false;
+
+        getProjects()
+            .then((data) => !ignore && setProjects(data))
+            .catch((error) => !ignore && showError(getFriendlyErrorMessage(error)));
+
+        return () => {
+            ignore = true;
+        };
+    }, [showError]);
 
     const changeQuery = (changes) => setQuery((current) => ({...current, page: 1, ...changes}));
 
@@ -135,21 +150,29 @@ export default function FileList({ refreshKey, uploader, onUploaderChange }) {
         return <i className={`bi ${query.sortDirection === 'ASC' ? "bi-chevron-up" : "bi-chevron-down"} ms-1`}></i>;
     };
 
-    const isFiltered = query.tags.length > 0 || query.version !== "" || uploader !== "";
+    const isFiltered = query.tags.length > 0 || query.version !== "" || uploader !== "" || projectId !== "";
+    const projectName = projects.find(({id}) => String(id) === projectId)?.name;
 
     return (
         <div className={styles.table}>
             <FilterBar
                 placeholder={t("files.search")}
                 onSearch={(keyword) => changeQuery({keyword})}
-                filters={{uploader, tags: query.tags, version: query.version}}
-                onApply={({uploader: username, ...changes}) => {
+                filters={{uploader, projectId, tags: query.tags, version: query.version}}
+                onApply={({uploader: username, projectId: project, ...changes}) => {
                     changeQuery(changes);
-                    if (username !== uploader) onUploaderChange(username);
+                    if (username !== uploader || project !== projectId) onUrlFiltersChange({uploader: username, project});
                 }}
                 renderFilters={(draft, change) => (
                     <>
                         <UploaderFilter value={draft.uploader} onChange={(username) => change({uploader: username})}/>
+                        <FilterField
+                            label={t("files.field.project")}
+                            allLabel={t("projects.allProjects")}
+                            value={draft.projectId}
+                            onChange={(project) => change({projectId: project})}
+                            options={projects.map(({id, name}) => ({value: String(id), label: name}))}
+                        />
                         <TagFilter value={draft.tags} onChange={(tags) => change({tags})}/>
                         <FilterField
                             label={t("files.field.version")}
@@ -163,14 +186,26 @@ export default function FileList({ refreshKey, uploader, onUploaderChange }) {
                 isFiltered={isFiltered}
                 onClear={() => {
                     changeQuery({keyword: "", tags: [], version: ""});
-                    if (uploader) onUploaderChange("");
+                    if (uploader || projectId) onUrlFiltersChange({uploader: "", project: ""});
                 }}
                 count={t("common.fileCount", {count: totalFiles})}
             >
                 {uploader && (
                     <span className={styles.uploader}>
                         {t("files.uploaderFilter", {name: uploader})}
-                        <button type="button" aria-label={t("files.clearUploader")} onClick={() => onUploaderChange("")}>
+                        <button type="button" aria-label={t("files.clearUploader")} onClick={() => onUrlFiltersChange({uploader: ""})}>
+                            <i className="bi bi-x-lg"></i>
+                        </button>
+                    </span>
+                )}
+                {projectName && (
+                    <span className={styles.uploader}>
+                        <span className={styles.filterName}>{t("files.projectFilter", {name: projectName})}</span>
+                        <button
+                            type="button"
+                            aria-label={t("files.clearProject")}
+                            onClick={() => onUrlFiltersChange({project: ""})}
+                        >
                             <i className="bi bi-x-lg"></i>
                         </button>
                     </span>
