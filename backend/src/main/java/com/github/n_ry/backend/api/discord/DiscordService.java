@@ -28,6 +28,10 @@ public class DiscordService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public DiscordUploadResponse upload(MultipartFile file) throws IOException {
+        return upload(file.getOriginalFilename(), file.getBytes());
+    }
+
+    public DiscordUploadResponse upload(String fileName, byte[] content) throws IOException {
         String url = String.format(
                 "https://discord.com/api/v10/channels/%s/messages",
                 channelId
@@ -38,9 +42,9 @@ public class DiscordService {
         headers.set("Authorization", "Bot " + token);
 
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-        body.add("file", new ByteArrayResource(file.getBytes()) {
+        body.add("file", new ByteArrayResource(content) {
             @Override
-            public String getFilename() { return file.getOriginalFilename(); }
+            public String getFilename() { return fileName; }
         });
 
         HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);

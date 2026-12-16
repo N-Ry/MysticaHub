@@ -43,7 +43,11 @@ class RoadmapGraph {
     }
 
     boolean isWaiting(Long id) {
-        return !isDone(id) && !predecessorsOf(id).stream().allMatch(this::isDone);
+        return !isDone(id) && !arePredecessorsDone(id);
+    }
+
+    boolean arePredecessorsDone(Long id) {
+        return predecessorsOf(id).stream().allMatch(this::isDone);
     }
 
     boolean hasEdge(Long sourceId, Long targetId) {
@@ -63,7 +67,7 @@ class RoadmapGraph {
         return false;
     }
 
-    private Set<Long> predecessorsOf(Long id) {
+    Set<Long> predecessorsOf(Long id) {
         return predecessors.getOrDefault(id, Set.of());
     }
 }

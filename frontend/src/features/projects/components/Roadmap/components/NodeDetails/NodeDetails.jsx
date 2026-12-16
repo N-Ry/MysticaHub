@@ -5,6 +5,7 @@ import {useI18n} from "../../../../../../i18n/index.js";
 import {formatProjectDate} from "../../../../../../utils/project.js";
 import {isNodeOverdue, NODE_STATUS_VARIANT, wouldLoop} from "../../../../../../utils/roadmap.js";
 import Deliverables from "../Deliverables/Deliverables.jsx";
+import ScriptDetails from "../ScriptDetails/ScriptDetails.jsx";
 import TaskActions from "../TaskActions/TaskActions.jsx";
 import styles from "./NodeDetails.module.css";
 
@@ -20,7 +21,7 @@ const EVENT_ACTION = {
  */
 export default function NodeDetails({
                                         node, roadmap, canEdit, isSubmitting,
-                                        onChangeStatus, taskHandlers, onAddDeliverable, onRemoveDeliverable, onConnect, onDisconnect, onEdit, onDelete,
+                                        onChangeStatus, onRunScript, taskHandlers, onAddDeliverable, onRemoveDeliverable, onConnect, onDisconnect, onEdit, onDelete,
                                     }) {
     const {t, locale} = useI18n();
     const {nodes, edges} = roadmap;
@@ -53,6 +54,10 @@ export default function NodeDetails({
                 />
             )}
 
+            {node.type === "SCRIPT" && (
+                <ScriptDetails node={node} roadmap={roadmap} isSubmitting={isSubmitting} onRun={onRunScript}/>
+            )}
+
             {action && (
                 <div>
                     <Button
@@ -67,10 +72,12 @@ export default function NodeDetails({
             )}
 
             <dl className={styles.properties}>
-                <div>
-                    <dt>{t(node.type === "EVENT" ? "roadmap.eventDate" : "projects.dueDate")}</dt>
-                    <dd>{node.dueDate ? formatProjectDate(node.dueDate, locale) : t("common.notSet")}</dd>
-                </div>
+                {node.type !== "SCRIPT" && (
+                    <div>
+                        <dt>{t(node.type === "EVENT" ? "roadmap.eventDate" : "projects.dueDate")}</dt>
+                        <dd>{node.dueDate ? formatProjectDate(node.dueDate, locale) : t("common.notSet")}</dd>
+                    </div>
+                )}
 
                 {node.type === "TASK" && (
                     <div>

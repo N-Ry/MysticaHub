@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import {useLocation} from "react-router-dom";
 import {
     addDeliverable, addEdge, addNode, changeNodeStatus, deleteEdge, deleteNode, getRoadmap, moveNodes,
-    removeDeliverable, reopenTask, reviewTask, submitTask, updateNode, withdrawTask,
+    removeDeliverable, reopenTask, reviewTask, runScript, submitTask, updateNode, withdrawTask,
 } from "../../../../api/roadmapApi.js";
 import {Button, CloseButton} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
@@ -205,6 +205,17 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
         t("roadmap.statusChanged", {name: node.title, status: t(`roadmap.statuses.${node.type}.${status}`)}),
     );
 
+    const handleRunScript = async (node) => {
+        const data = await submit(() => runScript(project.id, node.id));
+        if (!data) return;
+
+        if (data.nodes.find(({id}) => id === node.id)?.script.failed) {
+            showError(t("roadmap.scriptError", {name: node.title}));
+        } else {
+            showSuccess(t("roadmap.scriptFinished", {name: node.title}));
+        }
+    };
+
     const taskHandlers = {
         onSubmit: (node) => submit(
             () => submitTask(project.id, node.id), t("roadmap.submitted", {name: node.title})),
@@ -253,6 +264,7 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
             canEdit={canEdit}
             isSubmitting={isSubmitting}
             onChangeStatus={handleChangeStatus}
+            onRunScript={handleRunScript}
             taskHandlers={taskHandlers}
             onAddDeliverable={(node) => setTaskDialog({type: "deliverable", node})}
             onRemoveDeliverable={(node, deliverable) => submit(

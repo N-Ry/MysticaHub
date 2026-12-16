@@ -74,6 +74,26 @@ public class StorageService {
         return fileRepository.save(fileMetadata);
     }
 
+    /** バックエンドで作ったファイルを、公開ファイルとして登録する */
+    public FileMetadata saveGenerated(
+            String name, String mimeType, byte[] content, int version, Project project, SecurityUser currentUser
+    ) throws IOException {
+        DiscordUploadResponse response = discordService.upload(name, content);
+
+        return fileRepository.save(FileMetadata.builder()
+                .name(name)
+                .url(response.url())
+                .messageId(response.messageId())
+                .user(currentUser.getUser())
+                .project(project)
+                .mimeType(mimeType)
+                .size((long) content.length)
+                .isPublic(true)
+                .version(version)
+                .tags(List.of())
+                .build());
+    }
+
     public Page<FileMetadata> findAll(String sortBy, String sortOrder, int page, int size) {
         Sort.Direction direction = Sort.Direction.fromString(sortOrder);
         Sort sort = Sort.by(direction, sortBy);

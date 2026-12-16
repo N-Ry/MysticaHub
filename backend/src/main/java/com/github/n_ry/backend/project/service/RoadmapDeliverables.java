@@ -15,12 +15,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** タスクの成果物。操作できるかどうかは RoadmapService で判定する */
 @Component
 public class RoadmapDeliverables {
+    private static final int FIRST_VERSION = 1000;  // ver. 1.0
+    private static final int MAX_VERSION = 999_999; // ver. 999.999
+
     private final RoadmapDeliverableRepository deliverables;
     private final FileMetadataRepository files;
 
@@ -60,6 +64,29 @@ public class RoadmapDeliverables {
                 .filter(deliverable -> deliverable.getId().equals(deliverableId))
                 .findFirst()
                 .ifPresent(deliverables::delete);
+    }
+
+    /** 指定したファイルを、渡した順に返す */
+    List<FileMetadata> findFilesInOrder(List<Long> ids) {
+        Map<Long, FileMetadata> filesById = files.findAllById(ids).stream()
+                .collect(Collectors.toMap(FileMetadata::getId, Function.identity()));
+        return ids.stream().map(filesById::get).filter(Objects::nonNull).toList();
+    }
+
+    /** 前の出力の次のバージョン。前の出力が無いか、削除されていれば 1.0 */
+    int nextVersion(RoadmapNode node) {
+        return findFiles(findOf(node)).values().stream()
+                .map(FileMetadata::getVersion)
+                .filter(Objects::nonNull)
+                .max(Integer::compare)
+                .map(version -> Math.min(version + 1, MAX_VERSION))
+                .orElse(FIRST_VERSION);
+    }
+
+    /** 前の出力は、成果物から外してもファイルとしては残す */
+    void replace(RoadmapNode node, FileMetadata file) {
+        removeAll(node);
+        deliverables.save(new RoadmapDeliverable(node, file));
     }
 
     void removeAll(RoadmapNode node) {

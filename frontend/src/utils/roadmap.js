@@ -5,9 +5,13 @@ export const NODE_TYPE_ICON = {
     TASK: "bi-check2-square",
     MILESTONE: "bi-flag",
     EVENT: "bi-calendar-event",
+    SCRIPT: "bi-gear",
 };
 
 export const NODE_TYPES = Object.keys(NODE_TYPE_ICON);
+
+// バックエンドの RoadmapScript と揃える
+export const SCRIPTS = ["FILE_LIST"];
 
 export const NODE_STATUS_VARIANT = {
     TODO: "neutral",

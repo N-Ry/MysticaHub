@@ -18,15 +18,19 @@ import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
+import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.user.model.User;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -37,6 +41,15 @@ import java.util.stream.Collectors;
  */
 @Service
 public class RoadmapService {
+    /** 実行中にバックエンドが止まると終了を記録できないため、これより長く続いていれば、もう一度実行できるようにする */
+    private static final Duration SCRIPT_TIMEOUT = Duration.ofMinutes(10);
+
+    /** 始めた実行。version は出力するファイルのバージョン */
+    record ScriptJob(
+            RoadmapScript script, List<RoadmapScript.Input> inputs,
+            String title, int version, Project project, Instant startedAt
+    ) {}
+
     private final ProjectRepository projects;
     private final ProjectMemberRepository members;
     private final RoadmapNodeRepository nodes;
@@ -251,6 +264,92 @@ public class RoadmapService {
         return node.status() == Status.TODO || node.status() == Status.IN_PROGRESS;
     }
 
+    // ===== スクリプト =====
+
+    /** 実行する人が見られるかに関わらず、出力から中身が漏れないよう、入力は公開されているファイルに限る */
+    @Transactional
+    public ScriptJob startScript(Long projectId, Long nodeId, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        requireEditor(project, user);
+        RoadmapNode node = findNode(projectId, nodeId);
+        requireValid(node.type() == Type.SCRIPT);
+
+        RoadmapGraph graph = new RoadmapGraph(nodes.findByProject(projectId), edges.findByProject(projectId));
+        List<Long> inputIds = findInputIds(node, graph, deliverables.findByNode(projectId, user));
+        requireState(canRun(node, graph, inputIds));
+
+        List<RoadmapScript.Input> inputs = deliverables.findFilesInOrder(inputIds).stream()
+                .map(file -> new RoadmapScript.Input(
+                        file.getName(), file.getVersion(),
+                        file.getUser() == null ? null : file.getUser().getDisplayName(),
+                        file.getTags() == null ? List.of() : List.copyOf(file.getTags())))
+                .toList();
+        node.startRun(user.getUser(), inputIds);
+        return new ScriptJob(
+                RoadmapScript.valueOf(node.getScript()), inputs,
+                node.getTitle(), deliverables.nextVersion(node), project, node.getRanAt());
+    }
+
+    @Transactional
+    public RoadmapResponse finishScript(
+            Long projectId, Long nodeId, ScriptJob job, FileMetadata file, SecurityUser user
+    ) {
+        return endScript(projectId, nodeId, job, user, node -> {
+            deliverables.replace(node, file);
+            node.changeStatus(Status.DONE);
+        });
+    }
+
+    @Transactional
+    public RoadmapResponse failScript(Long projectId, Long nodeId, ScriptJob job, SecurityUser user) {
+        return endScript(projectId, nodeId, job, user, RoadmapNode::failRun);
+    }
+
+    private RoadmapResponse endScript(
+            Long projectId, Long nodeId, ScriptJob job, SecurityUser user, Consumer<RoadmapNode> change
+    ) {
+        Project project = findForUpdate(projectId);
+        RoadmapNode node = findNode(projectId, nodeId);
+        // 時間がかかっている間に、ほかの人がもう一度実行していた
+        requireState(node.status() == Status.IN_PROGRESS && job.startedAt().equals(node.getRanAt()));
+
+        change.accept(node);
+        return toResponse(project, members.findByProject(projectId), user);
+    }
+
+    private static List<Long> findInputIds(
+            RoadmapNode node, RoadmapGraph graph, Map<Long, List<RoadmapResponse.Deliverable>> deliverablesByNode
+    ) {
+        return graph.predecessorsOf(node.getId()).stream()
+                .sorted()
+                .flatMap(id -> deliverablesByNode.getOrDefault(id, List.of()).stream())
+                .filter(deliverable -> deliverable.state() == RoadmapResponse.FileState.PUBLIC)
+                .map(RoadmapResponse.Deliverable::fileId)
+                .distinct()
+                .toList();
+    }
+
+    private static boolean canRun(RoadmapNode node, RoadmapGraph graph, List<Long> inputIds) {
+        boolean running = node.status() == Status.IN_PROGRESS
+                && node.getRanAt().isAfter(Instant.now().minus(SCRIPT_TIMEOUT));
+        return !running && !inputIds.isEmpty() && graph.arePredecessorsDone(node.getId());
+    }
+
+    private static RoadmapResponse.Script toScript(
+            RoadmapNode node, RoadmapGraph graph, List<Long> inputIds, boolean canEdit
+    ) {
+        boolean changed = node.getRunInputIds() != null
+                && !Set.copyOf(node.getRunInputIds()).equals(Set.copyOf(inputIds));
+        return new RoadmapResponse.Script(
+                RoadmapScript.valueOf(node.getScript()),
+                inputIds,
+                canEdit && canRun(node, graph, inputIds),
+                node.isDone() && changed,
+                Boolean.TRUE.equals(node.getRunFailed()),
+                toPerson(node.getRanBy()),
+                node.getRanAt());
+    }
+
     // ===== 順番 =====
 
     @Transactional
@@ -300,6 +399,9 @@ public class RoadmapService {
                                 node, graph,
                                 assigneesByNode.getOrDefault(node.getId(), List.of()),
                                 deliverablesByNode.getOrDefault(node.getId(), List.of()),
+                                node.type() == Type.SCRIPT
+                                        ? toScript(node, graph, findInputIds(node, graph, deliverablesByNode), canEdit)
+                                        : null,
                                 canEdit, user))
                         .toList(),
                 currentEdges.stream()
@@ -312,7 +414,8 @@ public class RoadmapService {
 
     private static RoadmapResponse.Node toResponse(
             RoadmapNode node, RoadmapGraph graph, List<RoadmapAssignee> assigned,
-            List<RoadmapResponse.Deliverable> deliverables, boolean canEdit, SecurityUser user
+            List<RoadmapResponse.Deliverable> deliverables, RoadmapResponse.Script script,
+            boolean canEdit, SecurityUser user
     ) {
         boolean isSelfAssigned = assigned.stream().anyMatch(assignee -> isSelf(assignee, user));
 
@@ -332,6 +435,7 @@ public class RoadmapService {
                 canChangeStatus(node, canEdit, isSelfAssigned),
                 node.getRequiredTags(),
                 deliverables,
+                script,
                 toPerson(node.getSubmittedBy()),
                 node.getSubmittedAt(),
                 toPerson(node.getReviewedBy()),
@@ -353,7 +457,7 @@ public class RoadmapService {
     }
 
     private static boolean canChangeStatus(RoadmapNode node, boolean canEdit, boolean assigned) {
-        return node.type() != Type.MILESTONE && (canEdit || assigned);
+        return (node.type() == Type.TASK || node.type() == Type.EVENT) && (canEdit || assigned);
     }
 
     private void assign(
@@ -387,6 +491,7 @@ public class RoadmapService {
         node.setDescription(description == null || description.isBlank() ? null : description.strip());
         node.setDueDate(request.dueDate());
         node.setRequiredTags(request.requiredTags());
+        node.setScript(request.script() == null ? null : request.script().name());
     }
 
     private Project findForUpdate(Long projectId) {

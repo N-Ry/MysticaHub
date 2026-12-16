@@ -25,9 +25,12 @@ import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
 import com.github.n_ry.backend.project.service.ProjectAccessPolicy;
 import com.github.n_ry.backend.project.service.RoadmapDeliverables;
 import com.github.n_ry.backend.project.service.RoadmapNotifier;
+import com.github.n_ry.backend.project.service.RoadmapScript;
+import com.github.n_ry.backend.project.service.RoadmapScriptRunner;
 import com.github.n_ry.backend.project.service.RoadmapService;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
+import com.github.n_ry.backend.storage.service.StorageService;
 import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.user.repository.UserRepository;
@@ -46,6 +49,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -57,8 +63,11 @@ import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyIterable;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -72,7 +81,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(RoadmapController.class)
 @Import({
         SecurityConfig.class, RoleChecker.class, CustomUserDetailsService.class,
-        RoadmapService.class, RoadmapDeliverables.class, RoadmapNotifier.class, ProjectAccessPolicy.class
+        RoadmapService.class, RoadmapDeliverables.class, RoadmapNotifier.class, RoadmapScriptRunner.class,
+        ProjectAccessPolicy.class
 })
 @RecordApplicationEvents
 class RoadmapTest {
@@ -101,11 +111,15 @@ class RoadmapTest {
     @MockitoBean
     private FileMetadataRepository fileRepository;
 
+    @MockitoBean
+    private StorageService storage;
+
     private final List<RoadmapNode> nodes = new ArrayList<>();
     private final List<RoadmapEdge> edges = new ArrayList<>();
     private final List<RoadmapAssignee> assignees = new ArrayList<>();
     private final List<RoadmapDeliverable> deliverables = new ArrayList<>();
     private final List<FileMetadata> files = new ArrayList<>();
+    private String output; // スクリプトが最後に出力した内容
     private long nextId = 1;
     private Project project;
     private User owner;
@@ -211,6 +225,9 @@ class RoadmapTest {
                 "{\"title\": \"a\", \"position\": {\"x\": 0, \"y\": 0}}",
                 "{\"type\": \"TASK\", \"title\": \"a\"}",
                 "{\"type\": \"TASK\", \"title\": \"a\", \"position\": {\"x\": 1e999, \"y\": 0}}",
+                "{\"type\": \"SCRIPT\", \"title\": \"a\", \"position\": {\"x\": 0, \"y\": 0}}",
+                "{\"type\": \"SCRIPT\", \"title\": \"a\", \"script\": \"rm -rf\", \"position\": {\"x\": 0, \"y\": 0}}",
+                "{\"type\": \"TASK\", \"title\": \"a\", \"script\": \"FILE_LIST\", \"position\": {\"x\": 0, \"y\": 0}}",
                 "{\"type\": \"EVENT\", \"title\": \"a\", \"assigneeIds\": [3], \"position\": {\"x\": 0, \"y\": 0}}"
         )) {
             perform(post(URL + "/nodes").content(invalid), owner).andExpect(status().isBadRequest());
@@ -567,6 +584,121 @@ class RoadmapTest {
                 .filter(event -> event.type() == type)
                 .map(NotificationEvent::recipientId)
                 .toList();
+    }
+
+    // ===== スクリプト =====
+
+    @Test
+    void scriptOutputsFileFromPublicDeliverables() throws Exception {
+        long task = addDoneTask(addFile(100L, true), addFile(101L, false));
+        long script = addScript();
+        addEdge(task, script);
+        addEdge(script, addNode(Type.MILESTONE));
+        perform(get(URL), owner)
+                .andExpect(jsonPath("$.nodes[1].script.canRun").value(true))
+                .andExpect(jsonPath("$.nodes[1].script.inputIds").value(contains(100)));
+
+        act(script, "run", "", manager).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodes[1].status").value("DONE"))
+                .andExpect(jsonPath("$.nodes[1].script.ranBy.id").value(2))
+                .andExpect(jsonPath("$.nodes[1].script.stale").value(false))
+                .andExpect(jsonPath("$.nodes[1].deliverables[0].name").value("a_b.txt"))
+                .andExpect(jsonPath("$.nodes[2].status").value("DONE"));
+        assertEquals("file\tversion\tuploader\ttags\nfile100\t\tUser 3\t\n", output);
+        assertEquals(1000, files.getLast().getVersion());
+
+        // 入力が変わったことを知らせ、出力し直すと置き換わる
+        files.get(1).setIsPublic(true);
+        perform(get(URL), owner).andExpect(jsonPath("$.nodes[1].script.stale").value(true));
+        act(script, "run", "", owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodes[1].script.stale").value(false))
+                .andExpect(jsonPath("$.nodes[1].deliverables.length()").value(1));
+        assertEquals(1001, files.getLast().getVersion());
+    }
+
+    @Test
+    void onlyEditorsRunScripts() throws Exception {
+        long task = addDoneTask(addFile(100L, true));
+        long script = addScript();
+        addEdge(task, script);
+
+        mvc.perform(post(URL + "/nodes/" + script + "/run")).andExpect(status().isForbidden());
+        for (User denied : List.of(member, outsider)) {
+            act(script, "run", "", denied).andExpect(status().isForbidden());
+            perform(get(URL), denied).andExpect(jsonPath("$.nodes[1].script.canRun").value(false));
+        }
+        act(task, "run", "", owner).andExpect(status().isBadRequest());
+        changeStatus(script, Status.DONE, owner).andExpect(status().isForbidden());
+        attach(script, 100, owner).andExpect(status().isForbidden());
+        verifyNoInteractions(storage);
+        for (User allowed : List.of(owner, manager, admin)) {
+            act(script, "run", "", allowed).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void scriptNeedsFinishedPredecessorsAndInputs() throws Exception {
+        long script = addScript();
+        act(script, "run", "", owner).andExpect(status().isConflict());
+
+        long task = addDoneTask(addFile(100L, true));
+        addEdge(task, script);
+        nodes.getLast().changeStatus(Status.IN_PROGRESS);
+        act(script, "run", "", owner).andExpect(status().isConflict());
+
+        nodes.getLast().changeStatus(Status.DONE);
+        files.getFirst().setIsPublic(false);
+        act(script, "run", "", owner).andExpect(status().isConflict());
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    void failedScriptCanRunAgain() throws Exception {
+        long task = addDoneTask(addFile(100L, true));
+        long script = addScript();
+        addEdge(task, script);
+        doThrow(new IOException("down")).when(storage).saveGenerated(any(), any(), any(), anyInt(), any(), any());
+
+        act(script, "run", "", owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodes[1].status").value("TODO"))
+                .andExpect(jsonPath("$.nodes[1].script.failed").value(true))
+                .andExpect(jsonPath("$.nodes[1].script.canRun").value(true));
+    }
+
+    @Test
+    void runningScriptIsNotStartedTwiceUntilTimeout() throws Exception {
+        long task = addDoneTask(addFile(100L, true));
+        long script = addScript();
+        addEdge(task, script);
+        nodes.getLast().startRun(owner, List.of(100L));
+        act(script, "run", "", owner).andExpect(status().isConflict());
+
+        nodes.getLast().setRanAt(Instant.now().minus(Duration.ofMinutes(11)));
+        act(script, "run", "", owner).andExpect(status().isOk());
+    }
+
+    private long addDoneTask(FileMetadata... outputs) {
+        long id = addNode(Type.TASK);
+        nodes.getLast().changeStatus(Status.DONE);
+        for (FileMetadata file : outputs) {
+            deliverableRepository.save(new RoadmapDeliverable(nodes.getLast(), file));
+        }
+        return id;
+    }
+
+    private long addScript() throws IOException {
+        long id = addNode(Type.SCRIPT);
+        nodes.getLast().setTitle("a/b");
+        nodes.getLast().setScript(RoadmapScript.FILE_LIST.name());
+        when(storage.saveGenerated(any(), any(), any(), anyInt(), any(), any())).thenAnswer(invocation -> {
+            output = new String(invocation.<byte[]>getArgument(2), StandardCharsets.UTF_8);
+            FileMetadata file = addFile(500L + files.size(), true);
+            file.setName(invocation.getArgument(0));
+            file.setVersion(invocation.getArgument(3));
+            return file;
+        });
+        clearInvocations(storage);
+        return id;
     }
 
     // ===== 順番 =====

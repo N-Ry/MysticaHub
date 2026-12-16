@@ -1,6 +1,7 @@
 package com.github.n_ry.backend.project.dto;
 
 import com.github.n_ry.backend.project.model.RoadmapNode.Type;
+import com.github.n_ry.backend.project.service.RoadmapScript;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.Objects;
  *
  * @param type         追加でのみ使う。後から変えることはできない
  * @param requiredTags タスク以外では空にする。小文字に揃え、空のタグと重複は取り除く
+ * @param script       スクリプトでだけ使う
  * @param position     追加でのみ使う。以後の移動は、まとめて別に受け取る
  * @param assigneeIds  タスク以外では空にする
  * @param version      更新でのみ使う。編集を始めたときの値
@@ -23,6 +25,7 @@ public record RoadmapNodeRequest(
         LocalDate dueDate,
         List<Long> assigneeIds,
         List<String> requiredTags,
+        RoadmapScript script,
         RoadmapPosition position,
         Long version
 ) {
@@ -51,6 +54,7 @@ public record RoadmapNodeRequest(
         return title != null && !title.isBlank() && title.strip().length() <= MAX_TITLE_LENGTH
                 && (description == null || description.length() <= MAX_DESCRIPTION_LENGTH)
                 && (actualType == Type.TASK || assigneeIds.isEmpty() && requiredTags.isEmpty())
+                && (actualType == Type.SCRIPT) == (script != null)
                 && hasValidTags();
     }
 }

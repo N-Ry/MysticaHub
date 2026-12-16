@@ -3,7 +3,7 @@ import {Button, SubmitButton} from "../../../../../../components/common/Buttons/
 import MultiSelectForm from "../../../../../../components/common/Form/MultiSelectForm/MultiSelectForm.jsx";
 import {Modal} from "../../../../../../components/common/Modal/Modals.jsx";
 import {useI18n} from "../../../../../../i18n/index.js";
-import {NODE_TYPE_ICON, NODE_TYPES} from "../../../../../../utils/roadmap.js";
+import {NODE_TYPE_ICON, NODE_TYPES, SCRIPTS} from "../../../../../../utils/roadmap.js";
 import {COMMON_TAG_OPTIONS, toTagOption} from "../../../../../../utils/tags.js";
 import formStyles from "../../../ProjectForm/ProjectForm.module.css";
 import styles from "./NodeModal.module.css";
@@ -24,6 +24,7 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
     const [assigneeIds, setAssigneeIds] = useState(node?.assignees.map(({id}) => id) ?? []);
 
     const [requiredTags, setRequiredTags] = useState(node?.requiredTags ?? []);
+    const [script, setScript] = useState(node?.script?.type ?? SCRIPTS[0]);
 
     const participants = [project.owner, ...project.members.map(({user}) => user)].filter(Boolean);
 
@@ -43,7 +44,8 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
 
         onSubmit({
             type, title, description,
-            dueDate: dueDate || null,
+            dueDate: type === "SCRIPT" ? null : dueDate || null,
+            script: type === "SCRIPT" ? script : null,
             assigneeIds: type === "TASK" ? assigneeIds : [],
             requiredTags: type === "TASK" ? requiredTags : [],
         });
@@ -107,15 +109,33 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
                     />
                 </label>
 
-                <label className={formStyles.field}>
-                    {t(type === "EVENT" ? "roadmap.eventDate" : "projects.dueDate")}
-                    <input
-                        type="date"
-                        value={dueDate}
-                        onChange={(event) => setDueDate(event.target.value)}
-                        className={formStyles.control}
-                    />
-                </label>
+                {type === "SCRIPT" ? (
+                    <div>
+                        <label className={formStyles.field}>
+                            {t("roadmap.script")}
+                            <select
+                                value={script}
+                                onChange={(event) => setScript(event.target.value)}
+                                className={formStyles.control}
+                            >
+                                {SCRIPTS.map((value) => (
+                                    <option key={value} value={value}>{t(`roadmap.scripts.${value}`)}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <p className={styles.note}>{t(`roadmap.scriptDescriptions.${script}`)}</p>
+                    </div>
+                ) : (
+                    <label className={formStyles.field}>
+                        {t(type === "EVENT" ? "roadmap.eventDate" : "projects.dueDate")}
+                        <input
+                            type="date"
+                            value={dueDate}
+                            onChange={(event) => setDueDate(event.target.value)}
+                            className={formStyles.control}
+                        />
+                    </label>
+                )}
 
                 {type === "TASK" && (
                     <fieldset className={styles.assignees}>

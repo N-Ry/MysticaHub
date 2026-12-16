@@ -27,7 +27,9 @@ public class RoadmapNode {
         /** 節目。前の項目がすべて終わると達成になるため、状態は保存しない */
         MILESTONE,
         /** 会議や公開日などの予定 */
-        EVENT
+        EVENT,
+        /** 前の項目の成果物を加工し、ファイルを出力する。実行を始めると IN_PROGRESS、出力すると DONE になる */
+        SCRIPT
     }
 
     public enum Status {
@@ -66,6 +68,23 @@ public class RoadmapNode {
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(columnDefinition = "text[]")
     private List<String> requiredTags;
+
+    /** RoadmapScript の名前。スクリプトだけで使う */
+    private String script;
+
+    /** 最後にスクリプトを実行した人 */
+    @ManyToOne(fetch = FetchType.LAZY)
+    private User ranBy;
+
+    private Instant ranAt;
+
+    /** 最後の実行に失敗したか。実行したことがなければ null */
+    private Boolean runFailed;
+
+    /** 最後の実行で使ったファイルの ID。その後に入力が変わったことを見分ける */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(columnDefinition = "bigint[]")
+    private List<Long> runInputIds;
 
     private double x;
     private double y;
@@ -147,6 +166,20 @@ public class RoadmapNode {
     public void reopen() {
         withdraw();
         recordReview(null, null, null);
+    }
+
+    public void startRun(User user, List<Long> inputIds) {
+        changeStatus(Status.IN_PROGRESS);
+        this.ranBy = user;
+        // 終了時に同じ実行かを比べるため、DB に保存すると落ちる桁を先に切り捨てる
+        this.ranAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        this.runFailed = false;
+        this.runInputIds = inputIds;
+    }
+
+    public void failRun() {
+        changeStatus(Status.TODO);
+        this.runFailed = true;
     }
 
     private void recordReview(User reviewer, Instant at, String comment) {
