@@ -19,7 +19,7 @@ async function request(projectId, path = "", method = "GET", body) {
 
 export const getRoadmap = (projectId) => request(projectId);
 
-// values: {type, title, description, dueDate, assigneeIds}。position: {x, y}
+// values: {type, title, description, dueDate, assigneeIds, requiredTags}。position: {x, y}
 export const addNode = (projectId, values, position) =>
     request(projectId, "/nodes", "POST", {...values, position});
 

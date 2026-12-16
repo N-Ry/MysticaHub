@@ -13,14 +13,14 @@ const INITIAL_TAG_OPTIONS = [
     { value: 'texture', labelKey: 'tags.texture' },
 ];
 
-export default function EditForm({children, file, value, onPropertyChange}) {
+export default function EditForm({children, file, value, initialProject, onPropertyChange}) {
     const {t} = useI18n();
     const [previewUrl, setPreviewUrl] = useState(null);
     const [previewText, setPreviewText] = useState(null);
     const [majorVersion, setMajorVersion] = useState(1);
     const [minorVersion, setMinorVersion] = useState(0);
 
-    const [project, setProject] = useState({
+    const [project, setProject] = useState(initialProject ?? {
         name: '',
         parentId: null,
         createdAt: null,

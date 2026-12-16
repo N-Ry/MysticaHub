@@ -22,6 +22,12 @@ export function getProgress(nodes) {
     return {total: tasks.length, done: tasks.filter(({status}) => status === "DONE").length};
 }
 
+/** ファイルに付いていない必須のタグ。バックエンドの RoadmapDeliverables と同じ判定 */
+export function getMissingTags(file, requiredTags) {
+    const tags = (file.tags ?? []).map((tag) => tag.toLowerCase());
+    return requiredTags.filter((tag) => !tags.includes(tag));
+}
+
 /** ロードマップを開き、その項目を選んだ状態にするリンク */
 export const getTaskPath = (projectId, nodeId) => `/projects/${projectId}?node=${nodeId}`;
 

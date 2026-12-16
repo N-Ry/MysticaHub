@@ -101,3 +101,13 @@
     padding-top: 12px;
     border-top: 1px solid var(--border-subtle);
 }
+
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.tags > * + * {
+    margin-left: 0;
+}

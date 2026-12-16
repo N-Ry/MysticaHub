@@ -372,6 +372,7 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
             {taskDialog?.type === "deliverable" && selectedNode && (
                 <DeliverableModal
                     node={selectedNode}
+                    project={project}
                     isSubmitting={isSubmitting}
                     onAdd={(node, file) => submit(
                         () => addDeliverable(project.id, node.id, file.id),

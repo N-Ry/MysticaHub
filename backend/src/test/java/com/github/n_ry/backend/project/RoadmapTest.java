@@ -431,6 +431,49 @@ class RoadmapTest {
     }
 
     @Test
+    void requiredTagsAreNormalizedAndOnlyForTasks() throws Exception {
+        long id = addNode(Type.TASK);
+        requireTags(id, "[\" Model \", \"model\", \"\", null, \"塔\"]", 0).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodes[0].requiredTags").value(contains("model", "塔")));
+        requireTags(id, "[\"a,b\"]", 1).andExpect(status().isBadRequest());
+        requireTags(id, "[\"%s\"]".formatted("a".repeat(51)), 1).andExpect(status().isBadRequest());
+        requireTags(id, "[1,2,3,4,5,6,7,8,9,10,11]", 1).andExpect(status().isBadRequest());
+
+        requireTags(addNode(Type.EVENT), "[\"model\"]", 0).andExpect(status().isBadRequest());
+        perform(get(URL), owner).andExpect(jsonPath("$.nodes[1].requiredTags.length()").value(0));
+    }
+
+    @Test
+    void everyDeliverableNeedsRequiredTags() throws Exception {
+        long id = addWork();
+        nodes.getFirst().setRequiredTags(List.of("model", "texture"));
+        FileMetadata first = addFile(100L, true);
+        first.setTags(List.of("Model", "texture", "extra"));
+        FileMetadata second = addFile(101L, true); // タグは null
+        attach(id, 100, member);
+        attach(id, 101, member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodes[0].deliverables[0].missingTags.length()").value(0))
+                .andExpect(jsonPath("$.nodes[0].deliverables[1].missingTags").value(contains("model", "texture")));
+        act(id, "submit", "", member).andExpect(status().isConflict());
+
+        second.setTags(List.of("model", "texture"));
+        act(id, "submit", "", member).andExpect(status().isOk());
+        second.setTags(List.of("model"));
+        review(id, true, null, owner).andExpect(status().isConflict());
+        second.setTags(List.of("model", "texture"));
+        review(id, true, null, owner).andExpect(status().isOk());
+    }
+
+    @Test
+    void tagsOfPrivateFilesAreHidden() throws Exception {
+        long id = addWork();
+        nodes.getFirst().setRequiredTags(List.of("model"));
+        addFile(100L, false);
+        attach(id, 100, member).andExpect(jsonPath("$.nodes[0].deliverables[0].missingTags[0]").value("model"));
+        perform(get(URL), outsider).andExpect(jsonPath("$.nodes[0].deliverables[0].missingTags.length()").value(0));
+    }
+
+    @Test
     void namesOfPrivateFilesAreHidden() throws Exception {
         long id = addWork();
         addFile(100L, false);
@@ -597,6 +640,12 @@ class RoadmapTest {
     private ResultActions update(long id, String title, String assigneeIds, long version) throws Exception {
         return perform(put(URL + "/nodes/" + id).content(
                 "{\"title\": \"%s\", \"assigneeIds\": %s, \"version\": %d}".formatted(title, assigneeIds, version)
+        ), owner);
+    }
+
+    private ResultActions requireTags(long id, String tags, long version) throws Exception {
+        return perform(put(URL + "/nodes/" + id).content(
+                "{\"title\": \"a\", \"requiredTags\": %s, \"version\": %d}".formatted(tags, version)
         ), owner);
     }
 

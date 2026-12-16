@@ -6,10 +6,13 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /** ロードマップ上の 1 項目 */
 @Entity
@@ -59,6 +62,11 @@ public class RoadmapNode {
     /** イベントでは開催日 */
     private LocalDate dueDate;
 
+    /** 成果物のファイルすべてに付いている必要があるタグ。この列より前に作られた項目では null */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(columnDefinition = "text[]")
+    private List<String> requiredTags;
+
     private double x;
     private double y;
 
@@ -98,6 +106,10 @@ public class RoadmapNode {
 
     public Status status() {
         return Status.valueOf(status);
+    }
+
+    public List<String> getRequiredTags() {
+        return requiredTags == null ? List.of() : requiredTags;
     }
 
     public boolean isDone() {

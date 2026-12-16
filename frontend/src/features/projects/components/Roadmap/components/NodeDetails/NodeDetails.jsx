@@ -82,6 +82,15 @@ export default function NodeDetails({
                     </div>
                 )}
 
+                {node.requiredTags.length > 0 && (
+                    <div>
+                        <dt>{t("roadmap.requiredTags")}</dt>
+                        <dd className={styles.tags}>
+                            {node.requiredTags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
+                        </dd>
+                    </div>
+                )}
+
                 {node.type === "TASK" && (
                     <div>
                         <dt>{t("roadmap.deliverables")}</dt>

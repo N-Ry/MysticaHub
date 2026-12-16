@@ -1,8 +1,10 @@
 import {useState} from "react";
 import {Button, SubmitButton} from "../../../../../../components/common/Buttons/Buttons.jsx";
+import MultiSelectForm from "../../../../../../components/common/Form/MultiSelectForm/MultiSelectForm.jsx";
 import {Modal} from "../../../../../../components/common/Modal/Modals.jsx";
 import {useI18n} from "../../../../../../i18n/index.js";
 import {NODE_TYPE_ICON, NODE_TYPES} from "../../../../../../utils/roadmap.js";
+import {COMMON_TAG_OPTIONS, toTagOption} from "../../../../../../utils/tags.js";
 import formStyles from "../../../ProjectForm/ProjectForm.module.css";
 import styles from "./NodeModal.module.css";
 
@@ -10,6 +12,7 @@ const FORM_ID = "roadmap-node";
 // バックエンドの RoadmapNodeRequest と揃える
 const MAX_TITLE_LENGTH = 100;
 const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_TAGS = 10;
 
 /** 項目の追加と編集。種類は追加するときだけ選べる。開いている間だけマウントする */
 export default function NodeModal({node, project, isSubmitting, onSubmit, onClose}) {
@@ -20,11 +23,19 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
     const [dueDate, setDueDate] = useState(node?.dueDate ?? "");
     const [assigneeIds, setAssigneeIds] = useState(node?.assignees.map(({id}) => id) ?? []);
 
+    const [requiredTags, setRequiredTags] = useState(node?.requiredTags ?? []);
+
     const participants = [project.owner, ...project.members.map(({user}) => user)].filter(Boolean);
 
     const toggleAssignee = (id) => setAssigneeIds((current) =>
         current.includes(id) ? current.filter((assigneeId) => assigneeId !== id) : [...current, id]
     );
+
+    // アップロードではタグをカンマ区切りで送るため、カンマは区切りとして扱う
+    const createTags = (input) => {
+        const created = input.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean);
+        setRequiredTags([...new Set([...requiredTags, ...created])].slice(0, MAX_TAGS));
+    };
 
     const handleSubmit = (event) => {
         event.preventDefault();
@@ -34,6 +45,7 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
             type, title, description,
             dueDate: dueDate || null,
             assigneeIds: type === "TASK" ? assigneeIds : [],
+            requiredTags: type === "TASK" ? requiredTags : [],
         });
     };
 
@@ -120,6 +132,23 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
                             </label>
                         ))}
                     </fieldset>
+                )}
+
+                {type === "TASK" && (
+                    <div>
+                        <MultiSelectForm
+                            initialOptions={COMMON_TAG_OPTIONS}
+                            value={requiredTags.map(toTagOption)}
+                            onChange={(options) => setRequiredTags(options.map(({value}) => value).slice(0, MAX_TAGS))}
+                            onCreateOption={createTags}
+                            placeholder={t("tags.placeholder")}
+                            noOptionsMessage={() => t("tags.notFound")}
+                            menuPosition="fixed" // モーダルの枠で選択肢が切れないようにする
+                        >
+                            {t("roadmap.requiredTags")}
+                        </MultiSelectForm>
+                        <p className={styles.note}>{t("roadmap.requiredTagsNote")}</p>
+                    </div>
                 )}
 
                 <label className={formStyles.field}>

@@ -29,6 +29,7 @@ public record RoadmapResponse(List<Node> nodes, List<Edge> edges, boolean canEdi
             List<ProjectPerson> assignees,
             boolean waiting,
             boolean canChangeStatus,
+            List<String> requiredTags,
             List<Deliverable> deliverables,
             ProjectPerson submittedBy,
             Instant submittedAt,
@@ -40,10 +41,11 @@ public record RoadmapResponse(List<Node> nodes, List<Edge> edges, boolean canEdi
     public enum FileState { PUBLIC, PRIVATE, DELETED }
 
     /**
-     * @param fileId 削除されたか、閲覧できないファイルでは null
-     * @param name   閲覧できないファイルでは null
+     * @param fileId      削除されたか、閲覧できないファイルでは null
+     * @param name        閲覧できないファイルでは null
+     * @param missingTags 付いていない必須のタグ。削除されたか、閲覧できないファイルでは空
      */
-    public record Deliverable(Long id, Long fileId, String name, FileState state) {}
+    public record Deliverable(Long id, Long fileId, String name, FileState state, List<String> missingTags) {}
 
     public record Edge(Long id, Long sourceId, Long targetId) {}
 }

@@ -1,0 +1,63 @@
+/* 検索やページの移動をしても大きさが変わらないよう、高さを固定する */
+.results {
+    height: min(360px, 45vh);
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.file {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.information {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.name {
+    overflow: hidden;
+    color: var(--text);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.details {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.empty {
+    margin: 0;
+    padding: 32px 16px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.footer p {
+    margin: 0;
+}
+
+.paging {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}

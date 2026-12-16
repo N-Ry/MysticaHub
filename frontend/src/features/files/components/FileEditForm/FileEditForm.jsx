@@ -3,17 +3,10 @@ import {CancelButton, SubmitButton} from "../../../../components/common/Buttons/
 import MultiSelectForm from "../../../../components/common/Form/MultiSelectForm/MultiSelectForm.jsx";
 import styles from "./FileEditForm.module.css";
 import {useI18n} from "../../../../i18n/index.js";
+import {COMMON_TAG_OPTIONS, toTagOption} from "../../../../utils/tags.js";
 
 const MAX_TEXT_LENGTH = 255;
 const DEFAULT_VERSION = 1000; // ver. 1.0
-
-const INITIAL_TAG_OPTIONS = [
-    {value: "model", label: "model"},
-    {value: "animation", label: "animation"},
-    {value: "texture", label: "texture"},
-];
-
-const toOption = (tag) => ({value: tag, label: tag});
 
 export default function FileEditForm({file, isSaving, onSave, onCancel}) {
     const {t} = useI18n();
@@ -48,8 +41,8 @@ export default function FileEditForm({file, isSaving, onSave, onCancel}) {
             </label>
 
             <MultiSelectForm
-                initialOptions={INITIAL_TAG_OPTIONS}
-                value={tags.map(toOption)}
+                initialOptions={COMMON_TAG_OPTIONS}
+                value={tags.map(toTagOption)}
                 onChange={(options) => setTags(options.map(({value}) => value))}
                 onCreateOption={(input) => setTags([...tags, input.trim().toLowerCase()])}
                 placeholder={t("tags.placeholder")}

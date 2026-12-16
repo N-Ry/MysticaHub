@@ -184,11 +184,11 @@ public class RoadmapService {
         });
     }
 
-    /** 確認する人が開けるよう、成果物はすべて公開されている必要がある */
+    /** 確認する人が開けるよう、成果物はすべて公開され、必須のタグが付いている必要がある */
     @Transactional
     public RoadmapResponse submit(Long projectId, Long nodeId, SecurityUser user) {
         return changeWork(projectId, nodeId, user, node -> {
-            requireState(node.status() == Status.IN_PROGRESS && deliverables.confirmAllPublic(node));
+            requireState(node.status() == Status.IN_PROGRESS && deliverables.confirmReady(node));
             node.submit(user.getUser());
             notifier.submitted(node, members.findByProject(projectId), user.getUser());
         });
@@ -214,7 +214,7 @@ public class RoadmapService {
 
         User submitter = node.getSubmittedBy();
         if (request.approved()) {
-            requireState(deliverables.confirmAllPublic(node));
+            requireState(deliverables.confirmReady(node));
             node.approve(user.getUser());
         } else {
             node.sendBack(user.getUser(), request.comment().strip());
@@ -330,6 +330,7 @@ public class RoadmapService {
                 assigned.stream().map(assignee -> ProjectPerson.from(assignee.getUser())).toList(),
                 graph.isWaiting(node.getId()),
                 canChangeStatus(node, canEdit, isSelfAssigned),
+                node.getRequiredTags(),
                 deliverables,
                 toPerson(node.getSubmittedBy()),
                 node.getSubmittedAt(),
@@ -385,6 +386,7 @@ public class RoadmapService {
         node.setTitle(request.title().strip());
         node.setDescription(description == null || description.isBlank() ? null : description.strip());
         node.setDueDate(request.dueDate());
+        node.setRequiredTags(request.requiredTags());
     }
 
     private Project findForUpdate(Long projectId) {
