@@ -1,8 +1,13 @@
 .searchBoxWrapper {
     display: flex;
     justify-content: flex-end;
-    width: 100%;
-    max-width: 450px;
+    width: 450px;
+    max-width: 100%;
+}
+
+/* 列が重ならない幅。狭い画面では横にスクロールする */
+.table div table {
+    min-width: 1160px;
 }
 
 .sortable {
@@ -18,8 +23,16 @@
     width: 320px;
 }
 
+.colTags {
+    width: 180px;
+}
+
+.colDate {
+    width: 180px;
+}
+
 .colUser {
-    width: 240px;
+    width: 220px;
 }
 
 .colActions {

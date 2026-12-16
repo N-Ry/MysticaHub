@@ -32,7 +32,7 @@ export default function Card({
         <section className={cardClasses}>
             {hasHeader && (
                 <div className={`${styles.header} ${mutedHeader ? styles.muted : ""}`}>
-                    <Caption description={description}>
+                    <Caption className={styles.caption} description={description}>
                         {title}
                     </Caption>
                     {actions && (
