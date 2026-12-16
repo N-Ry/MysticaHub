@@ -1,0 +1,293 @@
+import {useCallback, useEffect, useRef, useState} from "react";
+import {
+    addEdge, addNode, changeNodeStatus, deleteEdge, deleteNode, getRoadmap, moveNodes, updateNode,
+} from "../../../../api/roadmapApi.js";
+import {Button, CloseButton} from "../../../../components/common/Buttons/Buttons.jsx";
+import Card from "../../../../components/common/Card/Card.jsx";
+import {ExclamationModal, Modal} from "../../../../components/common/Modal/Modals.jsx";
+import {useError} from "../../../../context/ErrorContext.jsx";
+import {useSuccess} from "../../../../context/SuccessContext.jsx";
+import {useI18n} from "../../../../i18n/index.js";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import {NODE_TYPE_ICON} from "../../../../utils/roadmap.js";
+import {useMediaQuery} from "../../../../utils/useMediaQuery.js";
+import NodeDetails from "./components/NodeDetails/NodeDetails.jsx";
+import NodeList from "./components/NodeList/NodeList.jsx";
+import NodeModal from "./components/NodeModal/NodeModal.jsx";
+import RoadmapCanvas from "./components/RoadmapCanvas/RoadmapCanvas.jsx";
+import styles from "./Roadmap.module.css";
+
+const MOVE_SAVE_DELAY_MS = 400; // 矢印キーでの移動を、1 回ずつ保存しないようにする
+const NODE_GAP = 280; // 追加した項目を、選んでいる項目の右に並べる間隔
+
+/** 測定済みの大きさを引き継ぎ、読み込み直すたびに線がちらつかないようにする */
+const toFlowNodes = (nodes, current) => {
+    const known = new Map(current.map((node) => [node.id, node]));
+
+    return nodes.map((node) => ({
+        ...known.get(String(node.id)),
+        id: String(node.id),
+        type: "roadmap",
+        position: {x: node.x, y: node.y},
+        data: {node},
+        ariaLabel: node.title,
+    }));
+};
+
+/** ロードマップの表示と編集。onStale は、参加者を含むプロジェクトが古くなったおそれがあるときに呼ぶ */
+export default function Roadmap({project, onStale}) {
+    const {t, tRich} = useI18n();
+    const {showError} = useError();
+    const {showSuccess} = useSuccess();
+    const isNarrow = useMediaQuery("(max-width: 768px)");
+    const [roadmap, setRoadmap] = useState(null);
+    const [flowNodes, setFlowNodes] = useState([]);
+    const [errorMessage, setErrorMessage] = useState(null);
+    const [selectedId, setSelectedId] = useState(null);
+    const [modal, setModal] = useState(null); // {node}。追加では node が無い
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const canvasRef = useRef(null);
+    const flowRef = useRef(null);
+    const moves = useRef(new Map()); // まだ保存していない移動
+    const moveTimer = useRef(null);
+
+    const applyRoadmap = useCallback((data) => {
+        setRoadmap(data);
+        setFlowNodes((current) => toFlowNodes(data.nodes, current));
+    }, []);
+
+    useEffect(() => {
+        let ignore = false;
+
+        getRoadmap(project.id)
+            .then((data) => {
+                if (!ignore) applyRoadmap(data);
+            })
+            .catch((error) => {
+                if (!ignore) setErrorMessage(getFriendlyErrorMessage(error));
+            });
+
+        return () => {
+            ignore = true;
+        };
+    }, [project.id, applyRoadmap]);
+
+    const saveMoves = useCallback(async () => {
+        clearTimeout(moveTimer.current);
+        if (moves.current.size === 0) return;
+
+        const positions = [...moves.current].map(([id, {x, y}]) => ({id, x, y}));
+        moves.current.clear();
+        try {
+            await moveNodes(project.id, positions);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
+        }
+    }, [project.id, showError]);
+
+    // 移動した直後に画面を離れても、保存する
+    useEffect(() => () => {
+        saveMoves();
+    }, [saveMoves]);
+
+    const handleNodesChange = (changes) => {
+        setFlowNodes((current) => changes.applyTo(current));
+
+        const finished = changes.getByType("position").filter(({dragging, position}) => !dragging && position);
+        if (finished.length === 0) return;
+
+        finished.forEach(({id, position}) => moves.current.set(Number(id), position));
+        clearTimeout(moveTimer.current);
+        moveTimer.current = setTimeout(saveMoves, MOVE_SAVE_DELAY_MS);
+    };
+
+    const reload = async () => {
+        try {
+            applyRoadmap(await getRoadmap(project.id));
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    /** 変更を送り、返ってきた全体を表示する。失敗したら null を返す */
+    const submit = async (request, message) => {
+        setIsSubmitting(true);
+        try {
+            await saveMoves(); // 返ってくる位置が古くならないよう、先に保存する
+            const data = await request();
+            applyRoadmap(data);
+            if (message) showSuccess(message);
+            return data;
+        } catch (error) {
+            // ほかの人が先に変更したか、削除した
+            if (error.status === 409 || error.status === 404) {
+                await Promise.all([reload(), onStale()]);
+                // 開いたままでは、古い内容をもとに何度も保存しようとしてしまう
+                setModal(null);
+                showError(t("roadmap.conflict"));
+            } else {
+                showError(getFriendlyErrorMessage(error));
+            }
+            return null;
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const getNewPosition = () => {
+        const selected = flowNodes.find(({id}) => id === String(selectedId));
+        let position;
+        if (selected) {
+            position = {x: selected.position.x + NODE_GAP, y: selected.position.y};
+        } else if (flowRef.current && canvasRef.current) {
+            const {left, top, width, height} = canvasRef.current.getBoundingClientRect();
+            position = flowRef.current.screenToFlowPosition({x: left + width / 2 - 110, y: top + height / 2 - 50});
+        } else {
+            position = {x: 0, y: 0};
+        }
+
+        // ほかの項目にぴったり重なると、下にあることに気づけない
+        while (flowNodes.some((node) =>
+            Math.abs(node.position.x - position.x) < 40 && Math.abs(node.position.y - position.y) < 40
+        )) {
+            position = {x: position.x, y: position.y + 140};
+        }
+        return position;
+    };
+
+    const handleSave = async (values) => {
+        const {node} = modal;
+        const data = await (node
+            ? submit(() => updateNode(project.id, node.id, values, node.version), t("roadmap.updated"))
+            : submit(() => addNode(project.id, values, getNewPosition()), t("roadmap.created", {name: values.title})));
+        if (!data) return;
+
+        setModal(null);
+        if (!node) setSelectedId(Math.max(...data.nodes.map(({id}) => id)));
+    };
+
+    const handleDelete = async () => {
+        const data = await submit(
+            () => deleteNode(project.id, deleteTarget.id),
+            t("roadmap.deleted", {name: deleteTarget.title}),
+        );
+        setDeleteTarget(null);
+        if (data) setSelectedId(null);
+    };
+
+    const handleChangeStatus = (node, status) => submit(
+        () => changeNodeStatus(project.id, node.id, status),
+        t("roadmap.statusChanged", {name: node.title, status: t(`roadmap.statuses.${node.type}.${status}`)}),
+    );
+
+    const handleConnect = (sourceId, targetId) => submit(() => addEdge(project.id, sourceId, targetId));
+
+    if (!roadmap) {
+        return (
+            <Card>
+                <p className={styles.message} role={errorMessage ? "alert" : "status"}>
+                    {errorMessage ?? t("common.loading")}
+                </p>
+            </Card>
+        );
+    }
+
+    const canEdit = roadmap.canEdit && !isNarrow;
+    const isEmpty = roadmap.nodes.length === 0;
+    const selectedNode = roadmap.nodes.find(({id}) => id === selectedId);
+    const details = selectedNode && (
+        <NodeDetails
+            node={selectedNode}
+            roadmap={roadmap}
+            canEdit={canEdit}
+            isSubmitting={isSubmitting}
+            onChangeStatus={handleChangeStatus}
+            onConnect={handleConnect}
+            onDisconnect={(edgeId) => submit(() => deleteEdge(project.id, edgeId))}
+            onEdit={(node) => setModal({node})}
+            onDelete={setDeleteTarget}
+        />
+    );
+
+    return (
+        <>
+            {roadmap.canEdit && (
+                <div className={styles.toolbar}>
+                    <p>{t(isNarrow ? "roadmap.mobileHint" : "roadmap.hint")}</p>
+                    {canEdit && (
+                        <Button size="sm" onClick={() => setModal({})}>
+                            <i className="bi bi-plus-lg"></i> {t("roadmap.add")}
+                        </Button>
+                    )}
+                </div>
+            )}
+
+            {isEmpty && (isNarrow || !canEdit) && (
+                <Card><p className={styles.message}>{t("roadmap.emptyReadOnly")}</p></Card>
+            )}
+
+            {isNarrow && !isEmpty && <NodeList nodes={roadmap.nodes} onSelect={setSelectedId}/>}
+
+            {isNarrow && (
+                <Modal
+                    isOpen={Boolean(selectedNode)}
+                    title={selectedNode?.title}
+                    icon={NODE_TYPE_ICON[selectedNode?.type]}
+                    onClose={() => setSelectedId(null)}
+                >
+                    {details}
+                </Modal>
+            )}
+
+            {!isNarrow && (canEdit || !isEmpty) && (
+                <div className={styles.workspace} ref={canvasRef}>
+                    <RoadmapCanvas
+                        flowNodes={flowNodes}
+                        roadmap={roadmap}
+                        selectedId={selectedId}
+                        onNodesChange={handleNodesChange}
+                        onSelect={setSelectedId}
+                        onConnect={handleConnect}
+                        onLoop={() => showError(t("roadmap.cycle"))}
+                        onInit={(instance) => {
+                            flowRef.current = instance;
+                        }}
+                    />
+                    {isEmpty && <p className={styles.empty}>{t("roadmap.empty")}</p>}
+                    {selectedNode && (
+                        <aside className={styles.panel} aria-label={selectedNode.title}>
+                            <div className={styles.panelHeader}>
+                                <h2>{selectedNode.title}</h2>
+                                <CloseButton onClick={() => setSelectedId(null)}/>
+                            </div>
+                            <div className={styles.panelBody}>{details}</div>
+                        </aside>
+                    )}
+                </div>
+            )}
+
+            {modal && (
+                <NodeModal
+                    node={modal.node}
+                    project={project}
+                    isSubmitting={isSubmitting}
+                    onSubmit={handleSave}
+                    onClose={() => setModal(null)}
+                />
+            )}
+
+            <ExclamationModal
+                title={t("common.delete")}
+                isOpen={deleteTarget !== null}
+                confirmDisabled={isSubmitting}
+                onConfirm={handleDelete}
+                onCancel={() => setDeleteTarget(null)}
+                size="sm"
+            >
+                <p>{tRich("roadmap.deleteConfirm", {name: <strong key="name">{deleteTarget?.title}</strong>})}</p>
+                <p>{t("roadmap.deleteNote")}</p>
+            </ExclamationModal>
+        </>
+    );
+}

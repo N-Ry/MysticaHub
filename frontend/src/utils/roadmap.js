@@ -1,0 +1,37 @@
+import {isOverdue} from "./project.js";
+
+// バックエンドの RoadmapNode.Type と揃える
+export const NODE_TYPE_ICON = {
+    TASK: "bi-check2-square",
+    MILESTONE: "bi-flag",
+    EVENT: "bi-calendar-event",
+};
+
+export const NODE_TYPES = Object.keys(NODE_TYPE_ICON);
+
+export const NODE_STATUS_VARIANT = {
+    TODO: "neutral",
+    IN_PROGRESS: "warning",
+    DONE: "success",
+};
+
+/** イベントの日付は期日ではないため、過ぎても期限切れにしない */
+export const isNodeOverdue = (node) => node.type !== "EVENT" && node.status !== "DONE" && isOverdue(node);
+
+/** source の次に target を置くと循環するか。バックエンドの RoadmapGraph.wouldLoop と同じ判定 */
+export function wouldLoop(edges, sourceId, targetId) {
+    const remaining = [sourceId];
+    const visited = new Set();
+
+    while (remaining.length > 0) {
+        const id = remaining.pop();
+        if (id === targetId) return true;
+        if (visited.has(id)) continue;
+
+        visited.add(id);
+        edges.forEach((edge) => {
+            if (edge.targetId === id) remaining.push(edge.sourceId);
+        });
+    }
+    return false;
+}

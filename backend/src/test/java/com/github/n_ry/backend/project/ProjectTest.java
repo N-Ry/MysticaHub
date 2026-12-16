@@ -9,6 +9,9 @@ import com.github.n_ry.backend.project.model.Project;
 import com.github.n_ry.backend.project.model.ProjectMember;
 import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
+import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
 import com.github.n_ry.backend.project.service.ProjectAccessPolicy;
 import com.github.n_ry.backend.project.service.ProjectService;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
@@ -68,6 +71,12 @@ class ProjectTest {
     private ProjectMemberRepository members;
     @MockitoBean
     private FileMetadataRepository files;
+    @MockitoBean
+    private RoadmapNodeRepository nodes;
+    @MockitoBean
+    private RoadmapEdgeRepository edges;
+    @MockitoBean
+    private RoadmapAssigneeRepository assignees;
 
     private final List<ProjectMember> saved = new ArrayList<>();
     private Project project;
@@ -200,6 +209,7 @@ class ProjectTest {
         perform(delete(URL), owner).andExpect(status().isNoContent());
         perform(delete(URL), admin).andExpect(status().isNoContent());
         verify(files, times(2)).detachFromProject(10L);
+        verify(nodes, times(2)).deleteByProject(10L);
     }
 
     // ===== 参加者 =====
@@ -252,6 +262,9 @@ class ProjectTest {
         perform(delete(URL + "/members/3"), manager).andExpect(status().isOk());
         perform(delete(URL + "/members/2"), owner).andExpect(status().isOk());
         assertTrue(saved.isEmpty());
+        for (long id : new long[]{2, 3, 4}) {
+            verify(assignees).deleteByProjectAndUser(10L, id);
+        }
 
         perform(delete(URL + "/members/1"), owner).andExpect(status().isNotFound());
     }

@@ -1,5 +1,5 @@
-import {useEffect, useState} from "react";
-import {Navigate, useNavigate, useParams} from "react-router-dom";
+import {lazy, Suspense, useEffect, useState} from "react";
+import {Link, Navigate, useNavigate, useParams, useSearchParams} from "react-router-dom";
 import {deleteProject, getProject, updateProject} from "../../../../api/projectApi.js";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
 import {Button, CancelButton, SubmitButton} from "../../../../components/common/Buttons/Buttons.jsx";
@@ -16,6 +16,14 @@ import ProjectForm from "../../components/ProjectForm/ProjectForm.jsx";
 import ProjectStatusBadge from "../../components/ProjectStatusBadge/ProjectStatusBadge.jsx";
 import styles from "./ProjectDetail.module.css";
 
+// グラフのライブラリが大きいため、開いたときに読み込む
+const Roadmap = lazy(() => import("../../components/Roadmap/Roadmap.jsx"));
+
+const TABS = [
+    {id: "overview", icon: "bi-info-circle"},
+    {id: "roadmap", icon: "bi-diagram-3"},
+];
+
 export default function ProjectDetail() {
     const {id} = useParams();
 
@@ -30,6 +38,7 @@ export default function ProjectDetail() {
 function ProjectDetailContent({id}) {
     const {t, tRich} = useI18n();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [project, setProject] = useState(null);
@@ -53,6 +62,19 @@ function ProjectDetailContent({id}) {
             ignore = true;
         };
     }, [id]);
+
+    // 再読み込みや共有で同じ画面を開けるよう、タブは URL に持つ
+    const requestedTab = searchParams.get("tab");
+    const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : TABS[0].id;
+    const isOverview = activeTab === "overview";
+
+    const refresh = async () => {
+        try {
+            setProject(await getProject(id));
+        } catch (error) {
+            console.error(error);
+        }
+    };
 
     const reloadAfterConflict = async () => {
         try {
@@ -97,17 +119,17 @@ function ProjectDetailContent({id}) {
         <Page
             title={project?.name ?? t("projects.detailTitle")}
             heading={<span className={styles.heading}>{project?.name ?? t("projects.detailTitle")}</span>}
-            actions={!editing && (
+            actions={!(isOverview && editing) && (
                 <>
                     <Button variant="secondary" onClick={() => navigate("/projects")}>
                         <i className="bi bi-arrow-left"></i> {t("projects.backToList")}
                     </Button>
-                    {project?.canAdminister && (
+                    {isOverview && project?.canAdminister && (
                         <Button variant="danger" onClick={() => setIsDeleting(true)}>
                             <i className="bi bi-trash"></i> {t("common.delete")}
                         </Button>
                     )}
-                    {project?.canEdit && (
+                    {isOverview && project?.canEdit && (
                         <Button onClick={() => setEditing(project)}>
                             <i className="bi bi-pencil"></i> {t("common.edit")}
                         </Button>
@@ -115,8 +137,31 @@ function ProjectDetailContent({id}) {
                 </>
             )}
         >
+            {project && (
+                <nav className={styles.tabs} aria-label={t("projects.tabs.label")}>
+                    {TABS.map((tab) => (
+                        <Link
+                            key={tab.id}
+                            to={`?tab=${tab.id}`}
+                            replace
+                            className={styles.tab}
+                            aria-current={activeTab === tab.id ? "page" : undefined}
+                        >
+                            <i className={`bi ${tab.icon}`}></i> {t(`projects.tabs.${tab.id}`)}
+                        </Link>
+                    ))}
+                </nav>
+            )}
+
+            {project && activeTab === "roadmap" && (
+                <Suspense fallback={<Card><p className={styles.message} role="status">{t("common.loading")}</p></Card>}>
+                    <Roadmap project={project} onStale={refresh}/>
+                </Suspense>
+            )}
+
+            {/* 編集中の内容を失わないよう、ほかのタブを開いている間も隠すだけにする */}
             {project ? (
-                <div className={styles.layout}>
+                <div className={styles.layout} hidden={!isOverview}>
                     <Card title={t(editing ? "projects.editInformation" : "projects.information")} mutedHeader>
                         {editing ? (
                             <ProjectForm project={editing} onSubmit={handleSave}>

@@ -9,6 +9,9 @@ import com.github.n_ry.backend.project.model.ProjectMember;
 import com.github.n_ry.backend.project.model.ProjectMember.Role;
 import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
+import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.user.repository.UserRepository;
@@ -29,6 +32,9 @@ public class ProjectService {
     private final ProjectMemberRepository members;
     private final UserRepository users;
     private final FileMetadataRepository files;
+    private final RoadmapNodeRepository nodes;
+    private final RoadmapEdgeRepository edges;
+    private final RoadmapAssigneeRepository assignees;
     private final ProjectAccessPolicy policy;
 
     public ProjectService(
@@ -36,12 +42,18 @@ public class ProjectService {
             ProjectMemberRepository members,
             UserRepository users,
             FileMetadataRepository files,
+            RoadmapNodeRepository nodes,
+            RoadmapEdgeRepository edges,
+            RoadmapAssigneeRepository assignees,
             ProjectAccessPolicy policy
     ) {
         this.projects = projects;
         this.members = members;
         this.users = users;
         this.files = files;
+        this.nodes = nodes;
+        this.edges = edges;
+        this.assignees = assignees;
         this.policy = policy;
     }
 
@@ -96,6 +108,9 @@ public class ProjectService {
         require(policy.canAdminister(project, user));
 
         files.detachFromProject(id);
+        assignees.deleteByProject(id);
+        edges.deleteByProject(id);
+        nodes.deleteByProject(id);
         members.deleteByProject(id);
         projects.delete(project);
     }
@@ -145,7 +160,7 @@ public class ProjectService {
         return toResponse(project, members.findByProject(id), user);
     }
 
-    /** 自分が抜けることは、誰でもできる */
+    /** 自分が抜けることは、誰でもできる。ロードマップの担当からも外れる */
     @Transactional
     public ProjectResponse removeMember(Long id, Long userId, SecurityUser user) {
         Project project = findForUpdate(id);
@@ -160,6 +175,7 @@ public class ProjectService {
         }
 
         members.delete(member.orElseThrow(ProjectService::notFound));
+        assignees.deleteByProjectAndUser(id, userId);
         return toResponse(project, members.findByProject(id), user);
     }
 

@@ -1,0 +1,116 @@
+.details {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.action {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.properties {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: 0;
+}
+
+.properties dt {
+    margin-bottom: 6px;
+    color: var(--text-light);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.properties dd {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.assignees {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.description {
+    white-space: pre-wrap;
+}
+
+.predecessors {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.predecessors li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+}
+
+.predecessors span {
+    flex: 1;
+    min-width: 0;
+}
+
+.predecessors button {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+}
+
+.predecessors button:hover,
+.predecessors button:focus-visible {
+    color: var(--destructive);
+    background: var(--background-hover);
+}
+
+.select {
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 10px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+}
+
+.select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-subtle);
+}
