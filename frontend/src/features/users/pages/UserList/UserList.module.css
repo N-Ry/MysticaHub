@@ -2,13 +2,76 @@
     width: 100%;
 }
 
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.filters input,
+.filters select {
+    padding: 8px 12px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+}
+
+.filters input:focus,
+.filters select:focus {
+    border-color: var(--primary);
+    outline: 2px solid var(--primary-light);
+}
+
+.filters .search {
+    flex: 1 1 260px;
+    max-width: 400px;
+}
+
+.count {
+    margin-left: auto;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.roleButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    margin-left: -6px;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.roleButton:hover:not(:disabled),
+.roleButton:focus-visible {
+    color: var(--primary);
+    background: var(--background-hover);
+}
+
+.roleButton:disabled {
+    cursor: default;
+}
+
 /* 列が重ならない幅。狭い画面では横にスクロールする */
 .page div table {
-    min-width: 1080px;
+    min-width: 1200px;
 }
 
 .page .wide {
-    width: 22%;
+    width: 19%;
+}
+
+.page .lastLogin {
+    width: 16%;
 }
 
 .page .email {

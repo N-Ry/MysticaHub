@@ -1,6 +1,6 @@
 package com.github.n_ry.backend.config;
 
-import com.github.n_ry.backend.auth.filter.LockedUserFilter;
+import com.github.n_ry.backend.auth.filter.AccountStateFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,7 +28,11 @@ import org.springframework.security.web.context.SecurityContextRepository;
 @EnableWebSecurity
 public class SecurityConfig {
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, UserDetailsService userDetailsService) throws Exception{
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            UserDetailsService userDetailsService,
+            SecurityContextRepository securityContextRepository
+    ) throws Exception{
         http
                 .cors(Customizer.withDefaults())
 
@@ -36,7 +40,7 @@ public class SecurityConfig {
                 //.cors(AbstractHttpConfigurer::disable)
                 .csrf(AbstractHttpConfigurer::disable)
 
-                .addFilterBefore(new LockedUserFilter(userDetailsService), AuthorizationFilter.class)
+                .addFilterBefore(new AccountStateFilter(userDetailsService, securityContextRepository), AuthorizationFilter.class)
 
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers(
