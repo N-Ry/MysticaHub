@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {fetchExports, getExportFileUrl, startExport} from "../../../../api/exportApi.js";
-import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
+import {Button, LinkButton} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
@@ -15,6 +15,8 @@ const LABEL_KEYS = {
     "minecraft:the_nether": "changes.dimensions.THE_NETHER",
     "minecraft:the_end": "changes.dimensions.THE_END",
 };
+
+const formatOption = (label, size) => `${label} (${formatBytes(size, 1)})`;
 
 function download(url) {
     const link = document.createElement("a");
@@ -34,7 +36,8 @@ export default function WorldDownloadPanel({status, operation, onOperationChange
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [overview, setOverview] = useState(null);
-    const [excluded, setExcluded] = useState([]); // 最初はすべて選んだ状態にする
+    const [dimension, setDimension] = useState(""); // 空ならすべて
+    const [readyId, setReadyId] = useState(null); // 受け取れるようになった ZIP
     const [isSubmitting, setIsSubmitting] = useState(false);
     const lastFinishedAt = useRef(null);
     const startedId = useRef(null);
@@ -58,6 +61,8 @@ export default function WorldDownloadPanel({status, operation, onOperationChange
                 if (result.error) {
                     showError(getWorldResultMessage(result.error));
                 } else {
+                    // 続けて使うとブラウザーに止められることがあるため、押して受け取れるボタンも出す
+                    setReadyId(id);
                     download(getExportFileUrl(id));
                     showSuccess(t("worldDownload.ready"));
                 }
@@ -76,17 +81,15 @@ export default function WorldDownloadPanel({status, operation, onOperationChange
     if (!overview?.canDownload) return null;
 
     const {dimensions} = overview;
-    const selected = dimensions.map(({id}) => id).filter((id) => !excluded.includes(id));
+    const totalSize = dimensions.reduce((sum, {size}) => sum + size, 0);
     const isBusy = isSubmitting || operation !== "NONE" || !["ONLINE", "OFFLINE"].includes(status);
-
-    const toggle = (id) => setExcluded((ids) =>
-        ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]);
 
     const handleDownload = async () => {
         setIsSubmitting(true);
         try {
-            const {id} = await startExport(selected);
+            const {id} = await startExport(dimension ? [dimension] : dimensions.map(({id}) => id));
             startedId.current = id;
+            setReadyId(null);
             onOperationChange("EXPORT");
         } catch (error) {
             showError(getWorldErrorMessage(error));
@@ -98,13 +101,28 @@ export default function WorldDownloadPanel({status, operation, onOperationChange
     return (
         <Card
             title={t("worldDownload.title")}
-            description={t("worldDownload.description")}
             padded={false}
             actions={
-                <Button disabled={isBusy || selected.length === 0} onClick={handleDownload}>
-                    <i className="bi bi-download"></i>
-                    {t("worldDownload.download")}
-                </Button>
+                <>
+                    <select
+                        className={styles.select}
+                        aria-label={t("worldDownload.dimension")}
+                        value={dimension}
+                        disabled={isBusy || dimensions.length === 0}
+                        onChange={(e) => setDimension(e.target.value)}
+                    >
+                        <option value="">{formatOption(t("worldDownload.all"), totalSize)}</option>
+                        {dimensions.map(({id, size}) => (
+                            <option key={id} value={id}>
+                                {formatOption(LABEL_KEYS[id] ? t(LABEL_KEYS[id]) : id, size)}
+                            </option>
+                        ))}
+                    </select>
+                    <Button disabled={isBusy || dimensions.length === 0} onClick={handleDownload}>
+                        <i className="bi bi-download"></i>
+                        {t("worldDownload.download")}
+                    </Button>
+                </>
             }
         >
             {operation === "EXPORT" && (
@@ -114,30 +132,24 @@ export default function WorldDownloadPanel({status, operation, onOperationChange
                 </p>
             )}
 
+            {readyId && (
+                <div className={`${changeStyles.progress} ${styles.ready}`} role="status">
+                    <i className="bi bi-check-circle"></i>
+                    <span>{t("worldDownload.readyNote")}</span>
+                    <LinkButton variant="secondary" size="sm" href={getExportFileUrl(readyId)} download>
+                        <i className="bi bi-download"></i>
+                        {t("common.download")}
+                    </LinkButton>
+                </div>
+            )}
+
             {dimensions.length === 0 ? (
                 <p className={changeStyles.empty}>{t("worldDownload.empty")}</p>
             ) : (
-                <div className={styles.body}>
-                    <ul className={styles.dimensions}>
-                        {dimensions.map(({id, size}) => (
-                            <li key={id}>
-                                <label>
-                                    <input
-                                        type="checkbox"
-                                        checked={!excluded.includes(id)}
-                                        disabled={isBusy}
-                                        onChange={() => toggle(id)}
-                                    />
-                                    {LABEL_KEYS[id] ? t(LABEL_KEYS[id]) : id}
-                                    <span>{formatBytes(size, 1)}</span>
-                                </label>
-                            </li>
-                        ))}
-                    </ul>
-                    {selected.length < dimensions.length && (
-                        <p className={changeStyles.note}>{t("worldDownload.partialNote")}</p>
-                    )}
-                </div>
+                <p className={styles.note}>
+                    {t("worldDownload.description")}
+                    {dimension && <strong>{t("worldDownload.partialNote")}</strong>}
+                </p>
             )}
         </Card>
     );
