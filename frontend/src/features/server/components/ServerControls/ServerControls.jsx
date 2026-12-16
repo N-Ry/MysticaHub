@@ -3,20 +3,13 @@ import styles from "./ServerControls.module.css";
 import {fetchServerMetrics, fetchServerStatus, runServer, stopServer} from "../../../../api/serverApi.js";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import {SERVER_STATUS_VIEW} from "../../../../utils/serverStatus.js";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 
 const POLL_INTERVAL_MS = 3000;
 const EMPTY_METRICS = {cpu: 0, ramUsed: "0.0", ramTotal: "0.0"};
-
-const STATUS_VIEW = {
-    ONLINE: {labelKey: "server.online", variant: "success"},
-    STARTING: {labelKey: "server.startingStatus", variant: "warning"},
-    STOPPING: {labelKey: "server.stopping", variant: "warning"},
-    OFFLINE: {labelKey: "server.offline", variant: "danger"},
-    CHECKING: {labelKey: "server.checking", variant: "neutral"},
-};
 
 export default function ServerControls({status, onStatusChange, operation, onOperationChange}) {
     const {t} = useI18n();
@@ -29,7 +22,7 @@ export default function ServerControls({status, onStatusChange, operation, onOpe
     const isOffline = status === "OFFLINE";
     // バックアップや反映などの処理中は、サーバー側でも起動と停止を受け付けない
     const isLocked = loading || operation !== "NONE";
-    const statusView = STATUS_VIEW[status] ?? STATUS_VIEW.OFFLINE;
+    const statusView = SERVER_STATUS_VIEW[status] ?? SERVER_STATUS_VIEW.OFFLINE;
 
     // ステータスと（オンライン時は）メトリクスを定期的に同期する
     useEffect(() => {

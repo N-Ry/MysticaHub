@@ -26,5 +26,5 @@
     grid-template-rows: 1fr;
     margin-bottom: 24px;
     opacity: 1;
-    transform: translateY(0);
+    transform: none; /* 値があると、中で開くダイアログの position: fixed がこの枠を基準にしてしまう */
 }

@@ -2,6 +2,7 @@ import {Navigate, Route, Routes} from "react-router-dom";
 import AdminRoute from "./AdminRoute.jsx";
 import DashboardPage from "../features/dashboard/Dashboard.jsx";
 import UserList from "../features/users/pages/UserList/UserList.jsx";
+import UserProfile from "../features/users/pages/UserProfile/UserProfile.jsx";
 import Files from "../features/files/Files.jsx";
 import FileDetail from "../features/files/pages/FileDetail/FileDetail.jsx";
 import Settings from "../features/settings/Settings.jsx";
@@ -15,6 +16,7 @@ export default function MainRouter() {
 
             {/* Users */}
             <Route path="/users" element={<AdminRoute><UserList /></AdminRoute>}/>
+            <Route path="/users/:username" element={<UserProfile />}/>
 
             {/* Files */}
             <Route path="/files" element={<Files />}/>

@@ -1,0 +1,46 @@
+.list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.more {
+    display: flex;
+    justify-content: center;
+    padding-top: 6px;
+}
+
+.row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 20px;
+    font-size: 13px;
+}
+
+.icon {
+    color: var(--primary);
+}
+
+.text {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.title {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.title:hover {
+    text-decoration: underline;
+}
+
+.date {
+    flex-shrink: 0;
+    color: var(--text-light);
+    font-size: 11px;
+}

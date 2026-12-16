@@ -1,4 +1,4 @@
-import {useEffect} from "react";
+import {useEffect, useRef} from "react";
 import styles from "./Modals.module.css";
 import {Button, CloseButton} from "../Buttons/Buttons.jsx";
 import {useI18n} from "../../../i18n/index.js";
@@ -14,20 +14,29 @@ const TONE_CLASS = {
     danger: styles.iconDanger,
 };
 
-/** モーダル表示中のみ Escape キーで handler を呼ぶ */
+/**
+ * モーダル表示中のみ Escape キーで handler を呼ぶ。返した ref は role="dialog" の要素に付ける。
+ * モーダルが重なっているときは、一番手前だけを閉じる
+ */
 function useEscapeKey(isActive, handler) {
+    const dialogRef = useRef(null);
+
     useEffect(() => {
         if (!isActive || !handler) return;
 
         const handleKeyDown = (event) => {
-            if (event.key === "Escape") {
-                handler();
-            }
+            if (event.key !== "Escape") return;
+            if ([...document.querySelectorAll('[role="dialog"]')].at(-1) !== dialogRef.current) return;
+
+            event.stopImmediatePropagation(); // 手前が閉じた直後に、奥のモーダルまで閉じないようにする
+            handler();
         };
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [isActive, handler]);
+
+    return dialogRef;
 }
 
 /**
@@ -49,13 +58,13 @@ export function Modal({
                           padded = true,
                           closeOnEscape = true,
                       }) {
-    useEscapeKey(isOpen && closeOnEscape, onClose);
+    const dialogRef = useEscapeKey(isOpen && closeOnEscape, onClose);
 
     if (!isOpen) return null;
 
     return (
         <div className={styles.overlay}>
-            <div className={`${styles.content} ${SIZE_CLASS[size] ?? styles.md}`} role="dialog" aria-modal="true">
+            <div ref={dialogRef} className={`${styles.content} ${SIZE_CLASS[size] ?? styles.md}`} role="dialog" aria-modal="true">
                 <div className={styles.header}>
                     <h4 className={styles.title}>
                         {icon && <i className={`bi ${icon} ${TONE_CLASS[tone] ?? ""}`}></i>}
@@ -84,7 +93,7 @@ export function SuccessModal({
                                  actionButtonText,
                              }) {
     const {t} = useI18n();
-    useEscapeKey(isOpen, onAction);
+    const dialogRef = useEscapeKey(isOpen, onAction);
 
     if (!isOpen) return null;
 
@@ -96,7 +105,7 @@ export function SuccessModal({
 
     return (
         <div className={styles.overlay} onClick={handleBackdropClick}>
-            <div className={`${styles.content} ${styles.sm} ${styles.success}`} role="dialog" aria-modal="true">
+            <div ref={dialogRef} className={`${styles.content} ${styles.sm} ${styles.success}`} role="dialog" aria-modal="true">
                 <i className={`bi bi-check-circle-fill ${styles.successIcon}`}></i>
                 <h3 className={styles.successTitle}>
                     {title}

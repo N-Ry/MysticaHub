@@ -99,6 +99,12 @@
     align-items: center;
     gap: 12px;
     padding: 12px;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+}
+
+.menuHeader:hover {
+    background: var(--background-hover);
 }
 
 .menuName {

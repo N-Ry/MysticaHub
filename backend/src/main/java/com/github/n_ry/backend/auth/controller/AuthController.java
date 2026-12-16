@@ -6,7 +6,6 @@ import com.github.n_ry.backend.auth.dto.RegisterRequest;
 import com.github.n_ry.backend.auth.dto.UserResponse;
 import com.github.n_ry.backend.auth.dto.UsernameRequest;
 import com.github.n_ry.backend.auth.model.SecurityUser;
-import com.github.n_ry.backend.auth.service.AccountException;
 import com.github.n_ry.backend.auth.service.AuthService;
 import com.github.n_ry.backend.user.model.User;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,13 +47,6 @@ public class AuthController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(UserResponse.from(user));
-    }
-
-    @ExceptionHandler(AccountException.class)
-    public ResponseEntity<?> handleAccountError(AccountException e) {
-        return ResponseEntity.status(e.getCode().status()).body(
-                Map.of("success", false, "error", e.getCode().name())
-        );
     }
 
     @PostMapping("/login")

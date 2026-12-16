@@ -112,26 +112,25 @@
     width: 18px;
     height: 18px;
     flex-shrink: 0;
+    padding: 0;
+    border: none;
     border-radius: 3px;
+}
+
+button.cell {
     cursor: pointer;
-    transition:
-            transform 0.1s ease,
-            opacity 0.1s ease;
+    transition: transform 0.1s ease;
 }
 
-.cell:hover {
+button.cell:hover {
     transform: scale(1.15);
-    opacity: 0.9;
 }
 
-.cell.empty {
-    background: transparent;
-    cursor: default;
-}
-
-.cell.empty:hover {
-    transform: none;
-    opacity: 1;
+/* スクロール領域の端で切れないよう、枠は内側に付ける */
+button.cell:focus-visible,
+button.cell[aria-pressed="true"] {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
 }
 
 .level0 {
@@ -155,33 +154,65 @@
 }
 
 /* Legend */
+.footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 0 20px 16px;
+    color: var(--text-light);
+}
+
+.hint {
+    font-size: 11px;
+}
+
 .legend {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 5px;
-    padding: 0 20px 16px;
-    color: var(--text-light);
+    margin-left: auto;
     font-size: 9px;
 }
 
 .legend .cell {
     width: 11px;
     height: 11px;
-    cursor: default;
 }
 
-.legend .cell:hover {
-    transform: none;
-    opacity: 1;
+/* Timeline */
+.timeline {
+    padding-bottom: 10px;
+    border-top: 1px solid var(--border);
+}
+
+.timelineHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    min-height: 46px;
+    padding: 8px 20px;
+}
+
+.timelineHeader h3 {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.note {
+    margin: 0;
+    padding: 12px 20px;
+    color: var(--text-secondary);
+    font-size: 13px;
 }
 
 @media (max-width: 768px) {
     .chart {
         padding: 14px 18px 10px;
-    }
-
-    .legend {
-        padding: 0 18px 14px;
     }
 }

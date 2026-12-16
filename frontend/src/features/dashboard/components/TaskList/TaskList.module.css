@@ -1,0 +1,38 @@
+.list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.list li + li {
+    border-top: 1px solid var(--border-subtle);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 20px;
+    color: var(--text);
+    font-size: 14px;
+    text-decoration: none;
+    transition: background-color var(--transition);
+}
+
+.row:hover {
+    background: var(--surface-muted);
+}
+
+.icon {
+    color: var(--warning);
+}
+
+.label {
+    flex: 1;
+    min-width: 0;
+}
+
+.arrow {
+    color: var(--text-muted);
+    font-size: 12px;
+}

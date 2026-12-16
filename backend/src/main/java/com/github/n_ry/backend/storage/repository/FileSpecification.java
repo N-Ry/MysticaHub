@@ -13,6 +13,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 
 public class FileSpecification {
@@ -28,19 +29,14 @@ public class FileSpecification {
         );
     }
 
+    /** 大文字と小文字は区別しない。like と違い、ファイル名によく使う _ や % もそのままの文字として探せる */
     public Specification<FileMetadata> nameContains(String name) {
-        if (StringUtils.isEmpty(name)) {
-            return null;
-        } else {
-            return (root, query, builder) -> {
-                Predicate[] predicates = {
-                        builder.like(root.get("name"), "%" + name + "%")
-                };
+        if (StringUtils.isEmpty(name)) return null;
 
-                return builder.or(predicates);
-            };
-        }
-    };
+        String keyword = name.toLowerCase(Locale.ROOT);
+        return (root, query, builder) ->
+                builder.greaterThan(builder.locate(builder.lower(root.get("name")), keyword), 0);
+    }
 
     public Specification<FileMetadata> latestVersionPerName(String versionType, SecurityUser currentUser) {
         if (!"LATEST".equalsIgnoreCase(versionType)) {
@@ -82,6 +78,12 @@ public class FileSpecification {
         }
     }
 
+    public Specification<FileMetadata> uploadedBy(String username) {
+        if (StringUtils.isEmpty(username)) return null;
+
+        return (root, query, builder) -> builder.equal(root.get("user").get("username"), username);
+    }
+
     public Specification<FileMetadata> withConditions(String search, FileFilterDto filter, SecurityUser currentUser) {
         String versionType = (filter != null) ? filter.version() : null;
         List<String> tags = (filter != null) ? filter.getTagList() : null;
@@ -101,6 +103,11 @@ public class FileSpecification {
         Specification<FileMetadata> tagsSpec = tagsContainAll(tags);
         if (tagsSpec != null) {
             spec = spec.and(tagsSpec);
+        }
+
+        Specification<FileMetadata> uploaderSpec = uploadedBy(filter != null ? filter.uploader() : null);
+        if (uploaderSpec != null) {
+            spec = spec.and(uploaderSpec);
         }
 
         return spec;

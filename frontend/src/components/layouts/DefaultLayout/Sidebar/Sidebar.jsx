@@ -28,7 +28,7 @@ const NAV_SECTIONS = [
     {
         labelKey: "nav.system",
         items: [
-            {to: "/users", icon: "bi-people", labelKey: "nav.users", adminOnly: true},
+            {to: "/users", icon: "bi-people", labelKey: "nav.users", adminOnly: true, end: true},
             {to: "/settings", icon: "bi-gear", labelKey: "nav.settings"},
         ],
     },

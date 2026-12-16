@@ -7,7 +7,8 @@ import java.util.List;
 public record FileFilterDto(
         String tags,
         Long projectId,
-        String version  // "LATEST" or "ALL"
+        String version,  // "LATEST" or "ALL"
+        String uploader  // ユーザーネーム
 ) {
     public List<String> getTagList() {
         if (tags == null || tags.isBlank()) {

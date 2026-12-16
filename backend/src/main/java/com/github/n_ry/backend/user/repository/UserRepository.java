@@ -44,6 +44,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
     int updateDisplayName(String email, String displayName);
 
     @Modifying(clearAutomatically = true)
+    @Query("""
+            update User u set u.bio = :bio, u.minecraftName = :minecraftName, u.links = :links,
+                u.emailPublic = :emailPublic
+            where u.id = :id
+            """)
+    int updateProfile(Long id, String bio, String minecraftName, String links, boolean emailPublic);
+
+    @Modifying(clearAutomatically = true)
+    @Query("update User u set u.avatarVersion = :version where u.id = :id")
+    int updateAvatarVersion(Long id, Long version);
+
+    @Modifying(clearAutomatically = true)
     @Query("update User u set u.enabled = true where u.id = :id")
     int enable(Long id);
 

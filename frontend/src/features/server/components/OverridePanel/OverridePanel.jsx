@@ -4,6 +4,7 @@ import Badge from "../../../../components/common/Badge/Badge.jsx";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
 import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
+import UserLink from "../../../../components/common/User/UserLink/UserLink.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
@@ -211,7 +212,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
                                     <td>
                                         <button type="button" className={styles.rowTitle}>{override.title}</button>
                                     </td>
-                                    <td>{override.author}</td>
+                                    <td><UserLink name={override.author} username={override.authorUsername}/></td>
                                     <td>{formatBytes(override.size, 1)}</td>
                                     <td><Badge variant={view.variant}>{t(view.labelKey)}</Badge></td>
                                     <td>{new Date(override.createdAt).toLocaleDateString(locale)}</td>

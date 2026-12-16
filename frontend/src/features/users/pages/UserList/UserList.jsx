@@ -3,6 +3,7 @@ import { changeUserRole, changeUserStatus, getRoles, getUsers } from "../../../.
 import Badge from "../../../../components/common/Badge/Badge.jsx";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
+import FilterBar, {FilterField} from "../../../../components/common/Form/FilterBar/FilterBar.jsx";
 import PagingTable from "../../../../components/common/Table/PagingTable/PagingTable.jsx";
 import Page from "../../../../components/layouts/Page/Page.jsx";
 import styles from "./UserList.module.css"
@@ -16,7 +17,6 @@ import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
 import RoleModal from "../../components/RoleModal/RoleModal.jsx";
 
 const PAGE_SIZE = 10;
-const SEARCH_DELAY_MS = 300; // 入力が止まってから検索するまでの時間
 const NO_FILTERS = {keyword: "", status: "", role: ""};
 
 const STATUS_FILTERS = [
@@ -40,7 +40,6 @@ export default function UserList() {
     const [totalPages, setTotalPages] = useState(0);
     const [totalUsers, setTotalUsers] = useState(0);
     const [filters, setFilters] = useState(NO_FILTERS);
-    const [keywordInput, setKeywordInput] = useState("");
     const [roles, setRoles] = useState([]);
     const [roleTarget, setRoleTarget] = useState(null); // ロールを変更中のユーザー
     const [loading, setLoading] = useState(true);
@@ -55,17 +54,6 @@ export default function UserList() {
             showError(t("users.rolesLoadFailed"));
         });
     }, [showError, t]);
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            if (keywordInput.trim() === filters.keyword) return;
-
-            setFilters((current) => ({...current, keyword: keywordInput.trim()}));
-            setPage(1);
-        }, SEARCH_DELAY_MS);
-
-        return () => clearTimeout(timer);
-    }, [keywordInput, filters.keyword]);
 
     useEffect(() => {
         // ページを続けて切り替えたとき、古い応答で上書きしないようにする
@@ -107,16 +95,12 @@ export default function UserList() {
         }
     }
 
-    const changeFilter = (name, value) => {
-        setFilters((current) => ({...current, [name]: value}));
+    const changeFilters = (changes) => {
+        setFilters((current) => ({...current, ...changes}));
         setPage(1);
     };
 
-    const clearFilters = () => {
-        setKeywordInput("");
-        setFilters(NO_FILTERS);
-        setPage(1);
-    };
+    const isFiltered = Boolean(filters.status || filters.role);
 
     const replaceUser = (updated) =>
         setUsers((current) => current.map((item) => item.id === updated.id ? updated : item));
@@ -187,41 +171,33 @@ export default function UserList() {
 
     return (
         <Page title={t("users.title")} subtitle={t("users.subtitle")} className={styles.page}>
-            {/* Search and filters */}
-            <div className={styles.filters}>
-                <input
-                    type="search"
-                    className={styles.search}
-                    placeholder={t("users.search")}
-                    aria-label={t("users.search")}
-                    value={keywordInput}
-                    onChange={(event) => setKeywordInput(event.target.value)}
-                />
-                <select
-                    aria-label={t("users.status")}
-                    value={filters.status}
-                    onChange={(event) => changeFilter("status", event.target.value)}
-                >
-                    <option value="">{t("users.allStatuses")}</option>
-                    {STATUS_FILTERS.map(({value, labelKey}) => (
-                        <option key={value} value={value}>{t(labelKey)}</option>
-                    ))}
-                </select>
-                <select
-                    aria-label={t("users.role")}
-                    value={filters.role}
-                    onChange={(event) => changeFilter("role", event.target.value)}
-                >
-                    <option value="">{t("users.allRoles")}</option>
-                    {roles.map((role) => (
-                        <option key={role.name} value={role.name}>{role.displayName ?? role.name}</option>
-                    ))}
-                </select>
-                {(keywordInput || filters.status || filters.role) && (
-                    <Button variant="ghost" size="sm" onClick={clearFilters}>{t("users.clearFilters")}</Button>
+            <FilterBar
+                placeholder={t("users.search")}
+                onSearch={(keyword) => changeFilters({keyword})}
+                filters={{status: filters.status, role: filters.role}}
+                onApply={changeFilters}
+                renderFilters={(draft, change) => (
+                    <>
+                        <FilterField
+                            label={t("users.status")}
+                            allLabel={t("users.allStatuses")}
+                            value={draft.status}
+                            onChange={(status) => change({status})}
+                            options={STATUS_FILTERS.map(({value, labelKey}) => ({value, label: t(labelKey)}))}
+                        />
+                        <FilterField
+                            label={t("users.role")}
+                            allLabel={t("users.allRoles")}
+                            value={draft.role}
+                            onChange={(role) => change({role})}
+                            options={roles.map(({name, displayName}) => ({value: name, label: displayName ?? name}))}
+                        />
+                    </>
                 )}
-                <span className={styles.count} role="status">{t("users.count", {count: totalUsers})}</span>
-            </div>
+                isFiltered={isFiltered}
+                onClear={() => changeFilters(NO_FILTERS)}
+                count={t("users.count", {count: totalUsers})}
+            />
 
             {/* User table */}
             <PagingTable
@@ -243,6 +219,9 @@ export default function UserList() {
                 </thead>
 
                 <tbody>
+                {users.length === 0 && !loading && (
+                    <tr><td colSpan={7} className={styles.empty}>{t("search.noResults")}</td></tr>
+                )}
                 {users.map(user => (
                     <tr key={user.id}>
                         <td>

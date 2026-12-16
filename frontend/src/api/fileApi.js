@@ -35,6 +35,19 @@ export const uploadFile = async (file, settings) => {
     return data;
 };
 
+/** 絞り込みで選べる投稿者。自分が閲覧できるファイルの投稿者だけが返る */
+export const getUploaders = async () => {
+    const response = await fetch("/api/storage/uploaders", {
+        credentials: "include",
+    });
+
+    if (!response.ok) {
+        throw new Error("Failed to fetch uploaders.");
+    }
+
+    return response.json();
+};
+
 export const getFiles = async (
     page = 1,
     size = 10,
@@ -59,16 +72,14 @@ export const getFiles = async (
     if (filter.version) {
         params.append("version", filter.version);
     }
+    if (filter.uploader) {
+        params.append("uploader", filter.uploader);
+    }
     if (filter.tags && filter.tags.length > 0) {
         const tags = []
         filter.tags.map(tag => tags.push(tag.value))
         params.append("tags", tags.join(",").toString());
     }
-    if (filter.project.id) {
-        params.append("projectId", filter.project.id);
-    }
-
-    console.log(params.toString())
 
     const response = await fetch(`/api/storage/files?${params.toString()}`, {
         method: "GET",
@@ -82,21 +93,6 @@ export const getFiles = async (
 
     if (!response.ok) {
         throw new Error(data.error || "Failed to fetch files.")
-    }
-
-    return data;
-};
-
-export const getSuggestions = async (prefix) => {
-    const response = await fetch(`/api/storage/suggestions?prefix=${encodeURIComponent(prefix)}`, {
-        method: "GET",
-        credentials: "include"
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.error || "Failed to fetch suggestions.")
     }
 
     return data;

@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import styles from './SelectModal.module.css';
 import CreateModal from "../CreateModal/CreateModal.jsx";
+import FilterBar, {FilterSelect} from "../../../../components/common/Form/FilterBar/FilterBar.jsx";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 
@@ -72,29 +73,26 @@ const SelectModal = ({ isOpen, onClose, onSelect }) => {
 
                 {/* Toolbar */}
                 <div className={styles.toolbar}>
-                    <div className={styles.searchBox}>
-                        <i className="bi bi-search"></i>
-                        <input
-                            type="text"
-                            placeholder={t("projects.search")}
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                        />
-                    </div>
-
-                    <select
-                        className={styles.sortSelect}
-                        value={sortOrder}
-                        onChange={(e) => setSortOrder(e.target.value)}
+                    <FilterBar
+                        placeholder={t("projects.search")}
+                        onSearch={setSearchQuery}
+                        actions={
+                            <Button variant="secondary" size="sm" onClick={handleCreateNew}>
+                                <i className="bi bi-plus-lg"></i>
+                                {t("projects.new")}
+                            </Button>
+                        }
                     >
-                        <option value="desc">{t("projects.newest")}</option>
-                        <option value="asc">{t("projects.oldest")}</option>
-                    </select>
-
-                    <Button variant="secondary" onClick={handleCreateNew}>
-                        <i className="bi bi-plus-lg"></i>
-                        {t("projects.new")}
-                    </Button>
+                        <FilterSelect
+                            label={t("projects.sort")}
+                            value={sortOrder}
+                            onChange={setSortOrder}
+                            options={[
+                                {value: "desc", label: t("projects.newest")},
+                                {value: "asc", label: t("projects.oldest")},
+                            ]}
+                        />
+                    </FilterBar>
                 </div>
 
                 {/* List */}

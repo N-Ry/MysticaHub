@@ -46,45 +46,9 @@
 }
 
 .toolbar {
-    padding: 16px 24px;
+    padding: 16px 24px 0; /* 下の余白は FilterBar が持つ */
     border-bottom: 1px solid var(--border);
-    display: flex;
-    gap: 12px;
     background-color: var(--surface-muted);
-}
-
-.searchBox {
-    flex: 1;
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.searchBox i {
-    position: absolute;
-    left: 12px;
-    color: var(--text-secondary);
-}
-
-.searchBox input {
-    width: 100%;
-    padding: 8px 12px 8px 36px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    outline: none;
-}
-
-.searchBox input:focus {
-    border-color: var(--primary);
-}
-
-.sortSelect {
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background-color: var(--surface);
-    color: var(--text);
-    outline: none;
 }
 
 .listArea {
