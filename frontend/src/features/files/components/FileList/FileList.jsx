@@ -24,9 +24,9 @@ const PAGE_SIZE = 10;
 const COLUMNS = [
     {key: "name", labelKey: "files.column.file", className: styles.colFile},
     {key: "project.name", labelKey: "files.column.project"},
-    {key: "tags", labelKey: "files.column.tags"},
+    {key: "tags", labelKey: "files.column.tags", className: styles.colTags},
     {key: "version", labelKey: "files.column.version"},
-    {key: "uploadedAt", labelKey: "files.column.uploadedAt"},
+    {key: "uploadedAt", labelKey: "files.column.uploadedAt", className: styles.colDate},
     {key: "userId", labelKey: "files.column.user", className: styles.colUser},
 ];
 
@@ -167,7 +167,7 @@ export default function FileList({ refreshKey }) {
     return (
         <Card
             title={t("files.listTitle")}
-            description={t("files.listDescription")}
+            bodyClassName={styles.table}
             actions={
                 <div className={styles.searchBoxWrapper}>
                     <FilterableSearchBox

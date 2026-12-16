@@ -1,14 +1,77 @@
-.languageSelect {
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 200;
-    padding: 6px 10px;
-    color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+/* フォームと同じ半面に重ね、ログイン / 登録の切り替え時も一緒に動かす */
+.languageBar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 4;
+    display: flex;
+    justify-content: flex-end;
+    width: 50%;
+    padding: 36px 80px 0;
+    pointer-events: none;
+    transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.container.rightPanelActive .languageBar {
+    transform: translate3d(100%, 0, 0);
+}
+
+.languageSwitch {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--count), 1fr);
+    padding: 4px;
+    background-color: var(--primary-light);
+    border-radius: 40px;
+    pointer-events: auto;
+}
+
+/* 選択中の言語を示すつまみ。選択肢は同じ幅なので、自分の幅の倍数だけ動かせばよい */
+.languageSwitch::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / var(--count));
+    background-color: var(--background);
+    border-radius: 40px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    transform: translateX(calc(var(--index) * 100%));
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.languageOption {
+    position: relative;
+    padding: 6px 14px;
+    color: var(--text-light);
+    background: none;
+    border: none;
+    border-radius: 40px;
     font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+    cursor: pointer;
+    transition:
+            color 0.2s ease,
+            transform 0.1s ease;
+}
+
+.languageOption:active {
+    transform: scale(0.95);
+}
+
+.languageOption:hover {
+    color: var(--primary);
+}
+
+.languageOption[aria-pressed="true"] {
+    color: var(--primary);
+}
+
+.languageOption:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
 }
 
 .wrapper {
@@ -163,6 +226,8 @@
 }
 
 .overlayBrand {
+    /* sans-serif の実体は表示言語（lang）で変わり、ロゴの幅がずれるため、書体を固定する */
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     font-size: 40px;
     font-weight: 800;
     color: #fff;
@@ -432,6 +497,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .languageBar,
+    .languageSwitch::before,
+    .languageOption,
     .signUpContainer,
     .signInContainer,
     .overlayContainer,
@@ -458,6 +526,12 @@
 
     .overlayContainer {
         display: none;
+    }
+
+    .languageBar {
+        width: 100%;
+        padding: 24px 40px 0;
+        transform: none !important;
     }
 
     .formContainer {
@@ -490,13 +564,17 @@
 
     .formContent {
         min-height: 100vh;
-        padding: 40px;
+        padding: 88px 40px 40px;
     }
 }
 
 @media (max-width: 600px) {
+    .languageBar {
+        padding: 20px 24px 0;
+    }
+
     .formContent {
-        padding: 30px 24px;
+        padding: 84px 24px 30px;
     }
 
     .header {

@@ -109,7 +109,7 @@ export default function Profile() {
                     >
                         <i className="bi bi-gear"></i>
                         <span>
-                            {t("settings.title")}
+                            {t("nav.settings")}
                         </span>
                     </NavLink>
 

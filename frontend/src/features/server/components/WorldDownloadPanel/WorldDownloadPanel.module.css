@@ -1,6 +1,7 @@
 .select {
-    width: 100%; /* 狭い画面では縮めて、ボタンと同じ行に収める */
-    max-width: 260px;
+    flex: 1 1 100px; /* 狭い画面では縮み、入らなければボタンが次の行へ移る */
+    min-width: 0;
+    max-width: 320px;
     padding: 8px 12px;
     color: var(--text);
     background: var(--surface);

@@ -150,8 +150,16 @@
     transition: opacity var(--transition);
 }
 
-.fileRow:hover .actionButtons {
+.fileRow:hover .actionButtons,
+.actionButtons:focus-within {
     opacity: 1;
+}
+
+/* タッチ操作ではホバーできないため、常に表示する */
+@media (hover: none) {
+    .actionButtons {
+        opacity: 1;
+    }
 }
 
 .iconBtn {

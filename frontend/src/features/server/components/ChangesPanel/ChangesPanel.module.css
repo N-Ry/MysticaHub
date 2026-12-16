@@ -254,6 +254,9 @@
 
 .picker {
     position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     padding: 6px 14px;
     color: var(--primary);
     border: 1px solid var(--primary);

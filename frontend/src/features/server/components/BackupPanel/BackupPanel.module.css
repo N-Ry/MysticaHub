@@ -19,8 +19,7 @@
 }
 
 .tallScroll {
-    max-height: calc(100vh - 320px);
-    min-height: 200px;
+    max-height: max(200px, calc(100vh - 320px));
     overflow: auto;
 }
 

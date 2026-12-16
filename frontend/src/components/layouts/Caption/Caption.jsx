@@ -1,8 +1,8 @@
 import styles from "./Caption.module.css";
 
-export default function Caption({children, description}) {
+export default function Caption({children, description, className}) {
     return (
-            <div>
+            <div className={className}>
                 <h2 className={styles.title}>
                     {children}
                 </h2>

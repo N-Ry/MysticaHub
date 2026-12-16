@@ -69,7 +69,7 @@ class UserManagementTest {
     void setUp() {
         admin = save(1L, "ADMIN");
         guest = save(2L, "GUEST");
-        when(users.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(guest, admin)));
+        when(users.search(any(), any(), any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(guest, admin)));
     }
 
     @Test
@@ -99,6 +99,53 @@ class UserManagementTest {
     void adminsCannotLockThemselves() throws Exception {
         mvc.perform(post("/api/user/1/lock").with(as(admin))).andExpect(status().isConflict());
         verify(users, never()).updateLocked(any(), anyBoolean());
+    }
+
+    @Test
+    void onlyAdminsChangeRoles() throws Exception {
+        User moderator = save(3L, "MODERATOR");
+        when(roles.findByName("MODERATOR")).thenReturn(Optional.of(moderator.getRoles().getFirst()));
+
+        for (User denied : List.of(guest, moderator)) {
+            mvc.perform(get("/api/user/roles").with(as(denied))).andExpect(status().isForbidden());
+            changeRole(denied, 2L, "MODERATOR").andExpect(status().isForbidden());
+        }
+        assertEquals("GUEST", guest.getRoles().getFirst().getName());
+
+        changeRole(admin, 2L, "MODERATOR").andExpect(status().isOk())
+                .andExpect(jsonPath("$.roleName").value("MODERATOR"));
+        assertEquals("MODERATOR", guest.getRoles().getFirst().getName());
+    }
+
+    @Test
+    void invalidRoleChangeIsRejected() throws Exception {
+        when(roles.findByName("GUEST")).thenReturn(Optional.of(guest.getRoles().getFirst()));
+
+        changeRole(admin, 1L, "GUEST").andExpect(status().isConflict());
+        changeRole(admin, 2L, "UNKNOWN").andExpect(status().isBadRequest());
+        changeRole(admin, 99L, "GUEST").andExpect(status().isNotFound());
+        assertEquals("ADMIN", admin.getRoles().getFirst().getName());
+    }
+
+    @Test
+    void roleChangeAppliesToExistingSession() throws Exception {
+        MockHttpSession session = (MockHttpSession) login(guest, "password").andReturn().getRequest().getSession();
+        mvc.perform(get("/api/user/list").session(session)).andExpect(status().isForbidden());
+
+        // セッションが持つものとは別のインスタンスで、DB 上だけロールが変わった状態にする
+        User promoted = save(2L, "GUEST");
+        promoted.setRoles(admin.getRoles());
+        mvc.perform(get("/api/user/list").session(session)).andExpect(status().isOk());
+
+        save(2L, "GUEST");
+        mvc.perform(get("/api/user/list").session(session)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void usersAreSearchedByAddress() throws Exception {
+        mvc.perform(get("/api/user/list?keyword= Steve@Mystica.jp &status=pending&role=GUEST").with(as(admin)))
+                .andExpect(status().isOk());
+        verify(users).search(eq("steve"), eq("pending"), eq("GUEST"), any());
     }
 
     @Test
@@ -211,6 +258,11 @@ class UserManagementTest {
         mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("ACCOUNT_LOCKED"));
         assertTrue(session.isInvalid());
+    }
+
+    private ResultActions changeRole(User operator, Long id, String role) throws Exception {
+        return mvc.perform(put("/api/user/" + id + "/role").with(as(operator)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"%s\"}".formatted(role)));
     }
 
     private ResultActions createUsername(String username) throws Exception {
