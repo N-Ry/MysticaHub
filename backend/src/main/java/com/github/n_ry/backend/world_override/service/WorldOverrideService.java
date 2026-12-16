@@ -9,6 +9,11 @@ import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
 import com.github.n_ry.backend.minecraft_server.service.WorldLocator;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskException;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.model.NotificationType.Target;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
+import com.github.n_ry.backend.notification.service.TargetHandledEvent;
+import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.world_change.service.WorldChangeService;
 import com.github.n_ry.backend.world_change.service.WorldSnapshot;
 import com.github.n_ry.backend.world_override.dto.CreateOverrideRequest;
@@ -22,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -56,6 +62,7 @@ public class WorldOverrideService {
     private final WorldLocator worldLocator;
     private final RoleChecker roles;
     private final TransactionOperations transaction;
+    private final ApplicationEventPublisher events;
     private final long maxSize;
 
     public WorldOverrideService(
@@ -67,6 +74,7 @@ public class WorldOverrideService {
             WorldLocator worldLocator,
             RoleChecker roles,
             TransactionOperations transaction,
+            ApplicationEventPublisher events,
             @Value("${minecraft.override.max-size}") DataSize maxSize
     ) {
         this.repository = repository;
@@ -77,6 +85,7 @@ public class WorldOverrideService {
         this.worldLocator = worldLocator;
         this.roles = roles;
         this.transaction = transaction;
+        this.events = events;
         this.maxSize = maxSize.toBytes();
     }
 
@@ -87,6 +96,7 @@ public class WorldOverrideService {
             override.setStatus(Status.UPLOADING);
             override.setError(WorldErrorCode.FAILED, "検査の途中でバックエンドが停止しました");
             repository.save(override);
+            notifyCheckFailed(override);
         }
     }
 
@@ -187,6 +197,11 @@ public class WorldOverrideService {
             throw e;
         } finally {
             repository.save(override);
+            if (override.getStatus() == Status.SUBMITTED) {
+                notifyReviewers(override);
+            } else {
+                notifyCheckFailed(override);
+            }
         }
     }
 
@@ -242,6 +257,8 @@ public class WorldOverrideService {
             WorldOverride override = find(id);
             requireStatus(override, Status.UPLOADING, Status.SUBMITTED, Status.APPROVED);
             repository.delete(override);
+            markHandled(override);
+            notifyAuthor(NotificationType.OVERRIDE_CANCELLED, override, user.getUser(), null);
             storage.delete(id);
             return null;
         });
@@ -260,7 +277,16 @@ public class WorldOverrideService {
             override.setReviewComment(comment);
             override.setReviewedAt(Instant.now());
             repository.save(override);
-            if (!approve) storage.delete(id);
+
+            markHandled(override);
+            notifyAuthor(approve ? NotificationType.OVERRIDE_APPROVED : NotificationType.OVERRIDE_REJECTED,
+                    override, user.getUser(), comment);
+            if (approve) {
+                events.publishEvent(NotificationEvent.toRole(
+                        NotificationType.OVERRIDE_READY, id, override.getTitle(), user.getUser()));
+            } else {
+                storage.delete(id);
+            }
             return null;
         });
     }
@@ -330,16 +356,41 @@ public class WorldOverrideService {
                 override.setAppliedAt(Instant.now());
                 override.setBackupName(backupName);
                 repository.save(override);
+                markHandled(override);
+                notifyAuthor(NotificationType.OVERRIDE_APPLIED, override, null, null);
 
                 // ほかの承認済みの提案は、上書きする前のワールドを見て承認されたもの
                 for (WorldOverride other : repository.findByStatusIn(List.of(Status.APPROVED))) {
                     if (other.getId().equals(id)) continue;
                     other.setStatus(Status.SUBMITTED);
                     repository.save(other);
+                    markHandled(other); // 実行待ちではなくなった
+                    notifyAuthor(NotificationType.OVERRIDE_REOPENED, other, null, null);
+                    notifyReviewers(other);
                 }
                 withdrawn.addAll(changes.closeForOverride());
             });
         }
+    }
+
+    // ===== 通知 =====
+
+    private void notifyReviewers(WorldOverride override) {
+        events.publishEvent(NotificationEvent.toRole(
+                NotificationType.OVERRIDE_SUBMITTED, override.getId(), override.getTitle(), override.getAuthor()));
+    }
+
+    private void notifyCheckFailed(WorldOverride override) {
+        notifyAuthor(NotificationType.OVERRIDE_CHECK_FAILED, override, null, override.getErrorCode());
+    }
+
+    private void notifyAuthor(NotificationType type, WorldOverride override, User actor, String detail) {
+        events.publishEvent(NotificationEvent.toUser(
+                type, override.getAuthor(), override.getId(), override.getTitle(), actor, detail));
+    }
+
+    private void markHandled(WorldOverride override) {
+        events.publishEvent(new TargetHandledEvent(Target.OVERRIDE, override.getId()));
     }
 
     // ===== 共通 =====

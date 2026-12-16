@@ -12,6 +12,7 @@ import {getWorldErrorMessage, getWorldResultMessage} from "../../../../utils/wor
 import {getStatusView} from "../../../../utils/worldChange.js";
 import ChangeDetailModal from "./ChangeDetailModal.jsx";
 import CreateChangeModal from "./CreateChangeModal.jsx";
+import {useSelectedId} from "../../useSelectedId.js";
 import styles from "./ChangesPanel.module.css";
 
 const OPERATION_VIEW = {
@@ -36,7 +37,7 @@ export default function ChangesPanel({status, operation, onOperationChange}) {
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [changes, setChanges] = useState(null);
-    const [selectedId, setSelectedId] = useState(null);
+    const {selectedId, setSelectedId, requestKey} = useSelectedId("change");
     const [isCreating, setIsCreating] = useState(false);
     const [confirm, setConfirm] = useState(null); // {action: "merge" | "revert" | "cancel", targets}
     const [mergeIds, setMergeIds] = useState([]);
@@ -75,7 +76,7 @@ export default function ChangesPanel({status, operation, onOperationChange}) {
         return () => {
             ignore = true;
         };
-    }, [operation, reloadKey, showError, showSuccess, t]);
+    }, [operation, reloadKey, requestKey, showError, showSuccess, t]);
 
     /** API を呼び、一覧を取り直す。裏で進む処理を始める場合は startedOperation を渡す */
     const run = async (action, startedOperation) => {

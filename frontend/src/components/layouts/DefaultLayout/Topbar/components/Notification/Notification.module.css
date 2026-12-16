@@ -1,4 +1,9 @@
+.container {
+    position: relative;
+}
+
 .button {
+    position: relative;
     width: 40px;
     height: 40px;
     display: flex;
@@ -21,7 +26,162 @@
     color: var(--primary);
 }
 
+.badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--destructive);
+    color: var(--on-destructive);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+}
+
+.panel {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 380px;
+    max-height: min(520px, calc(100vh - var(--topbar-height) - 20px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow:
+            0 10px 25px rgba(0, 0, 0, 0.08),
+            0 4px 10px rgba(0, 0, 0, 0.04);
+    z-index: 1000;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.heading {
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.readAll {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--primary);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.readAll:hover {
+    color: var(--primary-dark);
+    text-decoration: underline;
+}
+
+.empty {
+    margin: 0;
+    padding: 32px 16px;
+    color: var(--text-muted);
+    font-size: 14px;
+    text-align: center;
+}
+
+.list {
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.list li + li {
+    border-top: 1px solid var(--border-subtle);
+}
+
+.item {
+    display: flex;
+    gap: 12px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-size: 14px;
+    text-decoration: none;
+    transition: background var(--transition);
+}
+
+.unread {
+    background: var(--primary-light);
+}
+
+.unread .message {
+    font-weight: 600;
+}
+
+.item:hover {
+    background: var(--background-hover);
+}
+
+.icon {
+    flex-shrink: 0;
+    font-size: 17px;
+}
+
+.success {
+    color: var(--primary);
+}
+
+.warning {
+    color: var(--warning);
+}
+
+.danger {
+    color: var(--destructive);
+}
+
+.body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.message,
+.detail {
+    overflow-wrap: anywhere;
+}
+
+/* 長いコメントの全文は、移動先の詳細で読める */
+.detail {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.time {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
 @media (max-width: 768px) {
+    .panel {
+        position: fixed;
+        top: calc(var(--topbar-height) + 5px);
+        right: 10px;
+        width: min(380px, calc(100vw - 20px));
+    }
+
     .button {
         width: 36px;
         height: 36px;

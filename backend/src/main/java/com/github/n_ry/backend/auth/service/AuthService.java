@@ -1,10 +1,13 @@
 package com.github.n_ry.backend.auth.service;
 
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.user.model.Username;
 import com.github.n_ry.backend.user.repository.RoleRepository;
 import com.github.n_ry.backend.user.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -26,16 +29,19 @@ public class AuthService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher events;
 
     public AuthService(
             AuthenticationManager authenticationManager,
             UserRepository userRepository, RoleRepository roleRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            ApplicationEventPublisher events
     ) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
+        this.events = events;
     }
 
     public Authentication authenticate(
@@ -124,6 +130,9 @@ public class AuthService {
         );
         user.setUsername(username);
 
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        events.publishEvent(NotificationEvent.toRole(
+                NotificationType.USER_REGISTERED, saved.getId(), saved.getDisplayName(), saved));
+        return saved;
     }
 }

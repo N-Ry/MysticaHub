@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -30,7 +31,7 @@ class WorldExportServiceTest {
     Path temp;
 
     private final MinecraftServerService server = mock(MinecraftServerService.class);
-    private final WorldTaskRunner runner = new WorldTaskRunner(server);
+    private final WorldTaskRunner runner = new WorldTaskRunner(server, mock(ApplicationEventPublisher.class));
     private WorldExportService service;
 
     @BeforeEach

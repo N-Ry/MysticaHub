@@ -13,6 +13,7 @@ import {formatWorldVersion} from "../../../../utils/worldVersion.js";
 import {getWorldErrorMessage, getWorldResultMessage} from "../../../../utils/worldErrors.js";
 import CreateOverrideModal from "./CreateOverrideModal.jsx";
 import OverrideDetailModal from "./OverrideDetailModal.jsx";
+import {useSelectedId} from "../../useSelectedId.js";
 import styles from "../ChangesPanel/ChangesPanel.module.css";
 
 const STATUS_VIEW = {
@@ -43,7 +44,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [overview, setOverview] = useState(null);
-    const [selectedId, setSelectedId] = useState(null);
+    const {selectedId, setSelectedId, requestKey} = useSelectedId("override");
     const [isCreating, setIsCreating] = useState(false);
     const [confirm, setConfirm] = useState(null); // {action: "apply" | "version" | "cancel", override}
     const [typedName, setTypedName] = useState("");
@@ -83,7 +84,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
         return () => {
             ignore = true;
         };
-    }, [operation, reloadKey, showError, showSuccess, t]);
+    }, [operation, reloadKey, requestKey, showError, showSuccess, t]);
 
     /** API を呼び、一覧を取り直す。裏で進む処理を始める場合は startedOperation を渡す */
     const run = async (action, startedOperation) => {

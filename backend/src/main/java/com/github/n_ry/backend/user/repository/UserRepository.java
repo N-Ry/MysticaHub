@@ -8,12 +8,15 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
     Optional<User> findByUsername(String username);
+
+    List<User> findByEnabledTrueAndLockedFalse();
 
     /** 空文字の条件では絞り込まない。keyword は小文字、status は pending / enabled / locked、role はロール名 */
     @Query("""

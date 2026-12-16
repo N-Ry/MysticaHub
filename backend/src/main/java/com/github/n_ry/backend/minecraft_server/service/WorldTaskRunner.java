@@ -3,8 +3,11 @@ package com.github.n_ry.backend.minecraft_server.service;
 import com.github.n_ry.backend.minecraft_server.dto.WorldErrorCode;
 import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
 import com.github.n_ry.backend.minecraft_server.dto.WorldOperationResult;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -12,17 +15,27 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 
 /** ワールドに関わる処理を 1 つずつ実行する。実行中は、利用者による起動・停止も受け付けない */
 @Component
 public class WorldTaskRunner {
     private static final Logger LOGGER = LoggerFactory.getLogger(WorldTaskRunner.class);
 
+    /** 失敗したら管理者に知らせる処理。ほかは、始めた人の画面や申請ごとの通知で分かる */
+    private static final Map<WorldOperation, NotificationType> FAILURE_TYPES = Map.of(
+            WorldOperation.RESTORE, NotificationType.RESTORE_FAILED,
+            WorldOperation.MERGE, NotificationType.MERGE_FAILED,
+            WorldOperation.REVERT, NotificationType.REVERT_FAILED,
+            WorldOperation.OVERRIDE, NotificationType.OVERRIDE_FAILED
+    );
+
     public interface Task {
         void run() throws Exception;
     }
 
     private final MinecraftServerService server;
+    private final ApplicationEventPublisher events;
 
     /** 停止する前に、参加者へ知らせてから待つ時間 */
     Duration stopNotice = Duration.ofSeconds(10);
@@ -30,8 +43,9 @@ public class WorldTaskRunner {
     private volatile WorldOperation operation = WorldOperation.NONE;
     private volatile WorldOperationResult lastResult;
 
-    public WorldTaskRunner(MinecraftServerService server) {
+    public WorldTaskRunner(MinecraftServerService server, ApplicationEventPublisher events) {
         this.server = server;
+        this.events = events;
     }
 
     public WorldOperation getOperation() {
@@ -65,7 +79,15 @@ public class WorldTaskRunner {
                 operation = WorldOperation.NONE;
                 server.endMaintenance();
             }
+            notifyFailure(kind, error);
         });
+    }
+
+    private void notifyFailure(WorldOperation kind, WorldErrorCode error) {
+        NotificationType type = FAILURE_TYPES.get(kind);
+        // 競合は異常ではなく、承認待ちに戻ったことを別に知らせている
+        if (error == null || type == null || error == WorldErrorCode.CONFLICT) return;
+        events.publishEvent(NotificationEvent.ofServer(type, error));
     }
 
     public static WorldErrorCode codeOf(Throwable error) {
@@ -121,8 +143,10 @@ public class WorldTaskRunner {
         try {
             task.run();
         } finally {
-            if (wasRunning && !server.startProcess()) {
+            // バックエンドの終了中は、起動し直さないのが正しい
+            if (wasRunning && !server.startProcess() && !server.isShuttingDown()) {
                 LOGGER.error("サーバーを起動し直せませんでした");
+                events.publishEvent(NotificationEvent.ofServer(NotificationType.SERVER_RESTART_FAILED, null));
             }
         }
     }
