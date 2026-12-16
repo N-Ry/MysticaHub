@@ -1,67 +1,53 @@
-import { useState } from 'react';
-import styles from "./CreateModal.module.css";
-import {Button, CloseButton} from "../../../../components/common/Buttons/Buttons.jsx";
+import {useState} from "react";
+import {createProject} from "../../../../api/projectApi.js";
+import {Button, SubmitButton} from "../../../../components/common/Buttons/Buttons.jsx";
+import {Modal} from "../../../../components/common/Modal/Modals.jsx";
+import {useError} from "../../../../context/ErrorContext.jsx";
+import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import ProjectForm from "../ProjectForm/ProjectForm.jsx";
 
-const CreateModal = ({ isOpen, onClose, onCreate }) => {
+const FORM_ID = "create-project";
+
+/** 開くたびに空の状態から始められるよう、開いている間だけマウントする */
+export default function CreateModal({onClose, onCreate}) {
     const {t} = useI18n();
-    const [projectName, setProjectName] = useState('');
+    const {showError} = useError();
+    const {showSuccess} = useSuccess();
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    if (!isOpen) return null;
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        if (!projectName.trim()) return;
+    const handleSubmit = async (values) => {
+        if (isSubmitting) return;
 
         setIsSubmitting(true);
-        // TODO: 実際のAPI呼び出し（POST /api/projects 等）
-        setTimeout(() => {
-            const newProject = {
-                id: Date.now(), // ダミーID
-                name: projectName,
-                createdAt: new Date().toISOString().split('T')[0]
-            };
+        try {
+            const project = await createProject(values);
+            showSuccess(t("projects.created", {name: project.name}));
+            onCreate(project);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
             setIsSubmitting(false);
-            onCreate(newProject); // 作成したプロジェクトを親に渡す
-            setProjectName('');   // フォームリセット
-        }, 500);
+        }
     };
 
     return (
-        <div className={styles.modalBackdrop}>
-            <div className={styles.modalContent}>
-                <div className={styles.modalHeader}>
-                    <h3>{t("projects.createTitle")}</h3>
-                    <CloseButton onClick={onClose} disabled={isSubmitting}/>
-                </div>
-
-                <form onSubmit={handleSubmit} className={styles.modalBody}>
-                    <div className="form-group">
-                        <label>{t("projects.name")} <span className="text-danger">*</span></label>
-                        <input
-                            type="text"
-                            className="form-control"
-                            value={projectName}
-                            onChange={(e) => setProjectName(e.target.value)}
-                            placeholder={t("projects.namePlaceholder")}
-                            autoFocus
-                            required
-                        />
-                    </div>
-
-                    <div className={styles.modalFooter}>
-                        <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
-                            {t("common.cancel")}
-                        </Button>
-                        <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? t("projects.creating") : t("projects.create")}
-                        </Button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <Modal
+            isOpen
+            title={t("projects.createTitle")}
+            icon="bi-plus-lg"
+            onClose={onClose}
+            closeOnEscape={false}
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+                    <SubmitButton form={FORM_ID} disabled={isSubmitting}>
+                        {isSubmitting ? t("projects.creating") : t("projects.create")}
+                    </SubmitButton>
+                </>
+            }
+        >
+            <ProjectForm id={FORM_ID} onSubmit={handleSubmit}/>
+        </Modal>
     );
-};
-
-export default CreateModal;
+}

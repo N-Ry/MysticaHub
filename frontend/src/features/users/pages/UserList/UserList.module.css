@@ -2,39 +2,10 @@
     width: 100%;
 }
 
-.filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 16px;
-}
-
-.filters input,
-.filters select {
-    padding: 8px 12px;
-    color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    font-size: 14px;
-}
-
-.filters input:focus,
-.filters select:focus {
-    border-color: var(--primary);
-    outline: 2px solid var(--primary-light);
-}
-
-.filters .search {
-    flex: 1 1 260px;
-    max-width: 400px;
-}
-
-.count {
-    margin-left: auto;
+.page .empty {
+    padding: 32px 16px;
     color: var(--text-secondary);
-    font-size: 13px;
+    text-align: center;
 }
 
 .roleButton {

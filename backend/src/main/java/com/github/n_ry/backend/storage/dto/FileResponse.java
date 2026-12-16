@@ -27,7 +27,7 @@ public record FileResponse(
         Uploader user,
         boolean editable    // リクエストしたユーザーが編集できるか
 ) {
-    public record Uploader(Long id, String displayName, String address) {}
+    public record Uploader(Long id, String displayName, String username, String address, String avatarUrl) {}
 
     public static FileResponse from(FileMetadata file, SecurityUser currentUser) {
         Project project = file.getProject();
@@ -44,7 +44,9 @@ public record FileResponse(
                 file.getTags(),
                 file.getComment(),
                 project == null ? null : project.getName(),
-                user == null ? null : new Uploader(user.getId(), user.getDisplayName(), user.getAddress()),
+                user == null ? null : new Uploader(
+                        user.getId(), user.getDisplayName(), user.getUsername(), user.getAddress(), user.getAvatarUrl()
+                ),
                 FileAccessPolicy.canEdit(file, currentUser)
         );
     }

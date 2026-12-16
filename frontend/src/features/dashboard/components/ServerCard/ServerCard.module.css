@@ -1,0 +1,42 @@
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.values {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.label {
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+.note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.link {
+    color: var(--primary);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.link:hover {
+    text-decoration: underline;
+}

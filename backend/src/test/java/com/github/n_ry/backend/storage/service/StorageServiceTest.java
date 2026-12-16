@@ -1,7 +1,11 @@
 package com.github.n_ry.backend.storage.service;
 
 import com.github.n_ry.backend.api.discord.DiscordService;
+import com.github.n_ry.backend.api.discord.DiscordUploadResponse;
 import com.github.n_ry.backend.auth.model.SecurityUser;
+import com.github.n_ry.backend.project.model.Project;
+import com.github.n_ry.backend.project.repository.ProjectRepository;
+import com.github.n_ry.backend.storage.dto.FileMetadataDto;
 import com.github.n_ry.backend.storage.dto.FileResponse;
 import com.github.n_ry.backend.storage.dto.FileUpdateRequest;
 import com.github.n_ry.backend.storage.model.FileMetadata;
@@ -12,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -25,9 +30,12 @@ class StorageServiceTest {
     private static final FileUpdateRequest VALID =
             new FileUpdateRequest(" new.png ", List.of("a", " a ", "", "b"), 2003, false, "memo");
 
+    private static final MockMultipartFile UPLOAD = new MockMultipartFile("file", new byte[]{1});
+
     private final FileMetadataRepository repository = mock(FileMetadataRepository.class);
+    private final ProjectRepository projects = mock(ProjectRepository.class);
     private final DiscordService discordService = mock(DiscordService.class);
-    private final StorageService service = new StorageService(discordService, repository, null);
+    private final StorageService service = new StorageService(discordService, repository, projects);
     private FileMetadata file;
 
     @BeforeEach
@@ -35,6 +43,28 @@ class StorageServiceTest {
         file = FileMetadata.builder().name("old.png").user(user(1L, "GUEST").getUser()).version(1000).isPublic(true).build();
         when(repository.findById(10L)).thenReturn(Optional.of(file));
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void uploadKeepsSelectedProject() throws Exception {
+        when(projects.findById(5L)).thenReturn(Optional.of(new Project("castle", null)));
+        when(discordService.upload(any())).thenReturn(new DiscordUploadResponse("url", "1"));
+
+        assertEquals("castle", service.upload(UPLOAD, metadata(5L), user(1L, "GUEST")).getProject().getName());
+        assertNull(service.upload(UPLOAD, metadata(null), user(1L, "GUEST")).getProject());
+    }
+
+    @Test
+    void uploadToMissingProjectSendsNothing() {
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.upload(UPLOAD, metadata(99L), user(1L, "GUEST")));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(discordService);
+    }
+
+    private static FileMetadataDto metadata(Long projectId) {
+        return new FileMetadataDto("a.png", projectId, "", 1000, true, "");
     }
 
     @Test

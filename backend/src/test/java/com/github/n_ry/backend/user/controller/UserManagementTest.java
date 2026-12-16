@@ -5,6 +5,8 @@ import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.AuthService;
 import com.github.n_ry.backend.auth.service.CustomUserDetailsService;
 import com.github.n_ry.backend.config.SecurityConfig;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.user.repository.RoleRepository;
@@ -115,6 +117,11 @@ class UserManagementTest {
         changeRole(admin, 2L, "MODERATOR").andExpect(status().isOk())
                 .andExpect(jsonPath("$.roleName").value("MODERATOR"));
         assertEquals("MODERATOR", guest.getRoles().getFirst().getName());
+
+        // 同じロールを選び直しても、もう一度は知らせない
+        changeRole(admin, 2L, "MODERATOR").andExpect(status().isOk());
+        assertEquals(List.of(NotificationEvent.toUser(NotificationType.ROLE_CHANGED, guest, 2L, "MODERATOR", admin, null)),
+                events.stream(NotificationEvent.class).toList());
     }
 
     @Test

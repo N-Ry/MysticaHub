@@ -1,9 +1,12 @@
 package com.github.n_ry.backend.minecraft_server.service;
 
 import com.github.n_ry.backend.minecraft_server.websocket.MinecraftLogHandler;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import com.sun.management.OperatingSystemMXBean;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
@@ -37,10 +40,13 @@ public class MinecraftServerService {
     private static final Pattern READY_LOG = Pattern.compile("^\\[[^<>]*]: Done \\(.*");
     private static final Pattern SAVED_LOG = Pattern.compile("^\\[[^<>]*]: Saved the game.*");
 
+    // 例外で落ちたときも終了コードが 0 になることがあるため、ログでも見分ける
+    private static final Pattern CRASH_LOG = Pattern.compile("^\\[[^<>]*]: Encountered an unexpected exception.*");
     // バックアップ・復元中に実行されると、コピー中のファイルが書き換わるコマンド
     private static final Set<String> BLOCKED_IN_MAINTENANCE = Set.of("stop", "save-on", "save-off", "save-all");
 
     private final MinecraftLogHandler logHandler;
+    private final ApplicationEventPublisher events;
 
     @Value("${minecraft.server.path}")
     private String SERVER_PATH;
@@ -50,12 +56,15 @@ public class MinecraftServerService {
 
     private volatile String currentStatus = "OFFLINE";
     private volatile Process serverProcess;
+    /** 停止を頼んだプロセス。終了しても異常とはみなさない */
+    private volatile Process stoppingProcess;
     private volatile CompletableFuture<Void> savedSignal;
     private boolean maintenance = false;
     private boolean shuttingDown = false;
 
-    public MinecraftServerService(MinecraftLogHandler logHandler) {
+    public MinecraftServerService(MinecraftLogHandler logHandler, ApplicationEventPublisher events) {
         this.logHandler = logHandler;
+        this.events = events;
     }
 
     public boolean isServerRunning() {
@@ -103,9 +112,11 @@ public class MinecraftServerService {
     public synchronized boolean sendCommand(String command) {
         String name = command.trim().replaceFirst("^/", "").split("\\s+")[0].toLowerCase(Locale.ROOT);
 
-        if (maintenance && BLOCKED_IN_MAINTENANCE.contains(name.replaceFirst("^minecraft:", ""))) {
+        name = name.replaceFirst("^minecraft:", "");
+        if (maintenance && BLOCKED_IN_MAINTENANCE.contains(name)) {
             return false;
         }
+        if (name.equals("stop")) stoppingProcess = serverProcess;
         return writeCommand(command);
     }
 
@@ -194,6 +205,8 @@ public class MinecraftServerService {
     }
 
     private void watchLog(Process process) {
+        boolean ready = false;
+        boolean crashed = false;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
@@ -202,7 +215,9 @@ public class MinecraftServerService {
 
                 if ("STARTING".equals(currentStatus) && READY_LOG.matcher(line).matches()) {
                     currentStatus = "ONLINE";
+                    ready = true;
                 }
+                if (CRASH_LOG.matcher(line).matches()) crashed = true;
 
                 CompletableFuture<Void> saved = savedSignal;
                 if (saved != null && SAVED_LOG.matcher(line).matches()) {
@@ -217,10 +232,33 @@ public class MinecraftServerService {
                 saved.completeExceptionally(new IOException("サーバーが終了しました"));
             }
         }
+        notifyIfCrashed(process, !ready || crashed);
+    }
+
+    /**
+     * ゲーム内の /stop による終了は、終了コードが 0 になるため異常とはみなさない。
+     *
+     * @param failed 起動し終える前に終わったか、落ちたことがログに出ていた
+     */
+    private void notifyIfCrashed(Process process, boolean failed) {
+        try {
+            int exitCode = process.waitFor();
+            if (process == stoppingProcess || isShuttingDown() || (exitCode == 0 && !failed)) return;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        log("サーバーが異常終了しました。");
+        events.publishEvent(NotificationEvent.ofServer(NotificationType.SERVER_CRASHED, null));
+    }
+
+    synchronized boolean isShuttingDown() {
+        return shuttingDown;
     }
 
     private synchronized boolean requestStop() {
         if (!writeCommand("stop")) return false;
+        stoppingProcess = serverProcess;
         currentStatus = "STOPPING";
         return true;
     }

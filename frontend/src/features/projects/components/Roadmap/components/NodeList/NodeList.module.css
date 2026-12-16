@@ -1,0 +1,42 @@
+.list {
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    list-style: none;
+    overflow: hidden;
+}
+
+.list li + li {
+    border-top: 1px solid var(--border-subtle);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 14px 16px;
+    color: var(--text);
+    background: none;
+    border: none;
+    text-align: left;
+}
+
+.row:hover,
+.row:focus-visible {
+    background: var(--background-hover);
+}
+
+.row i {
+    color: var(--text-secondary);
+}
+
+.title {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}

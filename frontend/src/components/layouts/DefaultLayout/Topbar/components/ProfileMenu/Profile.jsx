@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {useAuth} from "../../../../../../context/AuthContext.jsx";
-import {NavLink, useNavigate} from "react-router-dom";
+import {Link, NavLink, useNavigate} from "react-router-dom";
 
+import Avatar from "../../../../../common/User/Avatar/Avatar.jsx";
 import styles from "./Profile.module.css"
 import {useI18n} from "../../../../../../i18n/index.js";
 
@@ -54,9 +55,9 @@ export default function Profile() {
                     onClick={toggleProfileMenu}
                     aria-expanded={isOpen}>
 
-                <div className={styles.avatar}>
+                <Avatar url={user?.avatarUrl} className={styles.avatar}>
                     {user?.displayName?.charAt(0) ?? "U"}
-                </div>
+                </Avatar>
 
                 <div className={styles.info}>
                     <span className={styles.name}>
@@ -73,10 +74,14 @@ export default function Profile() {
             {/* dropdown */}
             {isOpen && (
                 <div className={styles.menu}>
-                    <div className={styles.menuHeader}>
-                        <div className={styles.avatarLarge}>
+                    <Link
+                        to={`/users/${user?.username}`}
+                        className={styles.menuHeader}
+                        onClick={toggleProfileMenu}
+                    >
+                        <Avatar url={user?.avatarUrl} className={styles.avatarLarge}>
                             {user?.displayName?.charAt(0) ?? "U"}
-                        </div>
+                        </Avatar>
 
                         <div>
                             <div className={styles.menuName}>
@@ -87,12 +92,12 @@ export default function Profile() {
                                 {user?.address ?? t("username.notCreated")}
                             </div>
                         </div>
-                    </div>
+                    </Link>
 
                     <div className={styles.menuDivider} />
 
                     <NavLink
-                        to="/dashboard"
+                        to={`/users/${user?.username}`}
                         className={styles.menuItem}
                         onClick={toggleProfileMenu}
                     >

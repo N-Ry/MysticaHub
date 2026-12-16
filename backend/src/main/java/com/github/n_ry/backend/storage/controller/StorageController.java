@@ -4,6 +4,7 @@ import com.github.n_ry.backend.storage.dto.FileFilterDto;
 import com.github.n_ry.backend.storage.dto.FileMetadataDto;
 import com.github.n_ry.backend.storage.dto.FileResponse;
 import com.github.n_ry.backend.storage.dto.FileUpdateRequest;
+import com.github.n_ry.backend.storage.dto.UploaderResponse;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
 import com.github.n_ry.backend.storage.service.StorageService;
@@ -114,6 +115,11 @@ public class StorageController {
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    @GetMapping("/uploaders")
+    public ResponseEntity<List<UploaderResponse>> listUploaders(@AuthenticationPrincipal SecurityUser currentUser) {
+        return ResponseEntity.ok(storageService.findUploaders(currentUser));
     }
 
     @GetMapping("/suggestions")

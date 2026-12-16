@@ -4,6 +4,18 @@
     gap: 12px;
 }
 
+.link {
+    width: fit-content;
+    max-width: 100%;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+}
+
+.link:hover .displayName {
+    text-decoration: underline;
+    text-decoration-color: var(--primary);
+}
+
 .info {
     display: flex;
     flex-direction: column;

@@ -6,6 +6,22 @@ export const MAX_RANGE_SIZE = 1024;
 
 export const DIMENSIONS = ["OVERWORLD", "THE_NETHER", "THE_END"];
 
+const STATUS_VIEW = {
+    RESERVED: {labelKey: "changes.statuses.reserved", variant: "neutral"},
+    REJECTED: {labelKey: "changes.statuses.rejected", variant: "danger"},
+    CHECKING: {labelKey: "changes.statuses.checking", variant: "warning"},
+    SUBMITTED: {labelKey: "changes.statuses.submitted", variant: "warning"},
+    APPROVED: {labelKey: "changes.statuses.approved", variant: "success"},
+    MERGED: {labelKey: "changes.statuses.merged", variant: "success"},
+    REVERTED: {labelKey: "changes.statuses.reverted", variant: "neutral"},
+};
+
+/** 申請の状態の表示。差し戻された申請は RESERVED に戻るため、確認日時で見分ける */
+export function getStatusView(change) {
+    const isRejected = change.status === "RESERVED" && change.reviewedAt;
+    return STATUS_VIEW[isRejected ? "REJECTED" : change.status];
+}
+
 /** サーバーと同じく、2 点を含む範囲をチャンク単位に広げる（両端を含むブロック座標） */
 export function toChunkRange({x1, z1, x2, z2}) {
     const start = (value) => Math.floor(value / CHUNK_SIZE) * CHUNK_SIZE;

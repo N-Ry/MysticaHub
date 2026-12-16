@@ -1,17 +1,17 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from "react-router-dom";
-import { useInputState } from "../../../../hooks/useInputState.js";
-import { deleteFile, downloadFile, getFiles, getSuggestions } from '../../../../api/fileApi.js';
-import FilterForm from "../FilterForm/FilterForm.jsx";
+import { deleteFile, downloadFile, getFiles } from '../../../../api/fileApi.js';
+import {getProjects} from "../../../../api/projectApi.js";
+import TagFilter from "../TagFilter/TagFilter.jsx";
+import UploaderFilter from "../UploaderFilter/UploaderFilter.jsx";
 import PagingTable from "../../../../components/common/Table/PagingTable/PagingTable.jsx";
 import FileInfo from "../../../../components/common/File/FileInfo/FileInfo.jsx";
 import { Dropdown } from "react-bootstrap";
 import ItemDropdownMenu from "../../../../components/common/Table/ItemDropdownMenu/ItemDropdownMenu.jsx";
-import FilterableSearchBox from "../../../../components/common/Form/FilterableSearchBox/FilterableSearchBox.jsx";
+import FilterBar, {FilterField} from "../../../../components/common/Form/FilterBar/FilterBar.jsx";
 import UserInfo from "../../../../components/common/User/UserInfo/UserInfo.jsx";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
 import styles from "./FileList.module.css";
-import Card from "../../../../components/common/Card/Card.jsx";
 import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
@@ -20,6 +20,7 @@ import {formatVersion, saveBlob} from "../../../../utils/fileManager.js";
 import {useI18n} from "../../../../i18n/index.js";
 
 const PAGE_SIZE = 10;
+const NO_CONDITIONS = {page: 1, keyword: "", tags: [], version: "", sortBy: "id", sortDirection: "ASC"};
 
 const COLUMNS = [
     {key: "name", labelKey: "files.column.file", className: styles.colFile},
@@ -30,76 +31,71 @@ const COLUMNS = [
     {key: "userId", labelKey: "files.column.user", className: styles.colUser},
 ];
 
-export default function FileList({ refreshKey }) {
+export default function FileList({ refreshKey, uploader, projectId, onUrlFiltersChange }) {
     const {t, tRich, locale} = useI18n();
     const navigate = useNavigate();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
-    const filterState = useInputState({ project: {name: "", id: null, createdAt: null,}, tags: [], version: "ALL" });
+    const [query, setQuery] = useState(NO_CONDITIONS); // 条件を変えたら page を 1 に戻す
+    const urlFilters = `${projectId}/${uploader}`;
+    const [listedUrlFilters, setListedUrlFilters] = useState(urlFilters);
+    const [projects, setProjects] = useState([]);
+    const [reloadKey, setReloadKey] = useState(0);
     const [files, setFiles] = useState([]);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
+    const [totalPages, setTotalPages] = useState(0);
+    const [totalFiles, setTotalFiles] = useState(0);
     const [isLoadingList, setIsLoadingList] = useState(true);
-    const [searchQuery, setSearchQuery] = useState("");
-    const [sortBy, setSortBy] = useState('id');
-    const [sortDirection, setSortDirection] = useState('ASC');
-    const [suggestions, setSuggestions] = useState([]);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [downloadingId, setDownloadingId] = useState(null);
-    const [fetchedPrefixes, setFetchedPrefixes] = useState(new Set());
 
-    async function fetchFiles(
-        page = currentPage,
-        query = searchQuery,
-        filter = filterState.value,
-        sort = sortBy,
-        direction = sortDirection
-    ) {
-        try {
-            setIsLoadingList(true);
-            const data = await getFiles(page, PAGE_SIZE, query, filter, sort, direction);
-            setFiles(data.content || []);
-            setTotalPages(data.totalPages || 1);
-        } catch (error) {
-            showError(getFriendlyErrorMessage(error))
-        } finally {
-            setIsLoadingList(false);
-        }
+    // 投稿者とプロジェクトは URL で決まり、ブラウザーの「戻る」でも変わるため、ここで最初のページに戻す
+    if (urlFilters !== listedUrlFilters) {
+        setListedUrlFilters(urlFilters);
+        setQuery((current) => ({...current, page: 1}));
     }
 
-    const handleSearch = (query) => {
-        setCurrentPage(1);
-        setSearchQuery(query);
-        fetchFiles(1, query, filterState.value);
-    };
+    useEffect(() => {
+        // 条件を続けて変えたとき、古い応答で上書きしないようにする
+        let ignore = false;
 
-    const handleFetchSuggestions = async (query) => {
-        if (!query) {
-            setSuggestions([]);
-            setFetchedPrefixes(new Set());
-            return;
+        async function load() {
+            setIsLoadingList(true);
+            try {
+                const {page, keyword, tags, version, sortBy, sortDirection} = query;
+                const data = await getFiles(page, PAGE_SIZE, keyword, {tags, version, uploader, projectId}, sortBy, sortDirection);
+                if (ignore) return;
+
+                setFiles(data.content || []);
+                setTotalPages(data.totalPages || 0);
+                setTotalFiles(data.totalElements || 0);
+            } catch (error) {
+                if (!ignore) showError(getFriendlyErrorMessage(error));
+            } finally {
+                if (!ignore) setIsLoadingList(false);
+            }
         }
 
-        const firstChar = query.charAt(0).toLowerCase();
+        load();
 
-        if (fetchedPrefixes.has(firstChar)) {
-            return;
-        }
+        return () => {
+            ignore = true;
+        };
+    }, [query, uploader, projectId, refreshKey, reloadKey, showError]);
 
-        setFetchedPrefixes((prev) => new Set(prev).add(firstChar));
+    useEffect(() => {
+        let ignore = false;
 
-        const newFiles = await getSuggestions(firstChar);
+        getProjects()
+            .then((data) => !ignore && setProjects(data))
+            .catch((error) => !ignore && showError(getFriendlyErrorMessage(error)));
 
-        if (newFiles.length > 0) {
-            setSuggestions((prev) => Array.from(new Set([...prev, ...newFiles])));
-        }
-    };
+        return () => {
+            ignore = true;
+        };
+    }, [showError]);
 
-    const handlePageChange = (newPage) => {
-        setCurrentPage(newPage);
-        fetchFiles(newPage);
-    };
+    const changeQuery = (changes) => setQuery((current) => ({...current, page: 1, ...changes}));
 
     // ファイル名のリンクやメニューの操作は、それぞれの動作に任せる
     const handleRowClick = (event, fileId) => {
@@ -131,7 +127,8 @@ export default function FileList({ refreshKey }) {
             showSuccess(t("files.deleted", {name: deleteTarget.name}));
 
             // ページ内の最後の1件を消した場合は、空のページを表示しないよう前のページへ
-            handlePageChange(files.length === 1 && currentPage > 1 ? currentPage - 1 : currentPage);
+            if (files.length === 1 && query.page > 1) changeQuery({page: query.page - 1});
+            else setReloadKey((key) => key + 1);
         } catch (error) {
             showError(getFriendlyErrorMessage(error));
         } finally {
@@ -141,48 +138,86 @@ export default function FileList({ refreshKey }) {
     };
 
     const handleSort = (columnKey) => {
-        let newDirection = 'ASC';
-        if (sortBy === columnKey) {
-            newDirection = sortDirection === 'ASC' ? 'DESC' : 'ASC';
-        }
-        setSortBy(columnKey);
-        setSortDirection(newDirection);
-        setCurrentPage(1);
-        fetchFiles(1, searchQuery, filterState.value, columnKey, newDirection);
+        const isReversed = query.sortBy === columnKey && query.sortDirection === "ASC";
+        changeQuery({sortBy: columnKey, sortDirection: isReversed ? "DESC" : "ASC"});
     };
 
     const renderSortIcon = (columnKey) => {
-        if (sortBy !== columnKey) {
+        if (query.sortBy !== columnKey) {
             return null;
         }
 
-        return <i className={`bi ${sortDirection === 'ASC' ? "bi-chevron-up" : "bi-chevron-down"} ms-1`}></i>;
+        return <i className={`bi ${query.sortDirection === 'ASC' ? "bi-chevron-up" : "bi-chevron-down"} ms-1`}></i>;
     };
 
-    useEffect(() => {
-        fetchFiles();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey]);
+    const isFiltered = query.tags.length > 0 || query.version !== "" || uploader !== "" || projectId !== "";
+    const projectName = projects.find(({id}) => String(id) === projectId)?.name;
 
     return (
-        <Card
-            title={t("files.listTitle")}
-            bodyClassName={styles.table}
-            actions={
-                <div className={styles.searchBoxWrapper}>
-                    <FilterableSearchBox
-                        filterForm={<FilterForm filter={filterState} />}
-                        suggestions={suggestions}
-                        onSubmit={handleSearch}
-                        hasFilter={true}
-                        onFilterCleared={filterState.clear}
-                        onFetchSuggestions={handleFetchSuggestions}
-                        filterNotification={filterState.hasValue()}
-                    />
-                </div>
-            }
-        >
-            <PagingTable totalPages={totalPages} page={currentPage} onPageChange={handlePageChange} isLoading={isLoadingList}>
+        <div className={styles.table}>
+            <FilterBar
+                placeholder={t("files.search")}
+                onSearch={(keyword) => changeQuery({keyword})}
+                filters={{uploader, projectId, tags: query.tags, version: query.version}}
+                onApply={({uploader: username, projectId: project, ...changes}) => {
+                    changeQuery(changes);
+                    if (username !== uploader || project !== projectId) onUrlFiltersChange({uploader: username, project});
+                }}
+                renderFilters={(draft, change) => (
+                    <>
+                        <UploaderFilter value={draft.uploader} onChange={(username) => change({uploader: username})}/>
+                        <FilterField
+                            label={t("files.field.project")}
+                            allLabel={t("projects.allProjects")}
+                            value={draft.projectId}
+                            onChange={(project) => change({projectId: project})}
+                            options={projects.map(({id, name}) => ({value: String(id), label: name}))}
+                        />
+                        <TagFilter value={draft.tags} onChange={(tags) => change({tags})}/>
+                        <FilterField
+                            label={t("files.field.version")}
+                            allLabel={t("files.allVersions")}
+                            value={draft.version}
+                            onChange={(version) => change({version})}
+                            options={[{value: "LATEST", label: t("files.field.latestOnly")}]}
+                        />
+                    </>
+                )}
+                isFiltered={isFiltered}
+                onClear={() => {
+                    changeQuery({keyword: "", tags: [], version: ""});
+                    if (uploader || projectId) onUrlFiltersChange({uploader: "", project: ""});
+                }}
+                count={t("common.fileCount", {count: totalFiles})}
+            >
+                {uploader && (
+                    <span className={styles.uploader}>
+                        {t("files.uploaderFilter", {name: uploader})}
+                        <button type="button" aria-label={t("files.clearUploader")} onClick={() => onUrlFiltersChange({uploader: ""})}>
+                            <i className="bi bi-x-lg"></i>
+                        </button>
+                    </span>
+                )}
+                {projectName && (
+                    <span className={styles.uploader}>
+                        <span className={styles.filterName}>{t("files.projectFilter", {name: projectName})}</span>
+                        <button
+                            type="button"
+                            aria-label={t("files.clearProject")}
+                            onClick={() => onUrlFiltersChange({project: ""})}
+                        >
+                            <i className="bi bi-x-lg"></i>
+                        </button>
+                    </span>
+                )}
+            </FilterBar>
+
+            <PagingTable
+                totalPages={totalPages}
+                page={query.page}
+                onPageChange={(page) => changeQuery({page})}
+                isLoading={isLoadingList}
+            >
                 <thead>
                 <tr>
                     {COLUMNS.map(({key, labelKey, className}) => (
@@ -195,7 +230,11 @@ export default function FileList({ refreshKey }) {
                 </thead>
                 <tbody>
                 {files.length === 0 ? (
-                    <tr><td colSpan={COLUMNS.length + 1} className={styles.empty}>{t("files.empty")}</td></tr>
+                    <tr>
+                        <td colSpan={COLUMNS.length + 1} className={styles.empty}>
+                            {!isLoadingList && t(isFiltered || query.keyword ? "search.noResults" : "files.empty")}
+                        </td>
+                    </tr>
                 ) : (
                     files.map((file) => (
                         <tr key={file.id} className={styles.row} onClick={(event) => handleRowClick(event, file.id)}>
@@ -261,6 +300,6 @@ export default function FileList({ refreshKey }) {
                 })}
                 {" "}{t("common.irreversible")}
             </ExclamationModal>
-        </Card>
+        </div>
     );
 }

@@ -4,10 +4,13 @@ import com.github.n_ry.backend.minecraft_server.dto.WorldBackup;
 import com.github.n_ry.backend.minecraft_server.dto.WorldErrorCode;
 import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
 import com.github.n_ry.backend.minecraft_server.dto.WorldBackup.Type;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
@@ -49,6 +52,7 @@ public class WorldBackupService {
     private final WorldTaskRunner runner;
     private final MinecraftServerService server;
     private final WorldLocator worldLocator;
+    private final ApplicationEventPublisher events;
     private final Path backupDir;
     private final int keepAuto;
 
@@ -56,12 +60,14 @@ public class WorldBackupService {
             WorldTaskRunner runner,
             MinecraftServerService server,
             WorldLocator worldLocator,
+            ApplicationEventPublisher events,
             @Value("${minecraft.backup.path}") String backupPath,
             @Value("${minecraft.backup.keep-auto}") int keepAuto
     ) {
         this.runner = runner;
         this.server = server;
         this.worldLocator = worldLocator;
+        this.events = events;
         this.backupDir = Path.of(backupPath).toAbsolutePath().normalize();
         this.keepAuto = keepAuto;
     }
@@ -98,11 +104,25 @@ public class WorldBackupService {
     void scheduledBackup() {
         try {
             if (hasChangedSinceLastBackup()) {
-                startBackup(Type.AUTO);
+                runner.start(WorldOperation.BACKUP, this::createAutoBackup);
             }
         } catch (Exception e) {
             LOGGER.warn("自動バックアップを開始できませんでした", e);
+            notifyFailure(e);
         }
+    }
+
+    private void createAutoBackup() throws Exception {
+        try {
+            createBackup(Type.AUTO);
+        } catch (Throwable e) {
+            notifyFailure(e);
+            throw e;
+        }
+    }
+
+    private void notifyFailure(Throwable error) {
+        events.publishEvent(NotificationEvent.ofServer(NotificationType.BACKUP_FAILED, WorldTaskRunner.codeOf(error)));
     }
 
     /** 入れ替えの途中で落ちていた場合に、元のワールドへ戻す */

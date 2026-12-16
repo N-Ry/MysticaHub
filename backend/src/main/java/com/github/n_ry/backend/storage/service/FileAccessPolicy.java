@@ -7,7 +7,8 @@ import com.github.n_ry.backend.user.model.User;
 /**
  * ファイルの閲覧・編集権限の判定。
  * 一覧と検索候補は SQL で絞り込むため、閲覧条件を変えるときは
- * FileSpecification.visibleTo と FileMetadataRepository.findDistinctNamesByPrefix も合わせて変更する。
+ * FileSpecification.visibleTo と FileMetadataRepository の findDistinctNamesByPrefix・findUploaders、
+ * DashboardRepository の findUploads も合わせて変更する。
  */
 public final class FileAccessPolicy {
     private FileAccessPolicy() {}

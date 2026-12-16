@@ -6,6 +6,8 @@ import com.github.n_ry.backend.minecraft_server.dto.WorldErrorCode;
 import com.github.n_ry.backend.minecraft_server.service.WorldLocator;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskException;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.world_change.dto.CreateChangeRequest;
 import com.github.n_ry.backend.world_change.model.ChunkArea.Position;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -35,6 +38,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
@@ -56,6 +60,7 @@ class WorldChangeServiceTest {
     private final WorldTaskRunner runner = mock(WorldTaskRunner.class);
     private final WorldChangeRepository repository = mock(WorldChangeRepository.class);
     private final Map<Long, WorldChange> database = new LinkedHashMap<>();
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final SecurityUser author = user(1);
     private final SecurityUser reviewer = user(2);
 
@@ -86,7 +91,7 @@ class WorldChangeServiceTest {
         storage = new ChangeStorage(temp.resolve("changes").toString());
         replacer = new ChunkReplacer(locator, storage);
         service = new WorldChangeService(repository, storage, new ChangeInspector(storage), new ChangePreview(storage),
-                replacer, runner, locator, mock(RoleChecker.class));
+                replacer, runner, locator, mock(RoleChecker.class), events);
         stubRunner();
         stubRepository();
     }
@@ -322,6 +327,49 @@ class WorldChangeServiceTest {
     }
 
     // ===== 準備 =====
+
+    @Test
+    void notifiesEachStepToThoseConcerned() throws Exception {
+        long id = merged(1, "minecraft:gold_block");
+        service.startRevert(id);
+        assertEquals(List.of(NotificationType.CHANGE_SUBMITTED, NotificationType.CHANGE_APPROVED,
+                NotificationType.CHANGE_READY, NotificationType.CHANGE_MERGED, NotificationType.CHANGE_REVERTED), sentTypes());
+
+        clearInvocations(events);
+        long returned = submitted(2, "minecraft:gold_block");
+        service.review(returned, false, "屋根を直してください", reviewer);
+        verify(events).publishEvent(new NotificationEvent(
+                NotificationType.CHANGE_RETURNED, 1L, returned, database.get(returned).getTitle(),
+                2L, "user2", "屋根を直してください"));
+    }
+
+    @Test
+    void notifiesAuthorsWhoseChangesDisappear() throws Exception {
+        long id = reserve(0, 0);
+        service.closeForOverride();
+        verify(events).publishEvent(new NotificationEvent(
+                NotificationType.CHANGE_WITHDRAWN, 1L, id, "house", null, null, null));
+    }
+
+    @Test
+    void notifiesWhenApprovalIsTakenBack() throws Exception {
+        long id = submitted(1, "minecraft:gold_block");
+        service.review(id, true, "", reviewer);
+        setServerChunk(1, "minecraft:dirt");
+        clearInvocations(events);
+
+        assertCode(WorldErrorCode.CONFLICT, () -> service.startMerge(List.of(id)));
+
+        assertEquals(List.of(NotificationType.CHANGE_REOPENED, NotificationType.CHANGE_SUBMITTED), sentTypes());
+    }
+
+    /** これまでに発行された通知の種類 */
+    private List<NotificationType> sentTypes() {
+        return mockingDetails(events).getInvocations().stream()
+                .map(call -> call.getArgument(0) instanceof NotificationEvent event ? event.type() : null)
+                .filter(Objects::nonNull)
+                .toList();
+    }
 
     private long reserve(int fromChunk, int toChunk) {
         return service.create(

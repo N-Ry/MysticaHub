@@ -21,6 +21,7 @@ const NAV_SECTIONS = [
     {
         labelKey: "nav.features",
         items: [
+            {to: "/projects", icon: "bi-kanban", labelKey: "nav.projects"},
             {to: "/server", icon: "bi-hdd-stack", labelKey: "nav.server"},
             {to: "/#", icon: "bi-database", labelKey: "nav.database"},
         ],
@@ -28,7 +29,7 @@ const NAV_SECTIONS = [
     {
         labelKey: "nav.system",
         items: [
-            {to: "/users", icon: "bi-people", labelKey: "nav.users", adminOnly: true},
+            {to: "/users", icon: "bi-people", labelKey: "nav.users", adminOnly: true, end: true},
             {to: "/settings", icon: "bi-gear", labelKey: "nav.settings"},
         ],
     },

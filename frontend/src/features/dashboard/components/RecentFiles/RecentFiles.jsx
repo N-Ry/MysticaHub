@@ -1,57 +1,72 @@
+import {useEffect, useState} from "react";
+import {Link} from "react-router-dom";
+import {getFiles} from "../../../../api/fileApi.js";
 import Card from "../../../../components/common/Card/Card.jsx";
-import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
-import styles from "./RecentFiles.module.css";
+import FileIcon from "../../../../components/common/File/FileIcon/FileIcon.jsx";
 import {useI18n} from "../../../../i18n/index.js";
+import {formatBytes} from "../../../../utils/fileManager.js";
+import styles from "./RecentFiles.module.css";
 
-// TODO: API から取得する（現在はダミーデータ）
-const RECENT_FILES = [
-    {id: 1, name: "Project Specification.pdf", type: "PDF", size: "2.4 MB", modified: "Today, 14:32", icon: "bi-file-earmark-pdf"},
-    {id: 2, name: "Dashboard Design.fig", type: "FIG", size: "8.1 MB", modified: "Today, 11:20", icon: "bi-file-earmark-image"},
-    {id: 3, name: "User Data.xlsx", type: "XLSX", size: "1.2 MB", modified: "Yesterday", icon: "bi-file-earmark-spreadsheet"},
-    {id: 4, name: "Application.java", type: "JAVA", size: "18 KB", modified: "Aug 28", icon: "bi-file-earmark-code"},
-    {id: 5, name: "Application.java", type: "JAVA", size: "18 KB", modified: "Aug 28", icon: "bi-file-earmark-code"},
-    {id: 6, name: "Application.java", type: "JAVA", size: "18 KB", modified: "Aug 28", icon: "bi-file-earmark-code"},
-];
+const FILE_COUNT = 5;
 
 export default function RecentFiles() {
-    const {t} = useI18n();
+    const {t, locale} = useI18n();
+    const [files, setFiles] = useState(null);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        let ignore = false;
+
+        getFiles(1, FILE_COUNT, "", {})
+            .then((data) => {
+                if (!ignore) setFiles(data.content);
+            })
+            .catch(() => {
+                if (!ignore) setFailed(true);
+            });
+
+        return () => {
+            ignore = true;
+        };
+    }, []);
+
+    const renderBody = () => {
+        if (failed) return <p className={styles.note}>{t("dashboard.filesUnavailable")}</p>;
+        if (!files) return <p className={styles.note}>{t("common.loading")}</p>;
+        if (files.length === 0) return <p className={styles.note}>{t("dashboard.filesEmpty")}</p>;
+
+        return (
+            <ul className={styles.list}>
+                {files.map((file) => (
+                    <li key={file.id}>
+                        <Link to={`/files/${file.id}`} className={styles.row}>
+                            <span className={styles.icon}>
+                                <FileIcon mimeType={file.mimeType}/>
+                            </span>
+                            <span className={styles.info}>
+                                <span className={styles.name} title={file.name}>{file.name}</span>
+                                <span className={styles.meta}>
+                                    {file.user?.displayName ?? t("common.unknown")} · {formatBytes(file.size, 1)}
+                                </span>
+                            </span>
+                            <span className={styles.date}>
+                                {new Date(file.uploadedAt).toLocaleDateString(locale)}
+                            </span>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        );
+    };
+
     return (
         <Card
             title={t("dashboard.recentFiles")}
             description={t("dashboard.recentFilesDescription")}
             padded={false}
-            actions={
-                <Button variant="ghost" size="sm">
-                    {t("common.viewAll")}
-                </Button>
-            }
+            actions={<Link to="/files" className={styles.link}>{t("common.viewAll")}</Link>}
         >
-            <ul className={styles.list}>
-                {RECENT_FILES.map((file) => (
-                    <li key={file.id} className={styles.row}>
-                        <div className={styles.icon}>
-                            <i className={`bi ${file.icon}`}></i>
-                        </div>
-
-                        <div className={styles.info}>
-                            <div className={styles.name}>
-                                {file.name}
-                            </div>
-                            <div className={styles.meta}>
-                                {file.type} · {file.size}
-                            </div>
-                        </div>
-
-                        <div className={styles.modified}>
-                            {file.modified}
-                        </div>
-
-                        <button type="button" className={styles.menu} aria-label={t("common.moreActions")}>
-                            <i className="bi bi-three-dots-vertical"></i>
-                        </button>
-                    </li>
-                ))}
-            </ul>
+            {renderBody()}
         </Card>
     );
 }

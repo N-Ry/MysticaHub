@@ -9,6 +9,7 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InOrder;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -43,7 +44,7 @@ class DatapackServiceTest {
         when(server.beginMaintenance()).thenReturn(true);
         when(server.getDetailedStatus()).thenReturn("OFFLINE");
         writeLevel(data.resolve("world"), List.of("vanilla", "file/a.zip"), List.of("bundle"));
-        service = new DatapackService(new WorldLocator(data.toString()), new WorldTaskRunner(server), server);
+        service = new DatapackService(new WorldLocator(data.toString()), new WorldTaskRunner(server, mock(ApplicationEventPublisher.class)), server);
     }
 
     @Test

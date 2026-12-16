@@ -10,7 +10,8 @@ export default function MultiSelectForm({
                                             onCreateOption,
                                             placeholder="",
                                             initialOptions,
-                                            noOptionsMessage
+                                            noOptionsMessage,
+                                            menuPosition,
 }) {
     const {t} = useI18n();
     const [options, setOptions] = useState(initialOptions);
@@ -43,6 +44,7 @@ export default function MultiSelectForm({
                 onCreateOption={handleTagCreate}
                 placeholder={placeholder}
                 noOptionsMessage={noOptionsMessage}
+                menuPosition={menuPosition}
                 formatCreateLabel={(inputValue) => t("tags.create", {name: inputValue})}
             />
         </div>

@@ -8,12 +8,15 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
     Optional<User> findByUsername(String username);
+
+    List<User> findByEnabledTrueAndLockedFalse();
 
     /** 空文字の条件では絞り込まない。keyword は小文字、status は pending / enabled / locked、role はロール名 */
     @Query("""
@@ -42,6 +45,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Modifying(clearAutomatically = true)
     @Query("update User u set u.displayName = :displayName where u.email = :email")
     int updateDisplayName(String email, String displayName);
+
+    @Modifying(clearAutomatically = true)
+    @Query("""
+            update User u set u.bio = :bio, u.minecraftName = :minecraftName, u.links = :links,
+                u.emailPublic = :emailPublic
+            where u.id = :id
+            """)
+    int updateProfile(Long id, String bio, String minecraftName, String links, boolean emailPublic);
+
+    @Modifying(clearAutomatically = true)
+    @Query("update User u set u.avatarVersion = :version where u.id = :id")
+    int updateAvatarVersion(Long id, Long version);
 
     @Modifying(clearAutomatically = true)
     @Query("update User u set u.enabled = true where u.id = :id")

@@ -1,0 +1,200 @@
+.bar {
+    --control-height: 38px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+/* 検索欄 */
+.search {
+    position: relative;
+    flex: 1 1 220px;
+    max-width: 360px;
+}
+
+.search > i {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.search input {
+    width: 100%;
+    height: var(--control-height);
+    padding: 0 36px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+}
+
+.search input::placeholder {
+    color: var(--text-muted);
+}
+
+/* 絞り込み */
+.filterButton {
+    position: relative;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    padding: 0;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    cursor: pointer;
+    transition:
+            background-color var(--transition),
+            border-color var(--transition);
+}
+
+.select {
+    position: relative;
+    max-width: 100%;
+}
+
+.control {
+    max-width: 100%;
+    height: var(--control-height);
+    padding: 0 34px 0 10px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    appearance: none;
+    cursor: pointer;
+    transition:
+            background-color var(--transition),
+            border-color var(--transition);
+}
+
+.control option {
+    color: var(--text);
+    background: var(--surface);
+}
+
+.select > i {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.filterButton:hover,
+.control:hover,
+.search input:hover {
+    border-color: var(--primary);
+}
+
+.filterButton:focus-visible,
+.control:focus-visible,
+.search input:focus {
+    border-color: var(--primary);
+    outline: 2px solid var(--primary-light);
+}
+
+/* 絞り込みに使っているもの */
+.filterButton.active {
+    color: var(--primary);
+    background: var(--primary-light);
+    border-color: var(--primary);
+    font-weight: 500;
+}
+
+.activeCount {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    min-width: 18px;
+    padding: 0 5px;
+    color: var(--on-primary);
+    background: var(--primary);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+}
+
+/* モーダルの中 */
+.fields {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.field .control {
+    --control-height: 42px;
+    width: 100%;
+}
+
+.clear {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.clear:hover {
+    color: var(--text);
+    background: var(--background-hover);
+}
+
+/* 右端 */
+.end {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+}
+
+.count {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+@media (max-width: 576px) {
+    .search {
+        flex-basis: 100%;
+        max-width: none;
+    }
+}

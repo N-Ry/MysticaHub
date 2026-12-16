@@ -1,140 +1,90 @@
-import { useState, useMemo, useEffect } from 'react';
-import styles from './SelectModal.module.css';
-import CreateModal from "../CreateModal/CreateModal.jsx";
+import {useEffect, useState} from "react";
+import {getProjects} from "../../../../api/projectApi.js";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
+import FilterBar, {FilterSelect} from "../../../../components/common/Form/FilterBar/FilterBar.jsx";
+import {Modal} from "../../../../components/common/Modal/Modals.jsx";
 import {useI18n} from "../../../../i18n/index.js";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import CreateModal from "../CreateModal/CreateModal.jsx";
+import ProjectStatusBadge from "../ProjectStatusBadge/ProjectStatusBadge.jsx";
+import styles from "./SelectModal.module.css";
 
-const SelectModal = ({ isOpen, onClose, onSelect }) => {
+/** プロジェクトを探して 1 つ選ぶモーダル。開いている間だけマウントする */
+export default function SelectModal({onClose, onSelect}) {
     const {t} = useI18n();
-    const [searchQuery, setSearchQuery] = useState('');
-    const [sortOrder, setSortOrder] = useState('desc'); // 'asc' or 'desc'
-    const [projects, setProjects] = useState([]);
-    const [isLoading, setIsLoading] = useState(false);
-    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [keyword, setKeyword] = useState("");
+    const [sortOrder, setSortOrder] = useState("desc");
+    const [projects, setProjects] = useState(null); // 読み込み中は null
+    const [errorMessage, setErrorMessage] = useState(null);
+    const [isCreating, setIsCreating] = useState(false);
 
-    // ダミーAPI呼び出しの想定（本来はバックエンドから取得）
     useEffect(() => {
-        if (isOpen) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setIsLoading(true);
+        let ignore = false;
 
-            // TODO: 実際のAPI連携（例: fetch('/api/projects')）に置き換えてください
-            setTimeout(() => {
-                setProjects([
-                    { id: 1, name: 'amethyst_golem', createdAt: '2026-08-01' },
-                    { id: 2, name: 'gogogo_kong', createdAt: '2026-08-15' },
-                    { id: 3, name: 'test_entity', createdAt: '2026-09-02' },
-                ]);
-                setIsLoading(false);
-            }, 500);
+        getProjects()
+            .then((data) => {
+                if (!ignore) setProjects(data);
+            })
+            .catch((error) => {
+                if (!ignore) setErrorMessage(getFriendlyErrorMessage(error));
+            });
 
-        }
-    }, [isOpen]);
+        return () => {
+            ignore = true;
+        };
+    }, []);
 
-    // 検索とソートのロジック
-    const filteredAndSortedProjects = useMemo(() => {
-        let result = projects.filter(p =>
-            p.name.toLowerCase().includes(searchQuery.toLowerCase())
-        );
+    const matches = (projects ?? []).filter(({name}) => name.toLowerCase().includes(keyword.toLowerCase()));
+    if (sortOrder === "asc") matches.reverse(); // API は新しい順に返す
 
-        result.sort((a, b) => {
-            const dateA = new Date(a.createdAt).getTime();
-            const dateB = new Date(b.createdAt).getTime();
-            return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
-        });
-
-        return result;
-    }, [projects, searchQuery, sortOrder]);
-
-    const handleCreateNew = () => {
-        setIsCreateModalOpen(true);
+    const getMessage = () => {
+        if (errorMessage) return errorMessage;
+        return projects ? t("projects.empty") : t("common.loading");
     };
-
-    const handleProjectCreated = (newProject) => {
-        setProjects(prev => [newProject, ...prev]);
-        setIsCreateModalOpen(false);
-        onSelect(newProject);
-    };
-
-    if (!isOpen) return null;
 
     return (
-        <div className={styles.modalBackdrop}>
-            <div className={styles.modalContent}>
-
-                {/* Header */}
-                <div className={styles.modalHeader}>
-                    <h3>{t("projects.select")}</h3>
-                    <button type="button" className={styles.closeBtn} onClick={onClose}>
-                        <i className="bi bi-x-lg"></i>
-                    </button>
-                </div>
-
-                {/* Toolbar */}
-                <div className={styles.toolbar}>
-                    <div className={styles.searchBox}>
-                        <i className="bi bi-search"></i>
-                        <input
-                            type="text"
-                            placeholder={t("projects.search")}
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                        />
-                    </div>
-
-                    <select
-                        className={styles.sortSelect}
+        <>
+            <Modal isOpen title={t("projects.select")} icon="bi-kanban" onClose={onClose}>
+                <FilterBar
+                    placeholder={t("projects.search")}
+                    onSearch={setKeyword}
+                    actions={
+                        <Button variant="secondary" size="sm" onClick={() => setIsCreating(true)}>
+                            <i className="bi bi-plus-lg"></i> {t("projects.new")}
+                        </Button>
+                    }
+                >
+                    <FilterSelect
+                        label={t("projects.sort")}
                         value={sortOrder}
-                        onChange={(e) => setSortOrder(e.target.value)}
-                    >
-                        <option value="desc">{t("projects.newest")}</option>
-                        <option value="asc">{t("projects.oldest")}</option>
-                    </select>
+                        onChange={setSortOrder}
+                        options={[
+                            {value: "desc", label: t("projects.newest")},
+                            {value: "asc", label: t("projects.oldest")},
+                        ]}
+                    />
+                </FilterBar>
 
-                    <Button variant="secondary" onClick={handleCreateNew}>
-                        <i className="bi bi-plus-lg"></i>
-                        {t("projects.new")}
-                    </Button>
-                </div>
-
-                {/* List */}
-                <div className={styles.listArea}>
-                    {isLoading ? (
-                        <div className={styles.emptyState}>{t("common.loading")}</div>
-                    ) : filteredAndSortedProjects.length === 0 ? (
-                        <div className={styles.emptyState}>{t("projects.empty")}</div>
-                    ) : (
-                        <ul className={styles.projectList}>
-                            {filteredAndSortedProjects.map(project => (
-                                <li
-                                    key={project.id}
-                                    className={styles.projectItem}
-                                    onClick={() => onSelect(project)}
-                                >
-                                    <div className={styles.projectInfo}>
-                                        <span className={styles.projectName}>
-                                            <i className="bi bi-folder2-open"></i>
-                                            {project.name}
-                                        </span>
-                                        <span className={styles.projectDate}>
-                                            {project.createdAt}
-                                        </span>
-                                    </div>
-                                    <i className={`bi bi-chevron-right ${styles.selectIcon}`}></i>
-                                </li>
-                            ))}
-                        </ul>
+                <div className={styles.results}>
+                    {matches.length === 0 && (
+                        <p className={styles.empty} role={errorMessage ? "alert" : "status"}>{getMessage()}</p>
                     )}
+                    {matches.map((project) => (
+                        <button
+                            key={project.id}
+                            type="button"
+                            className={styles.project}
+                            onClick={() => onSelect(project)}
+                        >
+                            <i className="bi bi-kanban" aria-hidden="true"></i>
+                            <span className={styles.name}>{project.name}</span>
+                            <ProjectStatusBadge status={project.status}/>
+                        </button>
+                    ))}
                 </div>
+            </Modal>
 
-            </div>
-            <CreateModal
-                isOpen={isCreateModalOpen}
-                onClose={() => setIsCreateModalOpen(false)}
-                onCreate={handleProjectCreated}
-            />
-        </div>
+            {isCreating && <CreateModal onClose={() => setIsCreating(false)} onCreate={onSelect}/>}
+        </>
     );
-};
-
-export default SelectModal;
+}

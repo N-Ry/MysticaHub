@@ -7,6 +7,11 @@ import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
 import com.github.n_ry.backend.minecraft_server.service.WorldLocator;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskException;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.model.NotificationType.Target;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
+import com.github.n_ry.backend.notification.service.TargetHandledEvent;
+import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.world_change.dto.CreateChangeRequest;
 import com.github.n_ry.backend.world_change.dto.WorldChangeResponse;
 import com.github.n_ry.backend.world_change.model.ChunkArea;
@@ -17,6 +22,7 @@ import com.github.n_ry.backend.world_change.repository.WorldChangeRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -57,6 +63,7 @@ public class WorldChangeService {
     private final WorldTaskRunner runner;
     private final WorldLocator worldLocator;
     private final RoleChecker roles;
+    private final ApplicationEventPublisher events;
 
     public WorldChangeService(
             WorldChangeRepository repository,
@@ -66,7 +73,8 @@ public class WorldChangeService {
             ChunkReplacer replacer,
             WorldTaskRunner runner,
             WorldLocator worldLocator,
-            RoleChecker roles
+            RoleChecker roles,
+            ApplicationEventPublisher events
     ) {
         this.repository = repository;
         this.storage = storage;
@@ -76,6 +84,7 @@ public class WorldChangeService {
         this.runner = runner;
         this.worldLocator = worldLocator;
         this.roles = roles;
+        this.events = events;
     }
 
     /** 確認の途中でバックエンドが落ちた申請を、出し直せる状態に戻す */
@@ -84,6 +93,7 @@ public class WorldChangeService {
         for (WorldChange change : repository.findByStatusIn(List.of(Status.CHECKING))) {
             change.setStatus(Status.RESERVED);
             repository.save(change);
+            notifyAuthor(NotificationType.CHANGE_CHECK_FAILED, change, null, WorldErrorCode.FAILED.name());
         }
     }
 
@@ -203,16 +213,24 @@ public class WorldChangeService {
             change.setComment(comment);
             repository.save(change);
 
-            boolean passed = false;
+            Throwable failure = null;
             try {
                 inspector.inspect(change, WorldSnapshot.dataVersion(requireWorld()));
                 updateConflicts(List.of(change));
                 preview.create(change);
-                passed = true;
+            } catch (Throwable e) {
+                failure = e;
+                throw e;
             } finally {
-                change.setStatus(passed ? Status.SUBMITTED : Status.RESERVED);
-                if (passed) change.setSubmittedAt(Instant.now());
+                change.setStatus(failure == null ? Status.SUBMITTED : Status.RESERVED);
+                if (failure == null) change.setSubmittedAt(Instant.now());
                 repository.save(change);
+                if (failure == null) {
+                    notifyReviewers(change);
+                } else {
+                    notifyAuthor(NotificationType.CHANGE_CHECK_FAILED, change, null,
+                            WorldTaskRunner.codeOf(failure).name());
+                }
             }
         });
     }
@@ -225,6 +243,8 @@ public class WorldChangeService {
             WorldChange change = find(id);
             requireStatus(change, Status.RESERVED, Status.SUBMITTED, Status.APPROVED);
             repository.delete(change);
+            markHandled(change);
+            notifyAuthor(NotificationType.CHANGE_CANCELLED, change, user.getUser(), null);
             return FileSystemUtils.deleteRecursively(storage.dir(id));
         });
     }
@@ -241,7 +261,16 @@ public class WorldChangeService {
             change.setReviewer(user.getUser());
             change.setReviewComment(comment);
             change.setReviewedAt(Instant.now());
-            return repository.save(change);
+            repository.save(change);
+
+            markHandled(change);
+            notifyAuthor(approve ? NotificationType.CHANGE_APPROVED : NotificationType.CHANGE_RETURNED,
+                    change, user.getUser(), comment);
+            if (approve) {
+                events.publishEvent(NotificationEvent.toRole(
+                        NotificationType.CHANGE_READY, id, change.getTitle(), user.getUser()));
+            }
+            return null;
         });
     }
 
@@ -314,6 +343,11 @@ public class WorldChangeService {
             throw e;
         }
         replacer.commit();
+        for (WorldChange change : changes) {
+            markHandled(change);
+            notifyAuthor(status == Status.MERGED ? NotificationType.CHANGE_MERGED : NotificationType.CHANGE_REVERTED,
+                    change, null, null);
+        }
         runner.log(status == Status.MERGED ? "承認された変更を反映しました。" : "反映した変更を取り消しました。");
     }
 
@@ -325,11 +359,17 @@ public class WorldChangeService {
         boolean needsReview = false;
         for (int i = 0; i < changes.size(); i++) {
             WorldChange change = changes.get(i);
-            if (change.getStatus() == Status.APPROVED && !known.get(i).containsAll(conflictSet(change))) {
+            boolean reopened = change.getStatus() == Status.APPROVED && !known.get(i).containsAll(conflictSet(change));
+            if (reopened) {
                 change.setStatus(Status.SUBMITTED);
                 needsReview = true;
             }
             repository.save(change);
+            if (reopened) {
+                markHandled(change); // 反映待ちではなくなった
+                notifyAuthor(NotificationType.CHANGE_REOPENED, change, null, null);
+                notifyReviewers(change);
+            }
         }
         if (needsReview) {
             throw new WorldTaskException(WorldErrorCode.CONFLICT, "承認後に、サーバー側でも同じ範囲が変更されています");
@@ -384,6 +424,10 @@ public class WorldChangeService {
     public List<Long> closeForOverride() {
         List<WorldChange> active = findActive();
         repository.deleteAll(active);
+        for (WorldChange change : active) {
+            markHandled(change);
+            notifyAuthor(NotificationType.CHANGE_WITHDRAWN, change, null, null);
+        }
 
         List<WorldChange> merged = repository.findByStatusIn(List.of(Status.MERGED)).stream()
                 .filter(change -> change.getOverriddenAt() == null)
@@ -402,6 +446,22 @@ public class WorldChangeService {
                 LOGGER.warn("取り下げた申請 {} のファイルを削除できませんでした", id, e);
             }
         }
+    }
+
+    // ===== 通知 =====
+
+    private void notifyReviewers(WorldChange change) {
+        events.publishEvent(NotificationEvent.toRole(
+                NotificationType.CHANGE_SUBMITTED, change.getId(), change.getTitle(), change.getAuthor()));
+    }
+
+    private void notifyAuthor(NotificationType type, WorldChange change, User actor, String detail) {
+        events.publishEvent(NotificationEvent.toUser(
+                type, change.getAuthor(), change.getId(), change.getTitle(), actor, detail));
+    }
+
+    private void markHandled(WorldChange change) {
+        events.publishEvent(new TargetHandledEvent(Target.CHANGE, change.getId()));
     }
 
     // ===== 共通 =====

@@ -4,23 +4,16 @@ import Badge from "../../../../components/common/Badge/Badge.jsx";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
 import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
+import UserLink from "../../../../components/common/User/UserLink/UserLink.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 import {getWorldErrorMessage, getWorldResultMessage} from "../../../../utils/worldErrors.js";
+import {getStatusView} from "../../../../utils/worldChange.js";
 import ChangeDetailModal from "./ChangeDetailModal.jsx";
 import CreateChangeModal from "./CreateChangeModal.jsx";
+import {useSelectedId} from "../../useSelectedId.js";
 import styles from "./ChangesPanel.module.css";
-
-const STATUS_VIEW = {
-    RESERVED: {labelKey: "changes.statuses.reserved", variant: "neutral"},
-    REJECTED: {labelKey: "changes.statuses.rejected", variant: "danger"},
-    CHECKING: {labelKey: "changes.statuses.checking", variant: "warning"},
-    SUBMITTED: {labelKey: "changes.statuses.submitted", variant: "warning"},
-    APPROVED: {labelKey: "changes.statuses.approved", variant: "success"},
-    MERGED: {labelKey: "changes.statuses.merged", variant: "success"},
-    REVERTED: {labelKey: "changes.statuses.reverted", variant: "neutral"},
-};
 
 const OPERATION_VIEW = {
     SNAPSHOT: {progressKey: "changes.progress.snapshot", doneKey: "changes.done.snapshot"},
@@ -35,11 +28,6 @@ const CONFIRM_VIEW = {
     cancel: {titleKey: "changes.cancelTitle", textKey: "changes.cancelConfirm", buttonKey: "changes.cancel"},
 };
 
-function getStatusView(change) {
-    const isRejected = change.status === "RESERVED" && change.reviewedAt;
-    return STATUS_VIEW[isRejected ? "REJECTED" : change.status];
-}
-
 /**
  * 手元で作業した範囲の申請と、承認・反映。
  * 時間のかかる処理はサーバー側で進むため、operation の変化に合わせて一覧と結果を取り直す。
@@ -49,7 +37,7 @@ export default function ChangesPanel({status, operation, onOperationChange}) {
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [changes, setChanges] = useState(null);
-    const [selectedId, setSelectedId] = useState(null);
+    const {selectedId, setSelectedId, requestKey} = useSelectedId("change");
     const [isCreating, setIsCreating] = useState(false);
     const [confirm, setConfirm] = useState(null); // {action: "merge" | "revert" | "cancel", targets}
     const [mergeIds, setMergeIds] = useState([]);
@@ -88,7 +76,7 @@ export default function ChangesPanel({status, operation, onOperationChange}) {
         return () => {
             ignore = true;
         };
-    }, [operation, reloadKey, showError, showSuccess, t]);
+    }, [operation, reloadKey, requestKey, showError, showSuccess, t]);
 
     /** API を呼び、一覧を取り直す。裏で進む処理を始める場合は startedOperation を渡す */
     const run = async (action, startedOperation) => {
@@ -192,7 +180,7 @@ export default function ChangesPanel({status, operation, onOperationChange}) {
                                         {t(`changes.dimensions.${change.dimension}`)}{" "}
                                         <span className={styles.range}>{t("changes.rangeValue", change)}</span>
                                     </td>
-                                    <td>{change.author}</td>
+                                    <td><UserLink name={change.author} username={change.authorUsername}/></td>
                                     <td><Badge variant={view.variant}>{t(view.labelKey)}</Badge></td>
                                     <td>{new Date(change.createdAt).toLocaleDateString(locale)}</td>
                                 </tr>

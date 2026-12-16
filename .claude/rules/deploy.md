@@ -12,6 +12,7 @@ paths:
 # Production setup and deployment
 
 Deploy steps are in the `deploy` skill. Run them only when requested.
+`deploy/release.ps1` (IntelliJ run configuration in `.run/`) runs the same steps for the user. Keep both in sync. Never run it without `-CheckOnly` unless asked.
 
 - A push to `main` makes `build.yml` build the image, tag it with the commit SHA, and store it in GHCR. To deploy to production, run `deploy.yml` manually.
 - `npm run deploy` in `frontend/package.json` is for the old gh-pages setup. Do not use it.

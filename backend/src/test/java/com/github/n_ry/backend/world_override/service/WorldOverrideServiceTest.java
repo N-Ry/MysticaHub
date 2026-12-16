@@ -10,6 +10,8 @@ import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
 import com.github.n_ry.backend.minecraft_server.service.WorldLocator;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskException;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.world_change.service.WorldChangeService;
 import com.github.n_ry.backend.world_override.dto.CreateOverrideRequest;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionOperations;
@@ -39,6 +42,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
@@ -72,7 +76,8 @@ class WorldOverrideServiceTest {
                 case "beginMaintenance" -> true;
                 default -> RETURNS_DEFAULTS.answer(call);
             });
-    private final WorldTaskRunner runner = new WorldTaskRunner(server);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final WorldTaskRunner runner = new WorldTaskRunner(server, events);
     private final WorldChangeService changes = mock(WorldChangeService.class);
     private final WorldOverrideRepository repository = mock(WorldOverrideRepository.class);
     private final RoleChecker roles = mock(RoleChecker.class);
@@ -100,10 +105,10 @@ class WorldOverrideServiceTest {
         stubRepository();
 
         WorldLocator locator = new WorldLocator(data.toString());
-        backups = new WorldBackupService(runner, server, locator, temp.resolve("backups").toString(), 2);
+        backups = new WorldBackupService(runner, server, locator, events, temp.resolve("backups").toString(), 2);
         storage = new OverrideStorage(temp.resolve("changes").toString());
         service = new WorldOverrideService(repository, storage, backups, changes, runner, locator, roles,
-                TransactionOperations.withoutTransaction(), DataSize.ofMegabytes(1));
+                TransactionOperations.withoutTransaction(), events, DataSize.ofMegabytes(1));
     }
 
     @Test
@@ -313,6 +318,38 @@ class WorldOverrideServiceTest {
         assertEquals(storage.zip(id), service.getZip(id, admin));
         service.cancel(id, author);
         assertFalse(Files.exists(storage.zip(id)));
+    }
+
+    @Test
+    void notifiesEachStepToThoseConcerned() throws Exception {
+        when(changes.closeForOverride()).thenReturn(List.of());
+        long other = submitted(zip("", VERSION), user(3));
+        service.review(other, true, "", admin);
+        long id = approved();
+        clearInvocations(events);
+
+        apply(id);
+
+        assertEquals(List.of(NotificationType.OVERRIDE_APPLIED, NotificationType.OVERRIDE_REOPENED,
+                NotificationType.OVERRIDE_SUBMITTED), sentTypes());
+    }
+
+    @Test
+    void notifiesProposerOfFailedCheckAndCancellation() throws Exception {
+        assertCheckFails(WorldErrorCode.BROKEN_WORLD, "not a zip".getBytes());
+        long id = submitted(zip("", VERSION), author);
+        service.cancel(id, admin);
+
+        assertEquals(List.of(NotificationType.OVERRIDE_CHECK_FAILED, NotificationType.OVERRIDE_SUBMITTED,
+                NotificationType.OVERRIDE_CANCELLED), sentTypes());
+    }
+
+    /** これまでに発行された通知の種類 */
+    private List<NotificationType> sentTypes() {
+        return mockingDetails(events).getInvocations().stream()
+                .map(call -> call.getArgument(0) instanceof NotificationEvent event ? event.type() : null)
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     // ===== 準備 =====

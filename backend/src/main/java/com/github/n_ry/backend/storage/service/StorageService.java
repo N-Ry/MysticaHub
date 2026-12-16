@@ -8,6 +8,7 @@ import com.github.n_ry.backend.storage.dto.FileFilterDto;
 import com.github.n_ry.backend.storage.dto.FileMetadataDto;
 import com.github.n_ry.backend.storage.dto.FileResponse;
 import com.github.n_ry.backend.storage.dto.FileUpdateRequest;
+import com.github.n_ry.backend.storage.dto.UploaderResponse;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
 import com.github.n_ry.backend.storage.repository.FileSpecification;
@@ -50,9 +51,11 @@ public class StorageService {
             FileMetadataDto metadata,
             SecurityUser currentUser
     ) throws IOException {
-        DiscordUploadResponse response = discordService.upload(file);
+        // 見つからない場合に Discord へファイルだけが残らないよう、送る前に確かめる
+        Project project = metadata.projectId() == null ? null : projectRepository.findById(metadata.projectId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
 
-        Project project = null;
+        DiscordUploadResponse response = discordService.upload(file);
 
         FileMetadata fileMetadata =  FileMetadata.builder()
                 .name(metadata.name())
@@ -99,6 +102,13 @@ public class StorageService {
                 specification.withConditions(query, filter, currentUser),
                 PageRequest.of(page, size, sort)
         ).map(file -> FileResponse.from(file, currentUser));
+    }
+
+    public List<UploaderResponse> findUploaders(SecurityUser currentUser) {
+        return fileRepository.findUploaders(currentUser.getUser().getId(), FileAccessPolicy.isAdmin(currentUser))
+                .stream()
+                .map(UploaderResponse::from)
+                .toList();
     }
 
     // user / project が遅延読み込みのため、トランザクション内で DTO に変換する

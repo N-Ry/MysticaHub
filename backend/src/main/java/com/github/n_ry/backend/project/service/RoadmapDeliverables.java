@@ -1,0 +1,109 @@
+package com.github.n_ry.backend.project.service;
+
+import com.github.n_ry.backend.auth.model.SecurityUser;
+import com.github.n_ry.backend.project.dto.RoadmapResponse.Deliverable;
+import com.github.n_ry.backend.project.dto.RoadmapResponse.FileState;
+import com.github.n_ry.backend.project.model.RoadmapDeliverable;
+import com.github.n_ry.backend.project.model.RoadmapNode;
+import com.github.n_ry.backend.project.repository.RoadmapDeliverableRepository;
+import com.github.n_ry.backend.storage.model.FileMetadata;
+import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
+import com.github.n_ry.backend.storage.service.FileAccessPolicy;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** タスクの成果物。操作できるかどうかは RoadmapService で判定する */
+@Component
+public class RoadmapDeliverables {
+    private final RoadmapDeliverableRepository deliverables;
+    private final FileMetadataRepository files;
+
+    public RoadmapDeliverables(RoadmapDeliverableRepository deliverables, FileMetadataRepository files) {
+        this.deliverables = deliverables;
+        this.files = files;
+    }
+
+    /** 項目の ID ごとの成果物 */
+    Map<Long, List<Deliverable>> findByNode(Long projectId, SecurityUser user) {
+        List<RoadmapDeliverable> current = deliverables.findByProject(projectId);
+        Map<Long, FileMetadata> filesById = findFiles(current);
+
+        return current.stream().collect(Collectors.groupingBy(
+                deliverable -> deliverable.getNode().getId(),
+                Collectors.mapping(
+                        deliverable -> toResponse(deliverable, filesById.get(deliverable.getFileId()), user),
+                        Collectors.toList())
+        ));
+    }
+
+    /** すでに追加されていれば、何もしない */
+    void add(RoadmapNode node, Long fileId, SecurityUser user) {
+        // 閲覧できないファイルは、存在を知られないように見つからない場合と同じにする
+        FileMetadata file = files.findById(fileId)
+                .filter(found -> FileAccessPolicy.canView(found, user))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (findOf(node).stream().noneMatch(deliverable -> deliverable.getFileId().equals(fileId))) {
+            deliverables.save(new RoadmapDeliverable(node, file));
+        }
+    }
+
+    /** 先にほかの人が外していても、結果は同じため成功とする */
+    void remove(RoadmapNode node, Long deliverableId) {
+        findOf(node).stream()
+                .filter(deliverable -> deliverable.getId().equals(deliverableId))
+                .findFirst()
+                .ifPresent(deliverables::delete);
+    }
+
+    void removeAll(RoadmapNode node) {
+        deliverables.deleteAll(findOf(node));
+    }
+
+    /** 成果物が 1 件以上あり、どれも全員が確認できるか。確認できたら、いまの名前を残す */
+    boolean confirmAllPublic(RoadmapNode node) {
+        List<RoadmapDeliverable> current = findOf(node);
+        Map<Long, FileMetadata> filesById = findFiles(current);
+        boolean confirmed = !current.isEmpty() && current.stream()
+                .allMatch(deliverable -> stateOf(filesById.get(deliverable.getFileId())) == FileState.PUBLIC);
+
+        if (confirmed) {
+            current.forEach(deliverable -> deliverable.rememberName(filesById.get(deliverable.getFileId())));
+        }
+        return confirmed;
+    }
+
+    private List<RoadmapDeliverable> findOf(RoadmapNode node) {
+        return deliverables.findByProject(node.getProject().getId()).stream()
+                .filter(deliverable -> deliverable.getNode().getId().equals(node.getId()))
+                .toList();
+    }
+
+    private Map<Long, FileMetadata> findFiles(List<RoadmapDeliverable> current) {
+        List<Long> ids = current.stream().map(RoadmapDeliverable::getFileId).distinct().toList();
+        return files.findAllById(ids).stream()
+                .collect(Collectors.toMap(FileMetadata::getId, Function.identity()));
+    }
+
+    private static Deliverable toResponse(RoadmapDeliverable deliverable, FileMetadata file, SecurityUser user) {
+        FileState state = stateOf(file);
+        if (file == null) {
+            return new Deliverable(deliverable.getId(), null, deliverable.getName(), state);
+        }
+        // 非公開のファイルがあることだけを伝え、名前は見せない
+        boolean visible = FileAccessPolicy.canView(file, user);
+        return new Deliverable(
+                deliverable.getId(), visible ? file.getId() : null, visible ? file.getName() : null, state);
+    }
+
+    private static FileState stateOf(FileMetadata file) {
+        if (file == null) return FileState.DELETED;
+        return Boolean.TRUE.equals(file.getIsPublic()) ? FileState.PUBLIC : FileState.PRIVATE;
+    }
+}

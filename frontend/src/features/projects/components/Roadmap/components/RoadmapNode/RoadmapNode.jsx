@@ -1,0 +1,62 @@
+import {Handle, Position} from "@xyflow/react";
+import Badge from "../../../../../../components/common/Badge/Badge.jsx";
+import Avatar from "../../../../../../components/common/User/Avatar/Avatar.jsx";
+import {useI18n} from "../../../../../../i18n/index.js";
+import {formatProjectDate} from "../../../../../../utils/project.js";
+import {isNodeOverdue, NODE_STATUS_VARIANT, NODE_TYPE_ICON} from "../../../../../../utils/roadmap.js";
+import styles from "./RoadmapNode.module.css";
+
+const MAX_AVATARS = 4;
+
+/** グラフ上の 1 項目。左の端子が前の項目、右の端子が次の項目につながる */
+export default function RoadmapNode({data: {node}, selected, isConnectable}) {
+    const {t, locale} = useI18n();
+    const hiddenAssignees = node.assignees.length - MAX_AVATARS;
+
+    const classes = [
+        styles.node,
+        styles[node.type.toLowerCase()],
+        node.status === "DONE" ? styles.done : "",
+        selected ? styles.selected : "",
+    ].filter(Boolean).join(" ");
+
+    return (
+        <div className={classes}>
+            <Handle type="target" position={Position.Left} isConnectable={isConnectable} className={styles.handle}/>
+
+            <div className={styles.header}>
+                <i className={`bi ${NODE_TYPE_ICON[node.type]}`} aria-hidden="true"></i>
+                {t(`roadmap.types.${node.type}`)}
+            </div>
+
+            <div className={styles.body}>
+                <span className={styles.title}>{node.title}</span>
+
+                <div className={styles.badges}>
+                    <Badge variant={NODE_STATUS_VARIANT[node.status]}>
+                        {t(`roadmap.statuses.${node.type}.${node.status}`)}
+                    </Badge>
+                    {node.waiting && <Badge variant="neutral">{t("roadmap.waiting")}</Badge>}
+                </div>
+
+                {(node.dueDate || node.assignees.length > 0) && (
+                    <div className={styles.footer}>
+                        <span className={isNodeOverdue(node) ? styles.overdue : ""}>
+                            {node.dueDate && formatProjectDate(node.dueDate, locale)}
+                        </span>
+                        <span className={styles.avatars} title={node.assignees.map(({displayName}) => displayName).join(", ")}>
+                            {node.assignees.slice(0, MAX_AVATARS).map((person) => (
+                                <Avatar key={person.id} url={person.avatarUrl} className={styles.avatar}>
+                                    {person.displayName.charAt(0).toUpperCase()}
+                                </Avatar>
+                            ))}
+                            {hiddenAssignees > 0 && `+${hiddenAssignees}`}
+                        </span>
+                    </div>
+                )}
+            </div>
+
+            <Handle type="source" position={Position.Right} isConnectable={isConnectable} className={styles.handle}/>
+        </div>
+    );
+}

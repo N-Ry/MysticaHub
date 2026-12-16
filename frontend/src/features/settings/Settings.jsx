@@ -2,7 +2,9 @@ import Page from "../../components/layouts/Page/Page.jsx";
 import Card from "../../components/common/Card/Card.jsx";
 import {LANGUAGES, useI18n} from "../../i18n/index.js";
 import {THEMES, useTheme} from "../../utils/theme.js";
+import AvatarField from "./components/AvatarField/AvatarField.jsx";
 import ProfileForm from "./components/ProfileForm/ProfileForm.jsx";
+import PublicProfileForm from "./components/PublicProfileForm/PublicProfileForm.jsx";
 import styles from "./Settings.module.css";
 
 const THEME_ICONS = {
@@ -19,7 +21,12 @@ export default function Settings() {
         <Page title={t("settings.title")} subtitle={t("settings.subtitle")}>
             <div className={styles.cards}>
                 <Card title={t("settings.profile")} description={t("settings.profileDescription")}>
+                    <AvatarField/>
                     <ProfileForm/>
+                </Card>
+
+                <Card title={t("settings.publicProfile")} description={t("settings.publicProfileDescription")}>
+                    <PublicProfileForm/>
                 </Card>
 
                 <Card title={t("settings.appearance")} description={t("settings.savedInBrowser")}>

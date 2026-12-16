@@ -7,7 +7,10 @@ import com.github.n_ry.backend.minecraft_server.dto.WorldBackup.Type;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -26,7 +29,8 @@ class WorldBackupServiceTest {
     Path temp;
 
     private final MinecraftServerService server = mock(MinecraftServerService.class);
-    private final WorldTaskRunner runner = new WorldTaskRunner(server);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final WorldTaskRunner runner = new WorldTaskRunner(server, events);
     private Path data;
     private Path world;
     private Path backups;
@@ -40,7 +44,7 @@ class WorldBackupServiceTest {
         Files.writeString(data.resolve("server.properties"), "level-name=world\n");
         writeWorld("original");
 
-        service = new WorldBackupService(runner, server, new WorldLocator(data.toString()), backups.toString(), 2);
+        service = new WorldBackupService(runner, server, new WorldLocator(data.toString()), events, backups.toString(), 2);
         runner.stopNotice = Duration.ZERO;
 
         when(server.beginMaintenance()).thenReturn(true);
@@ -187,6 +191,36 @@ class WorldBackupServiceTest {
         await();
 
         assertEquals(List.of(Type.AUTO), types());
+    }
+
+    @Test
+    void notifiesFailedAutomaticBackupOnly() throws Exception {
+        when(server.getDetailedStatus()).thenReturn("ONLINE");
+        doThrow(new IOException("timeout")).when(server).pauseSaving();
+        backup(Type.MANUAL);
+        verifyNoInteractions(events);
+
+        service.scheduledBackup();
+        await();
+        when(server.beginMaintenance()).thenReturn(false);
+        service.scheduledBackup();
+
+        verify(events).publishEvent(NotificationEvent.ofServer(NotificationType.BACKUP_FAILED, WorldErrorCode.FAILED));
+        verify(events).publishEvent(NotificationEvent.ofServer(NotificationType.BACKUP_FAILED, WorldErrorCode.BUSY));
+    }
+
+    @Test
+    void notifiesFailedRestoreAndRestart() throws Exception {
+        backup(Type.MANUAL);
+        Files.delete(world.resolve("level.dat"));
+        runningUntilStopped();
+        when(server.startProcess()).thenReturn(false);
+
+        restore(service.list().getFirst().name());
+
+        verify(events).publishEvent(NotificationEvent.ofServer(NotificationType.SERVER_RESTART_FAILED, null));
+        verify(events, timeout(1000)).publishEvent(
+                NotificationEvent.ofServer(NotificationType.RESTORE_FAILED, WorldErrorCode.WORLD_NOT_FOUND));
     }
 
     @Test

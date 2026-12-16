@@ -4,6 +4,7 @@ import Badge from "../../../../components/common/Badge/Badge.jsx";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
 import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
+import UserLink from "../../../../components/common/User/UserLink/UserLink.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
@@ -12,6 +13,7 @@ import {formatWorldVersion} from "../../../../utils/worldVersion.js";
 import {getWorldErrorMessage, getWorldResultMessage} from "../../../../utils/worldErrors.js";
 import CreateOverrideModal from "./CreateOverrideModal.jsx";
 import OverrideDetailModal from "./OverrideDetailModal.jsx";
+import {useSelectedId} from "../../useSelectedId.js";
 import styles from "../ChangesPanel/ChangesPanel.module.css";
 
 const STATUS_VIEW = {
@@ -42,7 +44,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [overview, setOverview] = useState(null);
-    const [selectedId, setSelectedId] = useState(null);
+    const {selectedId, setSelectedId, requestKey} = useSelectedId("override");
     const [isCreating, setIsCreating] = useState(false);
     const [confirm, setConfirm] = useState(null); // {action: "apply" | "version" | "cancel", override}
     const [typedName, setTypedName] = useState("");
@@ -82,7 +84,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
         return () => {
             ignore = true;
         };
-    }, [operation, reloadKey, showError, showSuccess, t]);
+    }, [operation, reloadKey, requestKey, showError, showSuccess, t]);
 
     /** API を呼び、一覧を取り直す。裏で進む処理を始める場合は startedOperation を渡す */
     const run = async (action, startedOperation) => {
@@ -211,7 +213,7 @@ export default function OverridePanel({status, operation, onOperationChange}) {
                                     <td>
                                         <button type="button" className={styles.rowTitle}>{override.title}</button>
                                     </td>
-                                    <td>{override.author}</td>
+                                    <td><UserLink name={override.author} username={override.authorUsername}/></td>
                                     <td>{formatBytes(override.size, 1)}</td>
                                     <td><Badge variant={view.variant}>{t(view.labelKey)}</Badge></td>
                                     <td>{new Date(override.createdAt).toLocaleDateString(locale)}</td>

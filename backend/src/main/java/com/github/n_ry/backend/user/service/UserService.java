@@ -1,5 +1,9 @@
 package com.github.n_ry.backend.user.service;
 
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.model.NotificationType.Target;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
+import com.github.n_ry.backend.notification.service.TargetHandledEvent;
 import com.github.n_ry.backend.user.dto.AdminUserResponse;
 import com.github.n_ry.backend.user.dto.RoleResponse;
 import com.github.n_ry.backend.user.model.Role;
@@ -60,13 +64,19 @@ public class UserService {
         Role role = roleRepository.findByName(roleName)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "存在しないロールです"));
         User user = find(id);
+        boolean changed = user.getRoles().stream().noneMatch(current -> current.getName().equals(roleName));
         user.setRoles(new ArrayList<>(List.of(role)));
+        if (changed) {
+            events.publishEvent(NotificationEvent.toUser(
+                    NotificationType.ROLE_CHANGED, user, id, role.getName(), operator, null));
+        }
         return AdminUserResponse.from(user);
     }
 
     @Transactional
     public AdminUserResponse enable(Long id) {
         userRepository.enable(id);
+        events.publishEvent(new TargetHandledEvent(Target.USER, id));
         return AdminUserResponse.from(find(id));
     }
 
@@ -80,6 +90,8 @@ public class UserService {
         userRepository.updateLocked(id, true);
         User user = find(id);
         events.publishEvent(new UserLockedEvent(user.getEmail()));
+        // 有効化せずにロックした場合も、有効化待ちではなくなる
+        events.publishEvent(new TargetHandledEvent(Target.USER, id));
         return AdminUserResponse.from(user);
     }
 

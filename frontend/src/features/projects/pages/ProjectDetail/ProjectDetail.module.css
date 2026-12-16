@@ -1,0 +1,106 @@
+/* 共通の .title span の余白を打ち消し、長い名前は折り返す */
+h1 > .heading {
+    margin-left: 0;
+    font-size: 24px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    align-items: start;
+    gap: 24px;
+}
+
+.layout[hidden] {
+    display: none;
+}
+
+.tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+}
+
+.tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    color: var(--text-secondary);
+    border-bottom: 2px solid transparent;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.tab:hover {
+    color: var(--text);
+}
+
+.tab[aria-current="page"] {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+}
+
+.message {
+    margin: 0;
+    padding: 48px 16px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.properties {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+}
+
+.property {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+}
+
+.properties dt {
+    color: var(--text-light);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.properties dd {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.description {
+    padding-top: 20px;
+    border-top: 1px solid var(--background-hover);
+}
+
+.properties .description dd {
+    margin-top: 6px;
+    white-space: pre-wrap;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--background-hover);
+}
+
+@media (max-width: 1024px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

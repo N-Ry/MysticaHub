@@ -1,7 +1,9 @@
+import {Link} from "react-router-dom";
 import styles from "./UserInfo.module.css";
 import Avatar from "../Avatar/Avatar.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 
+/** アバターと名前。押すとプロフィールを開く（ユーザーネームが未作成の場合は表示だけ） */
 export default function UserInfo({user, withAvatar = true}) {
     const {t} = useI18n();
     const info = () => {
@@ -25,9 +27,9 @@ export default function UserInfo({user, withAvatar = true}) {
     }
 
 
-    return (
-        <div className={styles.cell}>
-            {withAvatar && <Avatar>{info().icon}</Avatar>}
+    const content = (
+        <>
+            {withAvatar && <Avatar url={user?.avatarUrl}>{info().icon}</Avatar>}
             <div className={styles.info}>
                 <span className={styles.displayName}>
                     {info().name}
@@ -36,6 +38,19 @@ export default function UserInfo({user, withAvatar = true}) {
                     {info().address}
                 </span>
             </div>
-        </div>
-    )
+        </>
+    );
+
+    if (!user?.username) return <div className={styles.cell}>{content}</div>;
+
+    // 行のクリックで別の画面を開く一覧でも使うため、親には伝えない
+    return (
+        <Link
+            to={`/users/${user.username}`}
+            className={`${styles.cell} ${styles.link}`}
+            onClick={(event) => event.stopPropagation()}
+        >
+            {content}
+        </Link>
+    );
 }

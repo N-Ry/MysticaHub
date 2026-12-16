@@ -13,7 +13,11 @@ public class AccountException extends RuntimeException {
         /** 一度決めたユーザーネームは変更できない */
         USERNAME_ALREADY_SET(HttpStatus.CONFLICT),
         INVALID_USERNAME(HttpStatus.BAD_REQUEST),
-        INVALID_DISPLAY_NAME(HttpStatus.BAD_REQUEST);
+        INVALID_DISPLAY_NAME(HttpStatus.BAD_REQUEST),
+        INVALID_BIO(HttpStatus.BAD_REQUEST),
+        INVALID_MINECRAFT_NAME(HttpStatus.BAD_REQUEST),
+        INVALID_LINK(HttpStatus.BAD_REQUEST),
+        INVALID_AVATAR(HttpStatus.BAD_REQUEST);
 
         private final HttpStatus status;
 

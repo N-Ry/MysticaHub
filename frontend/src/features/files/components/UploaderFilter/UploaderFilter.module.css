@@ -1,0 +1,137 @@
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text);
+    font-size: 14px;
+}
+
+.field > span {
+    font-weight: 500;
+}
+
+.control {
+    position: relative;
+}
+
+.trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    height: 42px;
+    padding: 0 12px 0 10px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    text-align: left;
+    transition: border-color var(--transition);
+}
+
+.trigger:hover,
+.trigger:focus-visible {
+    border-color: var(--primary);
+}
+
+.trigger:focus-visible {
+    outline: 2px solid var(--primary-light);
+}
+
+.trigger i {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* × ボタンに重ならないようにする */
+.trigger:not(:last-child) {
+    padding-right: 44px;
+}
+
+.clear {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+}
+
+.clear:hover {
+    color: var(--text);
+    background: var(--background-hover);
+}
+
+/* 投稿者を選ぶモーダル。検索しても大きさが変わらないよう、高さを固定する */
+.results {
+    height: min(360px, 45vh);
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.person {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 14px;
+    color: var(--text);
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+}
+
+.person:hover,
+.person:focus-visible,
+.selected {
+    background: var(--primary-light);
+}
+
+.person:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+.names {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.displayName,
+.address {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.displayName {
+    font-weight: 500;
+}
+
+.address {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.empty {
+    margin: 0;
+    padding: 32px 16px;
+    color: var(--text-secondary);
+    text-align: center;
+}

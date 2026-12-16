@@ -1,0 +1,11 @@
+.canvas {
+    --xy-background-color: var(--surface-muted);
+    --xy-background-pattern-color: var(--border);
+    --xy-controls-button-background-color: var(--surface);
+    --xy-controls-button-background-color-hover: var(--background-hover);
+    --xy-controls-button-color: var(--text);
+    --xy-controls-button-color-hover: var(--text);
+    --xy-controls-button-border-color: var(--border);
+    --xy-connectionline-stroke: var(--primary);
+    --xy-connectionline-stroke-width: 2;
+}

@@ -1,159 +1,50 @@
-.modalBackdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background-color: rgba(0, 0, 0, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1050;
-    animation: fadeIn 0.2s ease;
+/* 検索しても大きさが変わらないよう、高さを固定する */
+.results {
+    height: min(360px, 45vh);
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
 }
 
-.modalContent {
-    background: var(--surface);
+.project {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     width: 100%;
-    max-width: 600px;
-    border-radius: var(--radius-lg);
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-    display: flex;
-    flex-direction: column;
-    height: 70vh; /* 画面に収まるよう高さを固定 */
-}
-
-.modalHeader {
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.modalHeader h3 {
-    margin: 0;
-    font-size: 18px;
+    padding: 12px 14px;
     color: var(--text);
-}
-
-.closeBtn {
     background: none;
     border: none;
-    font-size: 18px;
-    color: var(--text-secondary);
-    cursor: pointer;
-}
-
-.toolbar {
-    padding: 16px 24px;
     border-bottom: 1px solid var(--border);
-    display: flex;
-    gap: 12px;
-    background-color: var(--surface-muted);
+    text-align: left;
 }
 
-.searchBox {
+.project:hover,
+.project:focus-visible {
+    background: var(--primary-light);
+}
+
+.project:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+.project i {
+    color: var(--primary);
+}
+
+.name {
     flex: 1;
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.searchBox i {
-    position: absolute;
-    left: 12px;
-    color: var(--text-secondary);
-}
-
-.searchBox input {
-    width: 100%;
-    padding: 8px 12px 8px 36px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    outline: none;
-}
-
-.searchBox input:focus {
-    border-color: var(--primary);
-}
-
-.sortSelect {
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background-color: var(--surface);
-    color: var(--text);
-    outline: none;
-}
-
-.listArea {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0;
-}
-
-.projectList {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.projectItem {
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--background-hover);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    cursor: pointer;
-    transition: background-color 0.1s ease;
-}
-
-.projectItem:hover {
-    background-color: var(--primary-light);
-}
-
-.projectInfo {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.projectName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: 500;
-    color: var(--text);
-    display: flex;
-    align-items: center;
-    gap: 8px;
 }
 
-.projectName i {
-    color: var(--primary);
-}
-
-.projectDate {
-    font-size: 12px;
+.empty {
+    margin: 0;
+    padding: 32px 16px;
     color: var(--text-secondary);
-}
-
-.selectIcon {
-    color: var(--text-secondary);
-    opacity: 0;
-    transition: opacity 0.1s;
-}
-
-.projectItem:hover .selectIcon {
-    opacity: 1;
-    color: var(--primary);
-}
-
-.emptyState {
-    padding: 40px;
     text-align: center;
-    color: var(--text-secondary);
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(-10px); }
-    to { opacity: 1; transform: translateY(0); }
 }

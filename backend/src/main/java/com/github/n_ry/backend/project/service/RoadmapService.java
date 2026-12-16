@@ -1,0 +1,425 @@
+package com.github.n_ry.backend.project.service;
+
+import com.github.n_ry.backend.auth.model.SecurityUser;
+import com.github.n_ry.backend.project.dto.ProjectPerson;
+import com.github.n_ry.backend.project.dto.RoadmapNodeRequest;
+import com.github.n_ry.backend.project.dto.RoadmapPosition;
+import com.github.n_ry.backend.project.dto.RoadmapResponse;
+import com.github.n_ry.backend.project.dto.RoadmapReviewRequest;
+import com.github.n_ry.backend.project.model.Project;
+import com.github.n_ry.backend.project.model.ProjectMember;
+import com.github.n_ry.backend.project.model.RoadmapAssignee;
+import com.github.n_ry.backend.project.model.RoadmapEdge;
+import com.github.n_ry.backend.project.model.RoadmapNode;
+import com.github.n_ry.backend.project.model.RoadmapNode.Status;
+import com.github.n_ry.backend.project.model.RoadmapNode.Type;
+import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
+import com.github.n_ry.backend.project.repository.ProjectRepository;
+import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
+import com.github.n_ry.backend.user.model.User;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * ロードマップの項目と順番。1 つ変えると後ろの項目の状態も変わるため、変更した後は全体を返す。
+ * 変更は ProjectRepository.findForUpdate で 1 つずつ行い、同時に足された順番が合わさって循環することを防ぐ。
+ */
+@Service
+public class RoadmapService {
+    private final ProjectRepository projects;
+    private final ProjectMemberRepository members;
+    private final RoadmapNodeRepository nodes;
+    private final RoadmapEdgeRepository edges;
+    private final RoadmapAssigneeRepository assignees;
+    private final RoadmapDeliverables deliverables;
+    private final ProjectAccessPolicy policy;
+
+    public RoadmapService(
+            ProjectRepository projects,
+            ProjectMemberRepository members,
+            RoadmapNodeRepository nodes,
+            RoadmapEdgeRepository edges,
+            RoadmapAssigneeRepository assignees,
+            RoadmapDeliverables deliverables,
+            ProjectAccessPolicy policy
+    ) {
+        this.projects = projects;
+        this.members = members;
+        this.nodes = nodes;
+        this.edges = edges;
+        this.assignees = assignees;
+        this.deliverables = deliverables;
+        this.policy = policy;
+    }
+
+    @Transactional(readOnly = true)
+    public RoadmapResponse find(Long projectId, SecurityUser user) {
+        Project project = projects.findById(projectId).orElseThrow(RoadmapService::notFound);
+        return toResponse(project, members.findByProject(projectId), user);
+    }
+
+    // ===== 項目 =====
+
+    @Transactional
+    public RoadmapResponse addNode(Long projectId, RoadmapNodeRequest request, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+        requireValid(request.type() != null && request.isValid(request.type())
+                && request.position() != null && request.position().isValid());
+
+        RoadmapNode node = new RoadmapNode(project, request.type());
+        node.setX(request.position().x());
+        node.setY(request.position().y());
+        apply(request, node);
+        nodes.save(node);
+        assign(node, request.assigneeIds(), List.of(), project, current);
+        return toResponse(project, current, user);
+    }
+
+    @Transactional
+    public RoadmapResponse updateNode(Long projectId, Long nodeId, RoadmapNodeRequest request, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+        RoadmapNode node = findNode(projectId, nodeId);
+        requireValid(request.isValid(node.type()) && request.version() != null);
+        if (request.version() != node.getVersion()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+
+        apply(request, node);
+        node.setVersion(node.getVersion() + 1);
+        List<RoadmapAssignee> assigned = assignees.findByProject(projectId).stream()
+                .filter(assignee -> assignee.getNode().getId().equals(nodeId))
+                .toList();
+        assign(node, request.assigneeIds(), assigned, project, current);
+        return toResponse(project, current, user);
+    }
+
+    @Transactional
+    public RoadmapResponse deleteNode(Long projectId, Long nodeId, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+        RoadmapNode node = findNode(projectId, nodeId);
+
+        edges.deleteAll(edges.findByProject(projectId).stream()
+                .filter(edge -> edge.getSource().getId().equals(nodeId) || edge.getTarget().getId().equals(nodeId))
+                .toList());
+        assignees.deleteAll(assignees.findByProject(projectId).stream()
+                .filter(assignee -> assignee.getNode().getId().equals(nodeId))
+                .toList());
+        deliverables.removeAll(node);
+        nodes.delete(node);
+        return toResponse(project, current, user);
+    }
+
+    /** 動かしている間に削除された項目は無視する */
+    @Transactional
+    public void moveNodes(Long projectId, List<RoadmapPosition> positions, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        requireEditor(project, user);
+        requireValid(positions.stream().allMatch(
+                position -> position != null && position.id() != null && position.isValid()));
+
+        Map<Long, RoadmapNode> byId = nodes.findByProject(projectId).stream()
+                .collect(Collectors.toMap(RoadmapNode::getId, Function.identity()));
+        for (RoadmapPosition position : positions) {
+            RoadmapNode node = byId.get(position.id());
+            if (node != null) {
+                node.setX(position.x());
+                node.setY(position.y());
+            }
+        }
+    }
+
+    /** 前の項目が終わっていなくても、着手は止めない */
+    @Transactional
+    public RoadmapResponse changeStatus(Long projectId, Long nodeId, Status status, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = members.findByProject(projectId);
+        RoadmapNode node = findNode(projectId, nodeId);
+        require(canChangeStatus(project, current, node, user));
+
+        // タスクの完了には成果物の承認が要るため、ここでは受け付けない
+        Status other = node.type() == Type.TASK ? Status.IN_PROGRESS : Status.DONE;
+        requireValid(status == Status.TODO || status == other);
+        if (node.type() == Type.TASK) {
+            requireState(isInWork(node));
+        }
+
+        node.changeStatus(status);
+        return toResponse(project, current, user);
+    }
+
+    // ===== 成果物と承認 =====
+
+    @Transactional
+    public RoadmapResponse addDeliverable(Long projectId, Long nodeId, Long fileId, SecurityUser user) {
+        requireValid(fileId != null);
+        return changeWork(projectId, nodeId, user, node -> {
+            requireState(isInWork(node));
+            deliverables.add(node, fileId, user);
+        });
+    }
+
+    @Transactional
+    public RoadmapResponse removeDeliverable(Long projectId, Long nodeId, Long deliverableId, SecurityUser user) {
+        return changeWork(projectId, nodeId, user, node -> {
+            requireState(isInWork(node));
+            deliverables.remove(node, deliverableId);
+        });
+    }
+
+    /** 確認する人が開けるよう、成果物はすべて公開されている必要がある */
+    @Transactional
+    public RoadmapResponse submit(Long projectId, Long nodeId, SecurityUser user) {
+        return changeWork(projectId, nodeId, user, node -> {
+            requireState(node.status() == Status.IN_PROGRESS && deliverables.confirmAllPublic(node));
+            node.submit(user.getUser());
+        });
+    }
+
+    @Transactional
+    public RoadmapResponse withdraw(Long projectId, Long nodeId, SecurityUser user) {
+        return changeWork(projectId, nodeId, user, node -> {
+            requireState(node.status() == Status.IN_REVIEW);
+            node.withdraw();
+        });
+    }
+
+    /** 少人数で進めるプロジェクトのため、自分が提出したタスクも承認できる */
+    @Transactional
+    public RoadmapResponse review(Long projectId, Long nodeId, RoadmapReviewRequest request, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+        RoadmapNode node = findNode(projectId, nodeId);
+        requireValid(request.isValid());
+        requireState(node.status() == Status.IN_REVIEW && request.submittedAt().equals(node.getSubmittedAt()));
+
+        if (request.approved()) {
+            requireState(deliverables.confirmAllPublic(node));
+            node.approve(user.getUser());
+        } else {
+            node.sendBack(user.getUser(), request.comment().strip());
+        }
+        return toResponse(project, current, user);
+    }
+
+    @Transactional
+    public RoadmapResponse reopen(Long projectId, Long nodeId, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+        RoadmapNode node = findNode(projectId, nodeId);
+        requireState(node.type() == Type.TASK && node.isDone());
+
+        node.reopen();
+        return toResponse(project, current, user);
+    }
+
+    /** 担当者もできる、タスクの変更 */
+    private RoadmapResponse changeWork(Long projectId, Long nodeId, SecurityUser user, Consumer<RoadmapNode> change) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = members.findByProject(projectId);
+        RoadmapNode node = findNode(projectId, nodeId);
+        require(canChangeStatus(project, current, node, user));
+        requireValid(node.type() == Type.TASK);
+
+        change.accept(node);
+        return toResponse(project, current, user);
+    }
+
+    /** 確認している間に中身が変わらないよう、提出してからは成果物や状態を変えられない */
+    private static boolean isInWork(RoadmapNode node) {
+        return node.status() == Status.TODO || node.status() == Status.IN_PROGRESS;
+    }
+
+    // ===== 順番 =====
+
+    @Transactional
+    public RoadmapResponse addEdge(Long projectId, Long sourceId, Long targetId, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+        requireValid(sourceId != null && targetId != null);
+        RoadmapNode source = findNode(projectId, sourceId);
+        RoadmapNode target = findNode(projectId, targetId);
+
+        RoadmapGraph graph = new RoadmapGraph(nodes.findByProject(projectId), edges.findByProject(projectId));
+        if (graph.wouldLoop(sourceId, targetId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        if (!graph.hasEdge(sourceId, targetId)) {
+            edges.save(new RoadmapEdge(source, target));
+        }
+        return toResponse(project, current, user);
+    }
+
+    /** 先にほかの人が外していても、結果は同じため成功とする */
+    @Transactional
+    public RoadmapResponse deleteEdge(Long projectId, Long edgeId, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+
+        edges.findByProject(projectId).stream()
+                .filter(edge -> edge.getId().equals(edgeId))
+                .findFirst()
+                .ifPresent(edges::delete);
+        return toResponse(project, current, user);
+    }
+
+    private RoadmapResponse toResponse(Project project, List<ProjectMember> members, SecurityUser user) {
+        List<RoadmapNode> currentNodes = nodes.findByProject(project.getId());
+        List<RoadmapEdge> currentEdges = edges.findByProject(project.getId());
+        Map<Long, List<RoadmapAssignee>> assigneesByNode = assignees.findByProject(project.getId()).stream()
+                .collect(Collectors.groupingBy(assignee -> assignee.getNode().getId()));
+        Map<Long, List<RoadmapResponse.Deliverable>> deliverablesByNode =
+                deliverables.findByNode(project.getId(), user);
+        RoadmapGraph graph = new RoadmapGraph(currentNodes, currentEdges);
+        boolean canEdit = policy.canEdit(project, members, user);
+
+        return new RoadmapResponse(
+                currentNodes.stream()
+                        .map(node -> toResponse(
+                                node, graph,
+                                assigneesByNode.getOrDefault(node.getId(), List.of()),
+                                deliverablesByNode.getOrDefault(node.getId(), List.of()),
+                                canEdit, user))
+                        .toList(),
+                currentEdges.stream()
+                        .map(edge -> new RoadmapResponse.Edge(
+                                edge.getId(), edge.getSource().getId(), edge.getTarget().getId()))
+                        .toList(),
+                canEdit
+        );
+    }
+
+    private static RoadmapResponse.Node toResponse(
+            RoadmapNode node, RoadmapGraph graph, List<RoadmapAssignee> assigned,
+            List<RoadmapResponse.Deliverable> deliverables, boolean canEdit, SecurityUser user
+    ) {
+        boolean isSelfAssigned = assigned.stream().anyMatch(assignee -> isSelf(assignee, user));
+
+        return new RoadmapResponse.Node(
+                node.getId(),
+                node.type(),
+                graph.isDone(node.getId()) ? Status.DONE : node.status(),
+                node.getTitle(),
+                node.getDescription(),
+                node.getDueDate(),
+                node.getX(),
+                node.getY(),
+                node.getCompletedAt(),
+                node.getVersion(),
+                assigned.stream().map(assignee -> ProjectPerson.from(assignee.getUser())).toList(),
+                graph.isWaiting(node.getId()),
+                canChangeStatus(node, canEdit, isSelfAssigned),
+                deliverables,
+                toPerson(node.getSubmittedBy()),
+                node.getSubmittedAt(),
+                toPerson(node.getReviewedBy()),
+                node.getReviewedAt(),
+                node.getReviewComment()
+        );
+    }
+
+    private static ProjectPerson toPerson(User user) {
+        return user == null ? null : ProjectPerson.from(user);
+    }
+
+    private boolean canChangeStatus(
+            Project project, List<ProjectMember> members, RoadmapNode node, SecurityUser user
+    ) {
+        boolean assigned = assignees.findByProject(project.getId()).stream()
+                .anyMatch(assignee -> assignee.getNode().getId().equals(node.getId()) && isSelf(assignee, user));
+        return canChangeStatus(node, policy.canEdit(project, members, user), assigned);
+    }
+
+    private static boolean canChangeStatus(RoadmapNode node, boolean canEdit, boolean assigned) {
+        return node.type() != Type.MILESTONE && (canEdit || assigned);
+    }
+
+    private void assign(
+            RoadmapNode node, List<Long> userIds, List<RoadmapAssignee> assigned,
+            Project project, List<ProjectMember> members
+    ) {
+        Map<Long, User> participants = new HashMap<>();
+        members.forEach(member -> participants.put(member.getUser().getId(), member.getUser()));
+        if (project.getOwner() != null) {
+            participants.put(project.getOwner().getId(), project.getOwner());
+        }
+        // 編集している間に、参加から外れた人がいる
+        if (!participants.keySet().containsAll(userIds)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+
+        assignees.deleteAll(assigned.stream()
+                .filter(assignee -> !userIds.contains(assignee.getUser().getId()))
+                .toList());
+        List<Long> currentIds = assigned.stream().map(assignee -> assignee.getUser().getId()).toList();
+        assignees.saveAll(userIds.stream()
+                .filter(id -> !currentIds.contains(id))
+                .map(id -> new RoadmapAssignee(node, participants.get(id)))
+                .toList());
+    }
+
+    private static void apply(RoadmapNodeRequest request, RoadmapNode node) {
+        String description = request.description();
+
+        node.setTitle(request.title().strip());
+        node.setDescription(description == null || description.isBlank() ? null : description.strip());
+        node.setDueDate(request.dueDate());
+    }
+
+    private Project findForUpdate(Long projectId) {
+        return projects.findForUpdate(projectId).orElseThrow(RoadmapService::notFound);
+    }
+
+    /** 権限はプロジェクトごとに判定するため、別のプロジェクトの項目を指定できないようにする */
+    private RoadmapNode findNode(Long projectId, Long nodeId) {
+        return nodes.findById(nodeId)
+                .filter(node -> node.getProject().getId().equals(projectId))
+                .orElseThrow(RoadmapService::notFound);
+    }
+
+    private List<ProjectMember> requireEditor(Project project, SecurityUser user) {
+        List<ProjectMember> current = members.findByProject(project.getId());
+        require(policy.canEdit(project, current, user));
+        return current;
+    }
+
+    private static boolean isSelf(RoadmapAssignee assignee, SecurityUser user) {
+        return assignee.getUser().getId().equals(user.getUser().getId());
+    }
+
+    private static void require(boolean allowed) {
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private static void requireValid(boolean valid) {
+        if (!valid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /** 画面を開いた後に、ほかの人の操作やファイルの変更で、できなくなっていた */
+    private static void requireState(boolean current) {
+        if (!current) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+}

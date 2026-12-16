@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {useSearchParams} from "react-router-dom";
 import Page from "../../components/layouts/Page/Page.jsx";
 import {Button} from "../../components/common/Buttons/Buttons.jsx";
 import {SuccessModal} from "../../components/common/Modal/Modals.jsx";
@@ -9,6 +10,9 @@ import {useI18n} from "../../i18n/index.js";
 
 export default function Files() {
     const {t, tRich} = useI18n();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const uploader = searchParams.get("uploader") ?? "";
+    const projectId = /^\d+$/.test(searchParams.get("project")) ? searchParams.get("project") : "";
     const [isUploadSectionVisible, setUploadSectionVisible] = useState(false);
     const [uploadedFileMetadata, setUploadedFileMetadata] = useState(null);
     const [refreshKey, setRefreshKey] = useState(0);
@@ -22,6 +26,13 @@ export default function Files() {
     const handleCloseSuccessModal = () => {
         setUploadedFileMetadata(null);
     };
+
+    // changes: {uploader, project}。空文字にすると絞り込みを外す
+    const handleUrlFiltersChange = (changes) => setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        Object.entries(changes).forEach(([name, value]) => value ? next.set(name, value) : next.delete(name));
+        return next;
+    });
 
     return (
         <Page
@@ -47,7 +58,12 @@ export default function Files() {
                 </div>
             </div>
 
-            <FileList refreshKey={refreshKey}/>
+            <FileList
+                refreshKey={refreshKey}
+                uploader={uploader}
+                projectId={projectId}
+                onUrlFiltersChange={handleUrlFiltersChange}
+            />
 
             <SuccessModal
                 title={t("files.uploadedTitle")}

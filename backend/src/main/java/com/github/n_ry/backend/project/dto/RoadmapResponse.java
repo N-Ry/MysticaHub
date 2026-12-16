@@ -1,0 +1,49 @@
+package com.github.n_ry.backend.project.dto;
+
+import com.github.n_ry.backend.project.model.RoadmapNode.Status;
+import com.github.n_ry.backend.project.model.RoadmapNode.Type;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+/** @param canEdit 項目と順番を変更し、提出されたタスクを承認できるか */
+public record RoadmapResponse(List<Node> nodes, List<Edge> edges, boolean canEdit) {
+    /**
+     * @param waiting         前の項目が終わっていないか
+     * @param canChangeStatus 着手と提出、成果物の変更、イベントの終了ができるか
+     * @param submittedBy     承認待ちか完了のときだけ入る
+     * @param reviewComment   差し戻しの理由。次に承認されるまで残る
+     */
+    public record Node(
+            Long id,
+            Type type,
+            Status status,
+            String title,
+            String description,
+            LocalDate dueDate,
+            double x,
+            double y,
+            Instant completedAt,
+            long version,
+            List<ProjectPerson> assignees,
+            boolean waiting,
+            boolean canChangeStatus,
+            List<Deliverable> deliverables,
+            ProjectPerson submittedBy,
+            Instant submittedAt,
+            ProjectPerson reviewedBy,
+            Instant reviewedAt,
+            String reviewComment
+    ) {}
+
+    public enum FileState { PUBLIC, PRIVATE, DELETED }
+
+    /**
+     * @param fileId 削除されたか、閲覧できないファイルでは null
+     * @param name   閲覧できないファイルでは null
+     */
+    public record Deliverable(Long id, Long fileId, String name, FileState state) {}
+
+    public record Edge(Long id, Long sourceId, Long targetId) {}
+}

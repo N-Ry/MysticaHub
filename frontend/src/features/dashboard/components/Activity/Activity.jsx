@@ -1,172 +1,164 @@
-import {useEffect, useMemo, useRef} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
+import {getActivity, getActivityOfDay} from "../../../../api/dashboardApi.js";
+import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
-import styles from "./Activity.module.css";
+import {useError} from "../../../../context/ErrorContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
+import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
+import ActivityTimeline from "../ActivityTimeline/ActivityTimeline.jsx";
+import styles from "./Activity.module.css";
 
 const LEVELS = [0, 1, 2, 3, 4];
-
 const DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 // セル幅(18px) + gap(4px)。Activity.module.css と合わせること
 const WEEK_WIDTH = 22;
+
+// 少人数で使うため、数件でも濃淡が付くようにする
+function getLevel(count) {
+    if (count >= 5) return 4;
+    if (count >= 3) return 3;
+    return count;
+}
+
+// API の日付は日本時間の日。閲覧する地域で前後にずれないよう、UTC の日付として扱う
+const parseDate = (value) => new Date(`${value}T00:00:00Z`);
+const formatDate = (date, locale, options) => date.toLocaleDateString(locale, {...options, timeZone: "UTC"});
 
 // 日曜始まりの曜日名（2023-01-01 は日曜日）
 function getDayLabels(locale) {
     return Array.from({length: DAYS}, (_, day) =>
-        new Date(2023, 0, 1 + day).toLocaleDateString(locale, {weekday: "short"}));
+        formatDate(new Date(Date.UTC(2023, 0, 1 + day)), locale, {weekday: "short"}));
 }
 
-function cellClass(level) {
-    return `${styles.cell} ${styles[`level${level}`]}`;
+/** 日曜から土曜までの週ごとに分ける。期間の外は null */
+function createWeeks({from, to, days}) {
+    const start = parseDate(from);
+    const end = parseDate(to);
+    const cells = Array(start.getUTCDay()).fill(null);
+
+    for (let time = start.getTime(); time <= end.getTime(); time += DAY_MS) {
+        const date = new Date(time);
+        const key = date.toISOString().slice(0, 10);
+        cells.push({key, date, count: days[key] ?? 0});
+    }
+    while (cells.length % DAYS !== 0) cells.push(null);
+
+    return Array.from({length: cells.length / DAYS}, (_, week) => cells.slice(week * DAYS, (week + 1) * DAYS));
 }
 
-// Activity level
-function getActivityLevel(count) {
-    if (count === 0) {
-        return 0;
-    }
-    if (count <= 2) {
-        return 1;
-    }
-    if (count <= 5) {
-        return 2;
-    }
-    if (count <= 8) {
-        return 3;
-    }
-    return 4;
-}
-
-// Date formatter
-function formatDate(date, locale) {
-    return date.toLocaleDateString(
-        locale,
-        {
-            month: "short",
-            day: "numeric",
-            year: "numeric"
-        }
-    );
-}
-
-// Dummy data
-function generateActivityData() {
-    const today = new Date();
-    const year = today.getFullYear();
-    const startDate = new Date(year, 0, 1);
-
-    const diffTime = today.getTime() - startDate.getTime();
-
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
-    const data = [];
-
-    for (let i = 0; i <= diffDays; i++) {
-        const date = new Date(year, 0, 1 + i);
-
-        const count = Math.floor(Math.random() * 12);
-
-        data.push({date, count});
-    }
-
-    return data;
-}
-
-
-// Convert daily data into weeks. (Sunday -> Saturday)
-function createWeeks(activityData) {
-    if (activityData.length === 0) {
-        return [];
-    }
-
-    const weeks = [];
-    let currentWeek = [];
-
-    const firstDay = activityData[0].date.getDay();
-
-    for (let i = 0; i < firstDay; i++) {
-        currentWeek.push(null);
-    }
-
-    activityData.forEach((item) => {
-            currentWeek.push(item);
-
-            if (item.date.getDay() === 6) {
-                weeks.push(currentWeek);
-
-                currentWeek = [];
-            }
-        }
-    );
-
-    if (currentWeek.length > 0) {
-        while (currentWeek.length < DAYS) {
-            currentWeek.push(null);
-        }
-
-        weeks.push(currentWeek);
-    }
-
-    return weeks;
-}
-
-// Create month labels.
+/** 月の変わる週に付ける見出し */
 function createMonthLabels(weeks, locale) {
     const labels = [];
     let previousMonth = null;
 
     weeks.forEach((week, weekIndex) => {
-            const firstValidItem = week.find(item => item !== null);
+        const {date} = week.find((cell) => cell !== null);
+        if (date.getUTCMonth() === previousMonth) return;
 
-            if (!firstValidItem) {
-                return;
-            }
-
-            const month = firstValidItem.date.getMonth();
-
-            if (month !== previousMonth) {
-                labels.push({weekIndex, label: firstValidItem.date.toLocaleDateString(locale, {month: "short"})});
-                previousMonth = month;
-            }
-        }
-    );
+        previousMonth = date.getUTCMonth();
+        labels.push({weekIndex, label: formatDate(date, locale, {month: "short"})});
+    });
 
     return labels;
 }
 
-
+/** 全員分の制作の記録。日を選ぶと、下の一覧がその日の分に替わる */
 export default function Activity() {
     const {t, locale} = useI18n();
-    // Scroll container
-    const activityScrollRef = useRef(null);
+    const {showError} = useError();
+    const scrollRef = useRef(null);
+    const [overview, setOverview] = useState(null);
+    const [failed, setFailed] = useState(false);
+    const [selectedDay, setSelectedDay] = useState(null);
+    const [dayItems, setDayItems] = useState(null); // {day, items}
 
-    // Activity data
-    const activityData = useMemo(() => generateActivityData(), []);
-
-    // Weeks
-    const weeks = useMemo(() => createWeeks(activityData), [activityData]);
-
-    // Month labels
+    const weeks = useMemo(() => overview ? createWeeks(overview) : [], [overview]);
     const monthLabels = useMemo(() => createMonthLabels(weeks, locale), [weeks, locale]);
 
-    // Total activities
-    const totalActivities = activityData.reduce((total, item) => total + item.count, 0);
-
-    // Current year
-    const currentYear = new Date().getFullYear();
-
-    // 初期表示時に右端へ移動
     useEffect(() => {
-        const element = activityScrollRef.current;
+        let ignore = false;
 
-        if (!element) {
-            return;
-        }
+        getActivity()
+            .then((data) => {
+                if (!ignore) setOverview(data);
+            })
+            .catch(() => {
+                if (!ignore) setFailed(true);
+            });
 
-        const offset = element.clientWidth * 0.6;
-
-        element.scrollLeft = Math.max(0, element.scrollWidth - element.clientWidth - offset);
-
+        return () => {
+            ignore = true;
+        };
     }, []);
+
+    // 狭い画面でも、最新の週から見えるようにする
+    useEffect(() => {
+        if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
+    }, [overview]);
+
+    useEffect(() => {
+        if (!selectedDay) return;
+        let ignore = false;
+
+        getActivityOfDay(selectedDay)
+            .then((items) => {
+                if (!ignore) setDayItems({day: selectedDay, items});
+            })
+            .catch((error) => {
+                if (ignore) return;
+                setSelectedDay(null);
+                showError(getFriendlyErrorMessage(error));
+            });
+
+        return () => {
+            ignore = true;
+        };
+    }, [selectedDay, showError]);
+
+    const formatLongDate = (date) => formatDate(date, locale, {year: "numeric", month: "short", day: "numeric"});
+
+    const renderCell = (cell, index) => {
+        if (!cell) return <div key={index} className={styles.cell}/>;
+
+        const {key, date, count} = cell;
+        const className = `${styles.cell} ${styles[`level${getLevel(count)}`]}`;
+        const label = t("dashboard.activityDay", {date: formatLongDate(date), count});
+
+        // 何も無い日は選べない。キーボードで移動する数も減らせる
+        if (count === 0) return <div key={key} className={className} title={label}/>;
+
+        return (
+            <button
+                key={key}
+                type="button"
+                className={className}
+                title={label}
+                aria-label={label}
+                aria-pressed={key === selectedDay}
+                onClick={() => setSelectedDay(key === selectedDay ? null : key)}
+            />
+        );
+    };
+
+    const renderTimeline = () => {
+        const items = selectedDay ? (dayItems?.day === selectedDay ? dayItems.items : null) : overview.recent;
+
+        if (!items) return <p className={styles.note}>{t("common.loading")}</p>;
+        if (items.length === 0) return <p className={styles.note}>{t("dashboard.activityEmpty")}</p>;
+        // 日を切り替えたら、開いた一覧は閉じた状態に戻す
+        return <ActivityTimeline key={selectedDay ?? "recent"} items={items}/>;
+    };
+
+    if (!overview) {
+        return (
+            <Card title={t("dashboard.activity")} description={t("dashboard.activityDescription")} padded={false}>
+                <p className={styles.note}>{t(failed ? "dashboard.activityUnavailable" : "common.loading")}</p>
+            </Card>
+        );
+    }
+
+    const total = Object.values(overview.days).reduce((sum, count) => sum + count, 0);
 
     return (
         <Card
@@ -175,8 +167,8 @@ export default function Activity() {
             padded={false}
             actions={
                 <div className={styles.summary}>
-                    <strong>{totalActivities}</strong>
-                    <span>{t("dashboard.activityYear", {year: currentYear})}</span>
+                    <strong>{total}</strong>
+                    <span>{t("dashboard.activityTotal")}</span>
                 </div>
             }
         >
@@ -189,10 +181,10 @@ export default function Activity() {
                     ))}
                 </div>
 
-                <div className={styles.scroll} ref={activityScrollRef}>
+                <div className={styles.scroll} ref={scrollRef}>
                     <div className={styles.months}>
                         {monthLabels.map(({weekIndex, label}) => (
-                            <span key={`${label}-${weekIndex}`} style={{left: weekIndex * WEEK_WIDTH}}>
+                            <span key={weekIndex} style={{left: weekIndex * WEEK_WIDTH}}>
                                 {label}
                             </span>
                         ))}
@@ -201,33 +193,38 @@ export default function Activity() {
                     <div className={styles.grid}>
                         {weeks.map((week, weekIndex) => (
                             <div key={weekIndex} className={styles.week}>
-                                {week.map((item, dayIndex) => {
-                                    if (!item) {
-                                        return <div key={dayIndex} className={`${styles.cell} ${styles.empty}`}/>;
-                                    }
-
-                                    const {date, count} = item;
-
-                                    return (
-                                        <div
-                                            key={date.toISOString()}
-                                            className={cellClass(getActivityLevel(count))}
-                                            title={t("dashboard.activityDay", {date: formatDate(date, locale), count})}
-                                        />
-                                    );
-                                })}
+                                {week.map(renderCell)}
                             </div>
                         ))}
                     </div>
                 </div>
             </div>
 
-            <div className={styles.legend}>
-                <span>{t("dashboard.less")}</span>
-                {LEVELS.map((level) => (
-                    <div key={level} className={cellClass(level)}/>
-                ))}
-                <span>{t("dashboard.more")}</span>
+            <div className={styles.footer}>
+                <span className={styles.hint}>{total > 0 && t("dashboard.activityHint")}</span>
+                <div className={styles.legend}>
+                    <span>{t("dashboard.less")}</span>
+                    {LEVELS.map((level) => (
+                        <div key={level} className={`${styles.cell} ${styles[`level${level}`]}`}/>
+                    ))}
+                    <span>{t("dashboard.more")}</span>
+                </div>
+            </div>
+
+            <div className={styles.timeline} aria-live="polite">
+                <div className={styles.timelineHeader}>
+                    <h3>
+                        {selectedDay
+                            ? t("dashboard.dayActivity", {date: formatLongDate(parseDate(selectedDay))})
+                            : t("dashboard.recentActivity")}
+                    </h3>
+                    {selectedDay && (
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedDay(null)}>
+                            {t("dashboard.showRecent")}
+                        </Button>
+                    )}
+                </div>
+                {renderTimeline()}
             </div>
         </Card>
     );
