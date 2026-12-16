@@ -14,7 +14,7 @@ export default function ConsoleViewer({ status }) {
     const [command, setCommand] = useState('');
     const [isConnected, setIsConnected] = useState(false); // 接続状態の管理
     const wsRef = useRef(null);
-    const logEndRef = useRef(null);
+    const logAreaRef = useRef(null);
 
     const connectWebSocket = () => {
         if (wsRef.current) {
@@ -100,9 +100,9 @@ export default function ConsoleViewer({ status }) {
     }, []);
 
     useEffect(() => {
-        if (logEndRef.current) {
-            logEndRef.current.scrollIntoView({ behavior: "instant" });
-        }
+        // ページ全体は動かさず、ログの中だけを一番下へ送る
+        const area = logAreaRef.current;
+        if (area) area.scrollTop = area.scrollHeight;
     }, [logs]);
 
     return (
@@ -120,13 +120,12 @@ export default function ConsoleViewer({ status }) {
             </div>
 
             {/* Log */}
-            <div className={styles.logArea}>
+            <div className={styles.logArea} ref={logAreaRef}>
                 {logs.map((log, index) => (
                     <div key={index} className={styles.logLine}>
                         {log}
                     </div>
                 ))}
-                <div ref={logEndRef} />
             </div>
 
             {/* Command Line */}

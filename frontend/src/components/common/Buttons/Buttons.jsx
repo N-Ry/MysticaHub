@@ -8,6 +8,13 @@ const VARIANT_CLASS = {
     ghost: styles.ghost,
 };
 
+const getClasses = (variant, size, className) => [
+    styles.btn,
+    VARIANT_CLASS[variant],
+    size === "sm" ? styles.sm : "",
+    className,
+].filter(Boolean).join(" ");
+
 /**
  * 共通ボタン。variant（primary / secondary / danger / ghost）で見た目を切り替える。
  * 既定は type="button"（フォーム内で意図せず submit しないように）。
@@ -20,19 +27,17 @@ export function Button({
                            className = "",
                            ...props
                        }) {
-    const classes = [
-        styles.btn,
-        VARIANT_CLASS[variant],
-        size === "sm" ? styles.sm : "",
-        className,
-    ].filter(Boolean).join(" ");
-
     return (
-        <button type={type} className={classes} {...props}>
+        <button type={type} className={getClasses(variant, size, className)} {...props}>
             {children}
         </button>
     );
 }
+
+/** ボタンと同じ見た目のリンク。ファイルのダウンロードなど */
+export const LinkButton = ({children, variant = "primary", size = "md", className = "", ...props}) => (
+    <a className={getClasses(variant, size, className)} {...props}>{children}</a>
+);
 
 export const SubmitButton = ({type = "submit", ...props}) => (
     <Button variant="primary" type={type} {...props}/>

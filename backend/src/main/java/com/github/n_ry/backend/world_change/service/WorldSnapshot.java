@@ -106,7 +106,7 @@ public final class WorldSnapshot {
     }
 
     /** ワールド全体の設定 */
-    static Map<?, ?> levelData(Path world) throws IOException {
+    public static Map<?, ?> levelData(Path world) throws IOException {
         return levelData(Files.readAllBytes(world.resolve("level.dat")));
     }
 

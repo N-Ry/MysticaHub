@@ -13,6 +13,8 @@ import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.world_change.service.WorldChangeService;
 import com.github.n_ry.backend.world_override.dto.CreateOverrideRequest;
+import com.github.n_ry.backend.world_override.dto.OverrideOverview;
+import com.github.n_ry.backend.world_override.dto.WorldVersion;
 import com.github.n_ry.backend.world_override.model.WorldOverride;
 import com.github.n_ry.backend.world_override.model.WorldOverride.Status;
 import com.github.n_ry.backend.world_override.repository.WorldOverrideRepository;
@@ -107,6 +109,7 @@ class WorldOverrideServiceTest {
     @Test
     void replacesWorldButKeepsServerPlayers() throws Exception {
         when(changes.closeForOverride()).thenReturn(List.of(7L));
+        write(world.resolve("datapacks/server.zip"), "server pack".getBytes());
         long other = submitted(zip("", VERSION), user(3));
         service.review(other, true, "", admin);
         long id = submitted(zip("My World/", VERSION), author);
@@ -114,7 +117,7 @@ class WorldOverrideServiceTest {
         assertEquals(1, database.get(id).getRegionFiles());
 
         service.review(id, true, "ok", admin);
-        assertCode(WorldErrorCode.INVALID_STATE, () -> service.startApply(id, "wrong", admin));
+        assertCode(WorldErrorCode.INVALID_STATE, () -> service.startApply(id, "wrong", null, admin));
         apply(id);
 
         assertNull(runner.getLastResult().error());
@@ -123,6 +126,9 @@ class WorldOverrideServiceTest {
         assertEquals("server items", Files.readString(world.resolve("players/data/steve.dat")));
         assertFalse(Files.exists(world.resolve("players/data/alex.dat")));
         assertFalse(Files.exists(world.resolve("session.lock")));
+        // データパックは個別に管理するため、提案のものは取り込まない
+        assertEquals("server pack", Files.readString(world.resolve("datapacks/server.zip")));
+        assertFalse(Files.exists(world.resolve("datapacks/castle.zip")));
 
         WorldOverride applied = database.get(id);
         WorldBackup backup = backups.list().getFirst();
@@ -169,8 +175,6 @@ class WorldOverrideServiceTest {
 
     @Test
     void rejectsUnusableWorlds() throws Exception {
-        assertCheckFails(WorldErrorCode.NEWER_VERSION, zip("", VERSION + 1));
-        assertCheckFails(WorldErrorCode.OLDER_VERSION, zip("", VERSION - 1));
         assertCheckFails(WorldErrorCode.BROKEN_WORLD, "not a zip".getBytes());
         assertCheckFails(WorldErrorCode.BROKEN_WORLD, zip(Map.of("readme.txt", new byte[1])));
         assertCheckFails(WorldErrorCode.BROKEN_WORLD, zip(Map.of("level.dat", levelDat(VERSION))));
@@ -186,6 +190,69 @@ class WorldOverrideServiceTest {
         int position = new String(damaged, java.nio.charset.StandardCharsets.ISO_8859_1).indexOf("proposed");
         damaged[position]++;
         assertCheckFails(WorldErrorCode.BROKEN_WORLD, damaged);
+    }
+
+    @Test
+    void appliesDifferentVersionOnlyAfterConfirmation() throws Exception {
+        for (int version : List.of(VERSION - 1, VERSION + 1)) {
+            write(world.resolve("level.dat"), levelDat(VERSION));
+            write(world.resolve(REGION), "server".getBytes());
+            long id = submitted(zip("", version), author);
+            service.review(id, true, "", admin);
+
+            OverrideOverview overview = service.getOverview(admin);
+            assertEquals(new WorldVersion("v" + VERSION, VERSION), overview.serverVersion());
+            assertEquals(new WorldVersion("v" + version, version), overview.overrides().getFirst().version());
+
+            assertCode(WorldErrorCode.VERSION_MISMATCH, () -> service.startApply(id, "world", null, admin));
+            // 確認した後にサーバーの版が変わっていたら、確認し直してもらう
+            assertCode(WorldErrorCode.VERSION_MISMATCH, () -> service.startApply(id, "world", VERSION + 5, admin));
+            assertEquals("server", Files.readString(world.resolve(REGION)));
+
+            service.startApply(id, "world", VERSION, admin);
+            await();
+            assertNull(runner.getLastResult().error());
+            assertEquals("proposed", Files.readString(world.resolve(REGION)));
+        }
+    }
+
+    @Test
+    void acceptsOldFolderLayoutOnlyFromOlderVersions() throws Exception {
+        long id = submitted(zip(Map.of("level.dat", levelDat(VERSION - 1), "region/r.0.0.mca", new byte[1])), author);
+        assertEquals(1, database.get(id).getRegionFiles());
+
+        service.cancel(id, author);
+        assertCheckFails(WorldErrorCode.BROKEN_WORLD,
+                zip(Map.of("level.dat", levelDat(VERSION), "region/r.0.0.mca", new byte[1])));
+    }
+
+    @Test
+    void recordsWhyCheckCouldNotStart() throws Exception {
+        byte[] zip = zip("", VERSION);
+        long id = create(zip, author);
+        upload(id, 0, zip, author);
+
+        serverStatus = "STARTING";
+        assertCode(WorldErrorCode.BUSY, () -> service.submit(id, author));
+        assertEquals("BUSY", service.getOverview(author).overrides().getFirst().errorCode());
+
+        // 同じ提案の検査をやり直して通ったら、エラーは消える
+        serverStatus = "OFFLINE";
+        service.submit(id, author);
+        await();
+        assertEquals(Status.SUBMITTED, database.get(id).getStatus());
+        assertNull(database.get(id).getErrorCode());
+    }
+
+    @Test
+    void recordsInterruptedCheck() throws Exception {
+        long id = create(new byte[1], author);
+        database.get(id).setStatus(Status.CHECKING);
+
+        service.resetInterruptedChecks();
+
+        assertEquals(Status.UPLOADING, database.get(id).getStatus());
+        assertEquals("FAILED", database.get(id).getErrorCode());
     }
 
     @Test
@@ -241,7 +308,7 @@ class WorldOverrideServiceTest {
         assertThrows(AccessDeniedException.class, () -> service.getZip(id, stranger));
         assertThrows(AccessDeniedException.class, () -> service.cancel(id, stranger));
         assertThrows(AccessDeniedException.class, () -> upload(id, 0, new byte[1], stranger));
-        assertCode(WorldErrorCode.INVALID_STATE, () -> service.startApply(id, "world", admin)); // 承認前
+        assertCode(WorldErrorCode.INVALID_STATE, () -> service.startApply(id, "world", null, admin)); // 承認前
 
         assertEquals(storage.zip(id), service.getZip(id, admin));
         service.cancel(id, author);
@@ -275,7 +342,7 @@ class WorldOverrideServiceTest {
     }
 
     private void apply(long id) throws Exception {
-        service.startApply(id, "world", admin);
+        service.startApply(id, "world", null, admin);
         await();
     }
 
@@ -286,7 +353,10 @@ class WorldOverrideServiceTest {
         await();
 
         assertEquals(code, runner.getLastResult().error());
-        assertEquals(Status.UPLOADING, database.get(id).getStatus());
+        WorldOverride failed = database.get(id);
+        assertEquals(Status.UPLOADING, failed.getStatus());
+        assertEquals(code.name(), failed.getErrorCode());
+        assertNotNull(failed.getErrorDetail());
     }
 
     private void assertUntouched(long id) throws IOException {
@@ -372,7 +442,12 @@ class WorldOverrideServiceTest {
             out.writeByte(3);
             out.writeUTF("DataVersion");
             out.writeInt(version);
-            out.write(new byte[2]);
+            out.writeByte(10);
+            out.writeUTF("Version");
+            out.writeByte(8);
+            out.writeUTF("Name");
+            out.writeUTF("v" + version);
+            out.write(new byte[3]);
         }
         return bytes.toByteArray();
     }

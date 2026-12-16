@@ -4,6 +4,7 @@ import com.github.n_ry.backend.minecraft_server.dto.WorldErrorCode;
 import com.github.n_ry.backend.minecraft_server.service.WorldArchive;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskException;
 import com.github.n_ry.backend.world_change.service.WorldSnapshot;
+import com.github.n_ry.backend.world_override.dto.WorldVersion;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,9 +23,12 @@ import java.util.zip.ZipFile;
 
 /** 提案された ZIP の中のワールド。フォルダごと圧縮していても、中身だけを圧縮していても読める */
 final class ProposedWorld implements AutoCloseable {
+    /** 個別に管理するため、提案からは取り込まない */
+    private static final String DATAPACKS = "datapacks";
     /** 持ち物・位置・実績。サーバー側のものを残すため、提案からは取り込まない（players 以外は古い版の名前） */
     private static final Set<String> PLAYER_DIRS = Set.of("players", "playerdata", "advancements", "stats");
     private static final String OVERWORLD = "dimensions/minecraft/overworld/region/";
+    private static final String OLD_OVERWORLD = "region/";
     private static final String LEVEL_DAT = "level.dat";
 
     private final ZipFile zip;
@@ -96,28 +100,23 @@ final class ProposedWorld implements AutoCloseable {
 
         String path = name.substring(folder.length());
         String top = path.split("/", 2)[0].toLowerCase(Locale.ROOT);
-        return PLAYER_DIRS.contains(top) || top.equals("session.lock") ? null : path;
+        return PLAYER_DIRS.contains(top) || top.equals(DATAPACKS) || top.equals("session.lock") ? null : path;
     }
 
     private static String slashes(String name) {
         return name.replace('\\', '/');
     }
 
-    /** 違う版で保存されたワールドは、フォルダの構成が違ったり、変換に失敗したりするため受け付けない */
-    void requireVersion(int serverVersion) throws IOException {
-        int version = WorldSnapshot.dataVersionOf(level);
-
-        if (version > serverVersion) {
-            throw new WorldTaskException(WorldErrorCode.NEWER_VERSION, "サーバーより新しい版のワールドです");
-        }
-        if (version < serverVersion) {
-            throw new WorldTaskException(WorldErrorCode.OLDER_VERSION, "サーバーより古い版のワールドです");
-        }
+    WorldVersion version() throws IOException {
+        return WorldVersion.of(level);
     }
 
     /** 最後まで読んで壊れていないことを確かめる。大きなワールドでは時間がかかる */
-    void verify() throws IOException {
-        if (paths().noneMatch(path -> path.startsWith(OVERWORLD) && path.endsWith(".mca"))) {
+    void verify(WorldVersion serverVersion) throws IOException {
+        // 古い版のフォルダの構成は、サーバーが起動するときに変換する
+        boolean older = version().dataVersion() < serverVersion.dataVersion();
+        if (paths().noneMatch(path -> path.endsWith(".mca")
+                && (path.startsWith(OVERWORLD) || older && path.startsWith(OLD_OVERWORLD)))) {
             throw broken("オーバーワールドの地形がありません");
         }
         // ".." で外を指すパスは、承認された後ではなくここで断る
@@ -128,12 +127,15 @@ final class ProposedWorld implements AutoCloseable {
     }
 
     int countRegionFiles() {
-        return (int) paths().filter(path -> path.contains("/region/") && path.endsWith(".mca")).count();
+        return (int) paths().filter(path -> ("/" + path).contains("/region/") && path.endsWith(".mca")).count();
     }
 
+    /** 提案に入っているデータパックの名前。取り込まないことを知らせるために使う */
     List<String> datapacks() {
-        return paths().filter(path -> path.startsWith("datapacks/"))
-                .map(path -> path.split("/")[1])
+        String prefix = folder + DATAPACKS + "/";
+        return zip.stream().map(entry -> slashes(entry.getName()))
+                .filter(name -> name.startsWith(prefix) && name.length() > prefix.length())
+                .map(name -> name.substring(prefix.length()).split("/")[0])
                 .distinct().sorted().toList();
     }
 

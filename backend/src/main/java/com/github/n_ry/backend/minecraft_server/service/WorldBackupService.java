@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -27,13 +26,10 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import java.util.zip.Deflater;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipOutputStream;
 
-/** ワールドのバックアップと復元。一覧はファイル名から組み立て、DB は使わない */
+/** ワールドのバックアップと復元。データパックは別に管理するため含めない。一覧はファイル名から組み立て、DB は使わない */
 @Service
 public class WorldBackupService {
     private static final Logger LOGGER = LoggerFactory.getLogger(WorldBackupService.class);
@@ -87,12 +83,12 @@ public class WorldBackupService {
     }
 
     public void startRestore(String name) throws IOException {
-        Path file = find(name);
+        Path file = getFile(name);
         runner.start(WorldOperation.RESTORE, () -> restore(file));
     }
 
     public void delete(String name) throws IOException {
-        Path file = find(name);
+        Path file = getFile(name);
 
         // 復元中のファイルを消さないよう、他の処理中は受け付けない
         runner.runExclusively(() -> Files.deleteIfExists(file));
@@ -172,6 +168,7 @@ public class WorldBackupService {
             runner.whileStopped(reason, () -> {
                 String backupName = Files.exists(world) ? createBackup(backupType) : null;
                 replacement.finish(incoming, world);
+                if (Files.exists(world)) DatapackService.carryOver(world, incoming);
                 swap(world, incoming, outgoing, () -> replacement.onReplaced(backupName));
             });
         } finally {
@@ -218,32 +215,10 @@ public class WorldBackupService {
         try (Stream<Path> walk = Files.walk(world)) {
             files = walk.filter(Files::isRegularFile)
                     .filter(path -> !path.getFileName().toString().equals("session.lock"))
+                    .filter(path -> !path.startsWith(world.resolve(DatapackService.FOLDER)))
                     .toList();
         }
-        WorldTaskRunner.requireSpace(backupDir, totalSize(files));
-
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(partial))) {
-            zip.setLevel(Deflater.BEST_SPEED); // 地形は圧縮済みで、上げても小さくならない
-            for (Path path : files) {
-                addEntry(zip, world, path);
-            }
-        } catch (IOException e) {
-            Files.deleteIfExists(partial);
-            throw e;
-        }
-    }
-
-    private static void addEntry(ZipOutputStream zip, Path world, Path path) throws IOException {
-        try (InputStream in = Files.newInputStream(path)) {
-            ZipEntry entry = new ZipEntry(world.relativize(path).toString().replace('\\', '/'));
-            entry.setLastModifiedTime(Files.getLastModifiedTime(path));
-            zip.putNextEntry(entry);
-            in.transferTo(zip);
-            zip.closeEntry();
-        } catch (NoSuchFileException e) {
-            // プレイヤーデータの一時ファイルは、一覧を取った後に消えることがある
-            if (!path.getFileName().toString().endsWith(".tmp")) throw e;
-        }
+        WorldArchive.write(partial, world, "", files);
     }
 
     /** 書き終えたファイルだけを一覧に出すため、最後に正式な名前へ変える */
@@ -272,10 +247,6 @@ public class WorldBackupService {
         }
     }
 
-    private static long totalSize(List<Path> files) {
-        return files.stream().mapToLong(path -> path.toFile().length()).sum();
-    }
-
     /** 誰も遊んでいない日に、同じ内容で古い世代を押し出さないようにする */
     private boolean hasChangedSinceLastBackup() throws IOException {
         List<WorldBackup> backups = list();
@@ -286,7 +257,9 @@ public class WorldBackupService {
 
         long lastBackup = backups.getFirst().createdAt().toEpochMilli();
         try (Stream<Path> walk = Files.walk(world)) {
-            return walk.filter(Files::isRegularFile).anyMatch(path -> path.toFile().lastModified() > lastBackup);
+            return walk.filter(Files::isRegularFile)
+                    .filter(path -> !path.startsWith(world.resolve(DatapackService.FOLDER)))
+                    .anyMatch(path -> path.toFile().lastModified() > lastBackup);
         }
     }
 
@@ -298,7 +271,7 @@ public class WorldBackupService {
         }
     }
 
-    private Path find(String name) throws IOException {
+    public Path getFile(String name) throws IOException {
         // 一覧と同じ形式の名前だけを受け付け、他のファイルを指せないようにする
         Path file = backupDir.resolve(FILE_NAME.matcher(name).matches() ? name : "invalid");
         if (!Files.isRegularFile(file)) throw new NoSuchFileException(name);

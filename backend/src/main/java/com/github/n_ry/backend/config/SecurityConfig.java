@@ -50,16 +50,22 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.DELETE, "/api/server/files/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.DELETE, "/api/server/backups/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/backups/*/restore").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/server/datapacks").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.PUT, "/api/server/datapacks/**").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.DELETE, "/api/server/datapacks/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/changes/merge", "/api/server/changes/*/revert").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/overrides/*/review", "/api/server/overrides/*/apply").hasRole("ADMIN")
 
                                 // Moderator以上
-                                .requestMatchers(HttpMethod.POST, "/api/server/backups").hasRole("MODERATOR")
+                                .requestMatchers(HttpMethod.POST, "/api/server/backups", "/api/server/exports").hasRole("MODERATOR")
                                 .requestMatchers(HttpMethod.POST, "/api/server/changes/*/review", "/api/server/changes/*/check").hasRole("MODERATOR")
                                 .requestMatchers(
                                         "/api/server/start",
                                         "/api/server/stop",
                                         "/api/server/command",
+                                        "/api/server/backups/*/file",
+                                        "/api/server/datapacks/*/file",
+                                        "/api/server/exports/*/file",
                                         "/api/server/files/content",
                                         "/api/server/files/download",
                                         "/api/server/files/upload"

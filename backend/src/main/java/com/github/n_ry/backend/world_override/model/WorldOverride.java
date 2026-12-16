@@ -1,5 +1,6 @@
 package com.github.n_ry.backend.world_override.model;
 
+import com.github.n_ry.backend.minecraft_server.dto.WorldErrorCode;
 import com.github.n_ry.backend.user.model.User;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -17,7 +18,7 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WorldOverride {
     public enum Status {
-        /** ZIP を受け取っている途中。検査に落ちた場合もここに戻る */
+        /** ZIP を受け取っている途中。検査に落ちた場合もここに戻り、errorCode が入る */
         UPLOADING,
         CHECKING,
         /** 承認待ち */
@@ -56,14 +57,25 @@ public class WorldOverride {
     @Column(columnDefinition = "text")
     private String reviewComment;
 
+    /** 検査に落ちた理由（WorldErrorCode の名前）。値を足しても DB の制約に掛からないよう、文字列で持つ */
+    private String errorCode;
+
+    /** どこに問題があったかの補足 */
+    @Column(columnDefinition = "text")
+    private String errorDetail;
+
     /** ZIP の大きさ（バイト） */
     private long size;
 
     private int regionFiles;
 
-    /** 含まれるデータパックの名前（改行区切り）。サーバー上でコマンドを実行できるため、承認する人に知らせる */
+    /** 含まれるデータパックの名前（改行区切り）。上書きでは取り込まないことを知らせる */
     @Column(nullable = false, columnDefinition = "text")
     private String datapacks = "";
+
+    /** 提案されたワールドを保存した版。検査が済むまでは null */
+    private String versionName;
+    private Integer dataVersion;
 
     /** 提案されたワールドが最後に保存された日時 */
     private Instant lastPlayedAt;
@@ -82,6 +94,16 @@ public class WorldOverride {
         this.comment = comment;
         this.size = size;
         this.author = author;
+    }
+
+    public void setError(WorldErrorCode code, String detail) {
+        this.errorCode = code.name();
+        this.errorDetail = detail;
+    }
+
+    public void clearError() {
+        this.errorCode = null;
+        this.errorDetail = null;
     }
 
     public boolean isAuthor(User user) {

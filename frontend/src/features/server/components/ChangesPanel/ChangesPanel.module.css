@@ -168,6 +168,35 @@
     overflow-wrap: anywhere;
 }
 
+/* 今のバージョン → 更新後のバージョン */
+.versions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 0;
+}
+
+.versions > div {
+    flex: 1;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.versions dt {
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.versions dd {
+    margin: 4px 0 0;
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
 .warnings {
     margin: 0;
     padding: 12px 16px 12px 32px;
@@ -243,11 +272,18 @@
     outline-offset: 2px;
 }
 
-/* キーボードでも選べるよう、display: none にせず見えなくする */
-.picker input {
+.subtlePicker {
+    composes: picker;
+    padding: 6px 8px;
+    border-color: transparent;
+}
+
+/* キーボードでも選べるよう、display: none にせず見えなくする（.field の中でも幅を広げない） */
+.picker input[type="file"] {
     position: absolute;
     width: 1px;
     height: 1px;
+    padding: 0;
     opacity: 0;
 }
 
