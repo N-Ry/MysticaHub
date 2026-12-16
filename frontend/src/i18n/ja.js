@@ -535,6 +535,12 @@ export default {
             backups: "バックアップ",
             files: "ファイル",
         },
+        map: {
+            open: "ワールドビュー",
+            unavailable: "マップを表示できません",
+            unavailableHint: "マップは Minecraft サーバーの稼働中のみ表示できます。起動直後の場合は、少し待ってから再試行してください。",
+            retry: "再試行",
+        },
         title: "Server",
         heading: "Server Management",
         subtitle: "サーバーの操作と監視",

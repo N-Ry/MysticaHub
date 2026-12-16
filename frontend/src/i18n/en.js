@@ -535,6 +535,12 @@ export default {
             backups: "Backups",
             files: "Files",
         },
+        map: {
+            open: "World view",
+            unavailable: "The map cannot be displayed",
+            unavailableHint: "The map can only be viewed while the Minecraft server is running. Right after startup, wait a little and try again.",
+            retry: "Try again",
+        },
         title: "Server",
         heading: "Server Management",
         subtitle: "Manage and monitor the server.",
