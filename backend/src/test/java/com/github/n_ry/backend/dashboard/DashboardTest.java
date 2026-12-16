@@ -7,6 +7,7 @@ import com.github.n_ry.backend.config.SecurityConfig;
 import com.github.n_ry.backend.dashboard.Repository.DashboardRepository;
 import com.github.n_ry.backend.dashboard.controller.DashboardController;
 import com.github.n_ry.backend.dashboard.dto.ActivityRow;
+import com.github.n_ry.backend.dashboard.dto.ProjectTaskRow;
 import com.github.n_ry.backend.dashboard.model.LoginMessage;
 import com.github.n_ry.backend.dashboard.service.ActivityService;
 import com.github.n_ry.backend.dashboard.service.DashboardService;
@@ -99,6 +100,22 @@ class DashboardTest {
                         "RETURNED_CHANGE", "FAILED_OVERRIDE", "REVIEW_CHANGE",
                         "MERGE_CHANGE", "REVIEW_OVERRIDE", "APPLY_OVERRIDE", "PENDING_USER"
                 )));
+    }
+
+    @Test
+    void projectTasksAreListedByUrgencyOfResponse() throws Exception {
+        LocalDate today = LocalDate.now(TOKYO);
+        when(repository.findReviewableTasks(1L)).thenReturn(List.of(
+                new ProjectTaskRow(7L, "城", 30L, "塔", null, "前回の差し戻し")));
+        when(repository.findPressingTasks(1L, today.plusDays(3))).thenReturn(List.of(
+                new ProjectTaskRow(7L, "城", 31L, "外壁", today, null),
+                new ProjectTaskRow(8L, "港", 32L, "橋", today, "直す")));
+
+        view("", guest).andExpect(status().isOk())
+                .andExpect(jsonPath("$.projectTasks[*].type", contains("REVIEW", "RETURNED", "DUE")))
+                .andExpect(jsonPath("$.projectTasks[*].nodeId", contains(30, 32, 31)))
+                .andExpect(jsonPath("$.projectTasks[0].projectName").value("城"));
+        view("", admin).andExpect(jsonPath("$.projectTasks", hasSize(0)));
     }
 
     @Test

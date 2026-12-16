@@ -89,7 +89,7 @@ class NotificationTest {
     void everyRoleSeesOnlyOwnNotifications() throws Exception {
         for (User viewer : List.of(guest, moderator, admin)) {
             when(repository.findByRecipientIdAndTypeInOrderByIdDesc(eq(viewer.getId()), any(), any())).thenReturn(List.of(
-                    new Notification(viewer.getId(), NotificationType.CHANGE_RETURNED, 12L, "時計塔", "alex", "屋根")));
+                    new Notification(viewer.getId(), NotificationType.CHANGE_RETURNED, 12L, null, "時計塔", "alex", "屋根")));
             when(repository.countByRecipientIdAndTypeInAndReadAtIsNull(eq(viewer.getId()), any())).thenReturn(4L);
 
             mvc.perform(get("/api/notifications").with(user(new SecurityUser(viewer)))).andExpect(status().isOk())
@@ -139,6 +139,22 @@ class NotificationTest {
     void handlingClearsOnlyRequestsForAction() {
         events.publishEvent(new TargetHandledEvent(Target.CHANGE, 12L));
         verify(repository).markTargetRead(eq(12L), eq(List.of("CHANGE_SUBMITTED", "CHANGE_READY")), any());
+    }
+
+    @Test
+    void handlingTaskClearsReviewRequestsAndReminders() {
+        events.publishEvent(new TargetHandledEvent(Target.TASK, 12L));
+        verify(repository).markTargetRead(eq(12L), eq(List.of("TASK_SUBMITTED", "TASK_DUE_SOON")), any());
+    }
+
+    @Test
+    void taskNotificationKeepsItsProject() throws Exception {
+        when(repository.findByRecipientIdAndTypeInOrderByIdDesc(eq(1L), any(), any())).thenReturn(List.of(
+                new Notification(1L, NotificationType.TASK_RETURNED, 12L, 7L, "外壁", "alex", "屋根")));
+
+        mvc.perform(get("/api/notifications").with(user(new SecurityUser(guest)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].targetId").value(12))
+                .andExpect(jsonPath("$[0].projectId").value(7));
     }
 
     @Test

@@ -1,0 +1,32 @@
+.title,
+.details {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.details {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.overdue {
+    color: var(--destructive);
+    font-weight: 600;
+}
+
+.toggle {
+    width: 100%;
+    padding: 10px 20px;
+    color: var(--primary);
+    background: none;
+    border: none;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.toggle:hover,
+.toggle:focus-visible {
+    background: var(--surface-muted);
+}

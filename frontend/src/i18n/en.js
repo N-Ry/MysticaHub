@@ -66,6 +66,10 @@ export default {
             CHANGE_READY: "“{title}” was approved and is waiting to be merged",
             OVERRIDE_SUBMITTED: "{actor}'s overwrite proposal “{title}” is awaiting approval",
             OVERRIDE_READY: "The overwrite proposal “{title}” was approved and is waiting to be applied",
+            TASK_SUBMITTED: "{actor}'s task “{title}” is awaiting approval",
+            TASK_APPROVED: "The task “{title}” was approved and is now done",
+            TASK_RETURNED: "The task “{title}” was sent back for rework",
+            TASK_DUE_SOON: "The task “{title}” is due tomorrow",
             USER_REGISTERED: "{title} registered and is waiting to be enabled",
             SERVER_CRASHED: "The Minecraft server stopped unexpectedly",
             SERVER_RESTART_FAILED: "The Minecraft server could not be restarted after processing the world, so it is still stopped",
@@ -242,11 +246,6 @@ export default {
     projects: {
         title: "Projects",
         detailTitle: "Project",
-        tabs: {
-            label: "Project views",
-            overview: "Overview",
-            roadmap: "Roadmap",
-        },
         subtitle: "Create projects and check their status and due dates.",
         count: "{count} projects",
         status: "Status",
@@ -324,6 +323,8 @@ export default {
         creating: "Creating...",
     },
     roadmap: {
+        title: "Roadmap",
+        expand: "Enlarge view",
         empty: "No items yet. Add the first item.",
         emptyReadOnly: "No items yet",
         add: "Add item",
@@ -426,6 +427,11 @@ export default {
             REVIEW_OVERRIDE: "World override proposals waiting for approval",
             APPLY_OVERRIDE: "World override proposals waiting to be applied",
             PENDING_USER: "Users waiting to be enabled",
+        },
+        projectTaskTypes: {
+            REVIEW: "To approve",
+            RETURNED: "Returned",
+            DUE: "Due soon",
         },
         server: "Server Status",
         openServer: "Open the server page",

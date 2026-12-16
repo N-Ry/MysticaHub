@@ -8,18 +8,22 @@ import RoadmapNode from "../RoadmapNode/RoadmapNode.jsx";
 import styles from "./RoadmapCanvas.module.css";
 
 const NODE_COMPONENTS = {roadmap: RoadmapNode};
-const FIT_VIEW_OPTIONS = {maxZoom: 1, padding: 0.2};
+const FIT_PADDING = 0.2;
 
 /**
  * ロードマップのグラフ。保存は行わず、操作を親に伝えるだけにする。
+ * fitMaxZoom は、全体を表示するときの拡大率の上限。
  * グラフの中では ID を文字列で扱うため、親には数値に戻して渡す。
  */
 export default function RoadmapCanvas({
-                                          flowNodes, roadmap, selectedId, onNodesChange, onSelect, onConnect, onLoop, onInit,
+                                          flowNodes, roadmap, selectedId, fitMaxZoom = 1, onNodesChange, onSelect, onConnect, onLoop,
+                                          onInit,
                                       }) {
     const {t} = useI18n();
     const {resolvedTheme} = useTheme();
     const {nodes, edges, canEdit} = roadmap;
+
+    const fitViewOptions = {maxZoom: fitMaxZoom, padding: FIT_PADDING};
 
     // 選択は、詳細を表示している項目に揃える
     const selectableNodes = useMemo(
@@ -84,7 +88,7 @@ export default function RoadmapCanvas({
             selectionKeyCode={null}
             multiSelectionKeyCode={null}
             fitView
-            fitViewOptions={FIT_VIEW_OPTIONS}
+            fitViewOptions={fitViewOptions}
             minZoom={0.2}
             ariaLabelConfig={{
                 "node.a11yDescription.default": t("roadmap.nodeHelpMove"),
@@ -96,7 +100,7 @@ export default function RoadmapCanvas({
             }}
         >
             <Background gap={24}/>
-            <Controls showInteractive={false} fitViewOptions={FIT_VIEW_OPTIONS}/>
+            <Controls showInteractive={false} fitViewOptions={fitViewOptions}/>
         </ReactFlow>
     );
 }

@@ -1,10 +1,10 @@
 import {lazy, Suspense, useEffect, useState} from "react";
-import {Link, Navigate, useNavigate, useParams, useSearchParams} from "react-router-dom";
+import {Navigate, useNavigate, useParams} from "react-router-dom";
 import {deleteProject, getProject, updateProject} from "../../../../api/projectApi.js";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
-import {Button, CancelButton, SubmitButton} from "../../../../components/common/Buttons/Buttons.jsx";
+import {Button, SubmitButton} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
-import {ExclamationModal} from "../../../../components/common/Modal/Modals.jsx";
+import {ExclamationModal, Modal} from "../../../../components/common/Modal/Modals.jsx";
 import Page from "../../../../components/layouts/Page/Page.jsx";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
@@ -20,10 +20,7 @@ import styles from "./ProjectDetail.module.css";
 // グラフのライブラリが大きいため、開いたときに読み込む
 const Roadmap = lazy(() => import("../../components/Roadmap/Roadmap.jsx"));
 
-const TABS = [
-    {id: "overview", icon: "bi-info-circle"},
-    {id: "roadmap", icon: "bi-diagram-3"},
-];
+const FORM_ID = "edit-project";
 
 export default function ProjectDetail() {
     const {id} = useParams();
@@ -39,12 +36,13 @@ export default function ProjectDetail() {
 function ProjectDetailContent({id}) {
     const {t, tRich} = useI18n();
     const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [project, setProject] = useState(null);
     const [errorMessage, setErrorMessage] = useState(null);
     const [editing, setEditing] = useState(null); // 編集を始めたときのプロジェクト
+    const [detailsContainer, setDetailsContainer] = useState(null); // 選んだ項目の詳細を表示する要素
+    const [participantsVersion, setParticipantsVersion] = useState(0);
     const [isDeleting, setIsDeleting] = useState(false); // 削除の確認中
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -64,17 +62,18 @@ function ProjectDetailContent({id}) {
         };
     }, [id]);
 
-    // 再読み込みや共有で同じ画面を開けるよう、タブは URL に持つ
-    const requestedTab = searchParams.get("tab");
-    const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : TABS[0].id;
-    const isOverview = activeTab === "overview";
-
     const refresh = async () => {
         try {
             setProject(await getProject(id));
         } catch (error) {
             console.error(error);
         }
+    };
+
+    const handleParticipantsChange = (updated) => {
+        setProject(updated);
+        // 外した人の担当と、自分の権限が変わる
+        setParticipantsVersion((version) => version + 1);
     };
 
     const reloadAfterConflict = async () => {
@@ -88,6 +87,8 @@ function ProjectDetailContent({id}) {
     };
 
     const handleSave = async (values) => {
+        if (isSubmitting) return;
+
         setIsSubmitting(true);
         try {
             setProject(await updateProject(id, values, editing.version));
@@ -120,75 +121,67 @@ function ProjectDetailContent({id}) {
         <Page
             title={project?.name ?? t("projects.detailTitle")}
             heading={<span className={styles.heading}>{project?.name ?? t("projects.detailTitle")}</span>}
-            actions={!(isOverview && editing) && (
+            className={styles.page}
+            actions={
                 <>
                     <Button variant="secondary" onClick={() => navigate("/projects")}>
                         <i className="bi bi-arrow-left"></i> {t("projects.backToList")}
                     </Button>
-                    {isOverview && project && (
+                    {project && (
                         <Button variant="secondary" onClick={() => navigate(`/files?project=${project.id}`)}>
                             <i className="bi bi-folder2-open"></i> {t("projects.viewFiles")}
                         </Button>
                     )}
-                    {isOverview && project?.canAdminister && (
+                    {project?.canAdminister && (
                         <Button variant="danger" onClick={() => setIsDeleting(true)}>
                             <i className="bi bi-trash"></i> {t("common.delete")}
                         </Button>
                     )}
-                    {isOverview && project?.canEdit && (
-                        <Button onClick={() => setEditing(project)}>
-                            <i className="bi bi-pencil"></i> {t("common.edit")}
-                        </Button>
-                    )}
                 </>
-            )}
+            }
         >
-            {project && (
-                <nav className={styles.tabs} aria-label={t("projects.tabs.label")}>
-                    {TABS.map((tab) => (
-                        <Link
-                            key={tab.id}
-                            to={`?tab=${tab.id}`}
-                            replace
-                            className={styles.tab}
-                            aria-current={activeTab === tab.id ? "page" : undefined}
-                        >
-                            <i className={`bi ${tab.icon}`}></i> {t(`projects.tabs.${tab.id}`)}
-                        </Link>
-                    ))}
-                </nav>
-            )}
-
-            {project && activeTab === "roadmap" && (
-                <Suspense fallback={<Card><p className={styles.message} role="status">{t("common.loading")}</p></Card>}>
-                    <Roadmap
-                        project={project}
-                        onStale={refresh}
-                        onProgress={(progress) => setProject((current) => ({...current, progress}))}
-                    />
-                </Suspense>
-            )}
-
-            {/* 編集中の内容を失わないよう、ほかのタブを開いている間も隠すだけにする */}
             {project ? (
-                <div className={styles.layout} hidden={!isOverview}>
-                    <Card title={t(editing ? "projects.editInformation" : "projects.information")} mutedHeader>
-                        {editing ? (
-                            <ProjectForm project={editing} onSubmit={handleSave}>
-                                <div className={styles.actions}>
-                                    <CancelButton onClick={() => setEditing(null)} disabled={isSubmitting}>
-                                        {t("common.cancel")}
-                                    </CancelButton>
-                                    <SubmitButton disabled={isSubmitting}>
-                                        {isSubmitting ? t("common.saving") : t("common.save")}
-                                    </SubmitButton>
-                                </div>
-                            </ProjectForm>
-                        ) : (
+                <div className={styles.layout}>
+                    <div className={styles.roadmap}>
+                        <Suspense
+                            fallback={
+                                <Card fill><p className={styles.message} role="status">{t("common.loading")}</p></Card>
+                            }
+                        >
+                            <Roadmap
+                                project={project}
+                                participantsVersion={participantsVersion}
+                                detailsContainer={detailsContainer}
+                                onStale={refresh}
+                                onProgress={(progress) => setProject((current) => ({...current, progress}))}
+                            />
+                        </Suspense>
+                    </div>
+
+                    <ParticipantsCard
+                        project={project}
+                        className={styles.participants}
+                        bodyClassName={styles.scroll}
+                        onChange={handleParticipantsChange}
+                    />
+
+                    <div className={styles.details}>
+                        {/* ロードマップで選んだ項目の詳細が入る。入っている間は、下のプロジェクト情報を隠す */}
+                        <div ref={setDetailsContainer} className={styles.nodeDetails}></div>
+                        <Card
+                            title={t("projects.information")}
+                            mutedHeader
+                            className={styles.information}
+                            bodyClassName={styles.scroll}
+                            actions={project.canEdit && (
+                                <Button variant="secondary" size="sm" onClick={() => setEditing(project)}>
+                                    <i className="bi bi-pencil"></i> {t("common.edit")}
+                                </Button>
+                            )}
+                        >
                             <ProjectProperties project={project}/>
-                        )}
-                    </Card>
-                    <ParticipantsCard project={project} onChange={setProject}/>
+                        </Card>
+                    </div>
                 </div>
             ) : (
                 <Card>
@@ -196,6 +189,26 @@ function ProjectDetailContent({id}) {
                         {errorMessage ?? t("common.loading")}
                     </p>
                 </Card>
+            )}
+
+            {editing && (
+                <Modal
+                    isOpen
+                    title={t("projects.editInformation")}
+                    icon="bi-pencil"
+                    onClose={() => setEditing(null)}
+                    closeOnEscape={false}
+                    footer={
+                        <>
+                            <Button variant="secondary" onClick={() => setEditing(null)}>{t("common.cancel")}</Button>
+                            <SubmitButton form={FORM_ID} disabled={isSubmitting}>
+                                {isSubmitting ? t("common.saving") : t("common.save")}
+                            </SubmitButton>
+                        </>
+                    }
+                >
+                    <ProjectForm id={FORM_ID} project={editing} onSubmit={handleSave}/>
+                </Modal>
             )}
 
             <ExclamationModal

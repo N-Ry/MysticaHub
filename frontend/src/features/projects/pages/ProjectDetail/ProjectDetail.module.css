@@ -6,45 +6,48 @@ h1 > .heading {
     overflow-wrap: anywhere;
 }
 
-.layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 400px;
-    align-items: start;
-    gap: 24px;
+/* 画面の高さに収める。下の余白は DefaultLayout の .content（上 34px、下 60px）より狭い 24px にする */
+.page {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--topbar-height) - 58px);
+    min-height: 500px;
+    margin-bottom: -36px;
 }
 
-.layout[hidden] {
+.layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 27vw, 400px);
+    grid-template-rows: fit-content(40%) minmax(0, 1fr);
+    gap: 16px;
+    min-height: 0;
+}
+
+.roadmap {
+    grid-row: 1 / -1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.participants,
+.details {
+    grid-column: 2;
+    min-height: 0;
+}
+
+.nodeDetails,
+.information {
+    height: 100%;
+}
+
+.nodeDetails:empty,
+.nodeDetails:not(:empty) + .information {
     display: none;
 }
 
-.tabs {
-    display: flex;
-    gap: 4px;
-    margin-bottom: 20px;
-    overflow-x: auto;
-    border-bottom: 1px solid var(--border);
-}
-
-.tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-    color: var(--text-secondary);
-    border-bottom: 2px solid transparent;
-    font-size: 14px;
-    font-weight: 500;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.tab:hover {
-    color: var(--text);
-}
-
-.tab[aria-current="page"] {
-    color: var(--primary);
-    border-bottom-color: var(--primary);
+.scroll {
+    overflow-y: auto;
 }
 
 .message {
@@ -91,16 +94,16 @@ h1 > .heading {
     white-space: pre-wrap;
 }
 
-.actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding-top: 16px;
-    border-top: 1px solid var(--background-hover);
-}
+/* 1 列で縦に並べ、ページ全体をスクロールする。幅は Roadmap の isNarrow と揃える */
+@media (max-width: 768px) {
+    .page {
+        height: auto;
+        min-height: 0;
+        margin-bottom: 0;
+    }
 
-@media (max-width: 1024px) {
     .layout {
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
     }
 }

@@ -25,6 +25,12 @@ public enum NotificationType {
     /** 件名には、変更後のロールの名前が入る */
     ROLE_CHANGED(Target.USER),
 
+    // ===== プロジェクトの参加者へ。役割はプロジェクトごとに違うため、宛先は送る側で決める =====
+    TASK_SUBMITTED(Target.TASK, true),
+    TASK_APPROVED(Target.TASK),
+    TASK_RETURNED(Target.TASK),
+    TASK_DUE_SOON(Target.TASK, true),
+
     // ===== 対応する人へ。役割は SecurityConfig で、その操作を許しているものに揃える =====
     CHANGE_SUBMITTED(Target.CHANGE, "MODERATOR"),
     CHANGE_READY(Target.CHANGE, "ADMIN"),
@@ -43,18 +49,28 @@ public enum NotificationType {
     REVERT_FAILED(Target.SERVER, "ADMIN"),
     OVERRIDE_FAILED(Target.SERVER, "ADMIN");
 
-    public enum Target { CHANGE, OVERRIDE, USER, SERVER }
+    public enum Target { CHANGE, OVERRIDE, USER, SERVER, TASK }
 
     private final Target target;
     private final String role;
+    private final boolean requestsAction;
 
     NotificationType(Target target) {
-        this(target, null);
+        this(target, false);
+    }
+
+    NotificationType(Target target, boolean requestsAction) {
+        this(target, null, requestsAction);
     }
 
     NotificationType(Target target, String role) {
+        this(target, role, true);
+    }
+
+    NotificationType(Target target, String role, boolean requestsAction) {
         this.target = target;
         this.role = role;
+        this.requestsAction = requestsAction;
     }
 
     public Target target() {
@@ -64,5 +80,10 @@ public enum NotificationType {
     /** この役割以上の全員に届く。本人だけに届くものは null */
     public String role() {
         return role;
+    }
+
+    /** 対応を求めるもの。誰かが対応すると既読になる */
+    public boolean requestsAction() {
+        return requestsAction;
     }
 }

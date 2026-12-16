@@ -16,6 +16,7 @@ import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
 import com.github.n_ry.backend.project.service.ProjectAccessPolicy;
 import com.github.n_ry.backend.project.service.ProjectService;
+import com.github.n_ry.backend.project.service.RoadmapNotifier;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
 import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
@@ -56,7 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(ProjectController.class)
 @Import({
         SecurityConfig.class, RoleChecker.class, CustomUserDetailsService.class,
-        ProjectService.class, ProjectAccessPolicy.class
+        ProjectService.class, RoadmapNotifier.class, ProjectAccessPolicy.class
 })
 class ProjectTest {
     private static final String URL = "/api/projects/10";

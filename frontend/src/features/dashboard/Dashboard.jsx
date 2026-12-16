@@ -17,7 +17,7 @@ import {useServerState} from "./useServerState.js";
 import styles from "./Dashboard.module.css";
 import {useI18n} from "../../i18n/index.js";
 
-const EMPTY_DASHBOARD = {loginMessage: null, tasks: [], canOperateServer: false};
+const EMPTY_DASHBOARD = {loginMessage: null, tasks: [], projectTasks: [], canOperateServer: false};
 
 export default function Dashboard() {
     const {t} = useI18n();
@@ -46,7 +46,7 @@ export default function Dashboard() {
         };
     }, [showError]);
 
-    const {loginMessage, tasks, canOperateServer} = dashboard ?? EMPTY_DASHBOARD;
+    const {loginMessage, tasks, projectTasks, canOperateServer} = dashboard ?? EMPTY_DASHBOARD;
 
     return (
         <Page
@@ -61,7 +61,7 @@ export default function Dashboard() {
             }
         >
             <div className={styles.content}>
-                <TaskList tasks={tasks}/>
+                <TaskList tasks={tasks} projectTasks={projectTasks}/>
 
                 <Activity/>
 

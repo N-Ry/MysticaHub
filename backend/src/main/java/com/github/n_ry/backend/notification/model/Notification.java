@@ -34,6 +34,9 @@ public class Notification {
     @Column(nullable = false)
     private Long targetId;
 
+    /** 対象がプロジェクトのタスクのときだけ入る。画面で対象を開くのに使う */
+    private Long projectId;
+
     @Column(nullable = false)
     private String title;
 
@@ -49,11 +52,13 @@ public class Notification {
     private Instant readAt;
 
     public Notification(
-            Long recipientId, NotificationType type, Long targetId, String title, String actorName, String detail
+            Long recipientId, NotificationType type, Long targetId, Long projectId,
+            String title, String actorName, String detail
     ) {
         this.recipientId = recipientId;
         this.type = type.name();
         this.targetId = targetId;
+        this.projectId = projectId;
         this.title = title;
         this.actorName = actorName;
         this.detail = detail;

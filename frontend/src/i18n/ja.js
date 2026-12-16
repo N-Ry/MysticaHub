@@ -66,6 +66,10 @@ export default {
             CHANGE_READY: "「{title}」が承認され、反映待ちです",
             OVERRIDE_SUBMITTED: "{actor} さんの上書きの提案「{title}」が承認待ちです",
             OVERRIDE_READY: "上書きの提案「{title}」が承認され、実行待ちです",
+            TASK_SUBMITTED: "{actor} さんのタスク「{title}」が承認待ちです",
+            TASK_APPROVED: "タスク「{title}」が承認され、完了になりました",
+            TASK_RETURNED: "タスク「{title}」は修正のため差し戻されました",
+            TASK_DUE_SOON: "タスク「{title}」の期日は明日です",
             USER_REGISTERED: "{title} さんが登録され、有効化待ちです",
             SERVER_CRASHED: "Minecraft サーバーが予期せず停止しました",
             SERVER_RESTART_FAILED: "ワールドの処理後に Minecraft サーバーを再起動できず、停止したままです",
@@ -242,11 +246,6 @@ export default {
     projects: {
         title: "Projects",
         detailTitle: "Project",
-        tabs: {
-            label: "プロジェクトの表示の切り替え",
-            overview: "概要",
-            roadmap: "ロードマップ",
-        },
         subtitle: "プロジェクトを作成し、状態と期日を確認します。",
         count: "{count} 件",
         status: "状態",
@@ -324,6 +323,8 @@ export default {
         creating: "作成中...",
     },
     roadmap: {
+        title: "ロードマップ",
+        expand: "拡大表示",
         empty: "項目がまだありません。最初の項目を追加してください。",
         emptyReadOnly: "項目がまだありません",
         add: "項目を追加",
@@ -426,6 +427,11 @@ export default {
             REVIEW_OVERRIDE: "承認待ちの上書きの提案",
             APPLY_OVERRIDE: "実行待ちの上書きの提案",
             PENDING_USER: "有効化待ちのユーザー",
+        },
+        projectTaskTypes: {
+            REVIEW: "承認待ち",
+            RETURNED: "差し戻し",
+            DUE: "期日間近",
         },
         server: "サーバーの状態",
         openServer: "サーバーのページを開く",
