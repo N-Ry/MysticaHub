@@ -132,20 +132,34 @@ export default function Auth() {
                 onClose={() => setNotification({ message: '', type: 'error' })}
             />
 
-            {/* ログイン前は設定画面を開けないため、ここで言語を切り替えられるようにする */}
-            <select
-                className={styles.languageSelect}
-                value={language}
-                onChange={(event) => setLanguage(event.target.value)}
-                aria-label={t("settings.language")}
-            >
-                {LANGUAGES.map(({value, label}) => (
-                    <option key={value} value={value}>{label}</option>
-                ))}
-            </select>
-
             <div className={styles.wrapper}>
                 <div className={`${styles.container} ${isRightActive ? styles.rightPanelActive : ''}`}>
+
+                    {/* ログイン前は設定画面を開けないため、ここで言語を切り替えられるようにする */}
+                    <div className={styles.languageBar}>
+                        <div
+                            className={styles.languageSwitch}
+                            role="group"
+                            aria-label={t("settings.language")}
+                            style={{
+                                "--count": LANGUAGES.length,
+                                "--index": LANGUAGES.findIndex(({value}) => value === language),
+                            }}
+                        >
+                            {LANGUAGES.map(({value, label}) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    lang={value}
+                                    className={styles.languageOption}
+                                    aria-pressed={language === value}
+                                    onClick={() => setLanguage(value)}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
 
                     {/* アカウント登録画面 */}
                     <div className={`${styles.formContainer} ${styles.signUpContainer}`}>
