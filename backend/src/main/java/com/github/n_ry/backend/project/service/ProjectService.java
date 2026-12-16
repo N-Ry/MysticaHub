@@ -39,6 +39,7 @@ public class ProjectService {
     private final RoadmapEdgeRepository edges;
     private final RoadmapAssigneeRepository assignees;
     private final RoadmapDeliverableRepository deliverables;
+    private final RoadmapNotifier notifier;
     private final ProjectAccessPolicy policy;
 
     public ProjectService(
@@ -50,6 +51,7 @@ public class ProjectService {
             RoadmapEdgeRepository edges,
             RoadmapAssigneeRepository assignees,
             RoadmapDeliverableRepository deliverables,
+            RoadmapNotifier notifier,
             ProjectAccessPolicy policy
     ) {
         this.projects = projects;
@@ -60,6 +62,7 @@ public class ProjectService {
         this.edges = edges;
         this.assignees = assignees;
         this.deliverables = deliverables;
+        this.notifier = notifier;
         this.policy = policy;
     }
 
@@ -119,6 +122,7 @@ public class ProjectService {
         Project project = findForUpdate(id);
         require(policy.canAdminister(project, user));
 
+        nodes.findByProject(id).forEach(notifier::handled);
         files.detachFromProject(id);
         deliverables.deleteByProject(id);
         assignees.deleteByProject(id);

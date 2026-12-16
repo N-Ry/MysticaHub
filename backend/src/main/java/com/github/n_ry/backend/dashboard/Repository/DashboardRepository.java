@@ -1,6 +1,7 @@
 package com.github.n_ry.backend.dashboard.Repository;
 
 import com.github.n_ry.backend.dashboard.dto.ActivityRow;
+import com.github.n_ry.backend.dashboard.dto.ProjectTaskRow;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.world_change.model.WorldChange;
 import com.github.n_ry.backend.world_override.model.WorldOverride;
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -79,4 +81,30 @@ public interface DashboardRepository extends Repository<FileMetadata, Long> {
 
     @Query("select count(u) from User u where u.enabled = false and u.locked = false")
     long countPendingUsers();
+
+    /** 自分が立ち上げたか、管理者になっているプロジェクトの、承認待ちのタスク。終わったプロジェクトは除く */
+    @Query("""
+            select new com.github.n_ry.backend.dashboard.dto.ProjectTaskRow(
+                p.id, p.name, n.id, n.title, n.dueDate, n.reviewComment)
+            from RoadmapNode n join n.project p
+            where n.type = 'TASK' and n.status = 'IN_REVIEW' and p.status not in ('COMPLETED', 'CANCELLED')
+              and (p.owner.id = :userId or exists (
+                  select m.id from ProjectMember m
+                  where m.project = p and m.user.id = :userId and m.role = 'MANAGER'
+              ))
+            order by n.submittedAt
+            """)
+    List<ProjectTaskRow> findReviewableTasks(Long userId);
+
+    /** 自分が担当し、まだ提出していないタスクのうち、差し戻されたか、期日が until 以前のもの。終わったプロジェクトは除く */
+    @Query("""
+            select new com.github.n_ry.backend.dashboard.dto.ProjectTaskRow(
+                p.id, p.name, n.id, n.title, n.dueDate, n.reviewComment)
+            from RoadmapAssignee a join a.node n join n.project p
+            where a.user.id = :userId and n.type = 'TASK' and n.status in ('TODO', 'IN_PROGRESS')
+              and p.status not in ('COMPLETED', 'CANCELLED')
+              and (n.reviewComment is not null or n.dueDate <= :until)
+            order by n.dueDate nulls last, n.id
+            """)
+    List<ProjectTaskRow> findPressingTasks(Long userId, LocalDate until);
 }

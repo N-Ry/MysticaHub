@@ -2,6 +2,7 @@ import {Link} from "react-router-dom";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
 import {useI18n} from "../../../../i18n/index.js";
+import ProjectTaskRows from "../ProjectTaskRows/ProjectTaskRows.jsx";
 import styles from "./TaskList.module.css";
 
 const WORLD_PAGE = "/server?tab=world";
@@ -17,10 +18,10 @@ const TASK_VIEW = {
 };
 
 /** 自分の対応を待っているもの。何も無ければ表示しない */
-export default function TaskList({tasks}) {
+export default function TaskList({tasks, projectTasks}) {
     const {t} = useI18n();
 
-    if (tasks.length === 0) return null;
+    if (tasks.length === 0 && projectTasks.length === 0) return null;
 
     return (
         <Card title={t("dashboard.tasks")} padded={false}>
@@ -35,6 +36,7 @@ export default function TaskList({tasks}) {
                         </Link>
                     </li>
                 ))}
+                <ProjectTaskRows tasks={projectTasks}/>
             </ul>
         </Card>
     );

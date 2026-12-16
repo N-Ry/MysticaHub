@@ -81,14 +81,15 @@ public class NotificationService {
         repository.saveAll(recipients.stream()
                 .filter(id -> !id.equals(event.actorId()))
                 .map(id -> new Notification(
-                        id, event.type(), event.targetId(), event.title(), event.actorName(), event.detail()))
+                        id, event.type(), event.targetId(), event.projectId(),
+                        event.title(), event.actorName(), event.detail()))
                 .toList());
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markHandled(TargetHandledEvent event) {
         List<String> types = Arrays.stream(NotificationType.values())
-                .filter(type -> type.role() != null && type.target() == event.target())
+                .filter(type -> type.requestsAction() && type.target() == event.target())
                 .map(Enum::name)
                 .toList();
         repository.markTargetRead(event.targetId(), types, Instant.now());

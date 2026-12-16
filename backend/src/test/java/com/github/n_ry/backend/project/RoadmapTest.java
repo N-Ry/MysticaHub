@@ -4,6 +4,9 @@ import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.CustomUserDetailsService;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.config.SecurityConfig;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
+import com.github.n_ry.backend.notification.service.TargetHandledEvent;
 import com.github.n_ry.backend.project.controller.RoadmapController;
 import com.github.n_ry.backend.project.model.Project;
 import com.github.n_ry.backend.project.model.ProjectMember;
@@ -21,6 +24,7 @@ import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
 import com.github.n_ry.backend.project.service.ProjectAccessPolicy;
 import com.github.n_ry.backend.project.service.RoadmapDeliverables;
+import com.github.n_ry.backend.project.service.RoadmapNotifier;
 import com.github.n_ry.backend.project.service.RoadmapService;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
@@ -35,12 +39,16 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -64,13 +72,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(RoadmapController.class)
 @Import({
         SecurityConfig.class, RoleChecker.class, CustomUserDetailsService.class,
-        RoadmapService.class, RoadmapDeliverables.class, ProjectAccessPolicy.class
+        RoadmapService.class, RoadmapDeliverables.class, RoadmapNotifier.class, ProjectAccessPolicy.class
 })
+@RecordApplicationEvents
 class RoadmapTest {
     private static final String URL = "/api/projects/10/roadmap";
 
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    private ApplicationEvents events;
+    @Autowired
+    private RoadmapNotifier notifier;
     @MockitoBean
     private UserRepository users;
     @MockitoBean
@@ -446,6 +459,71 @@ class RoadmapTest {
         changeStatus(event, Status.DONE, owner).andExpect(status().isOk());
         act(event, "reopen", "", owner).andExpect(status().isConflict());
         changeStatus(addNode(Type.TASK), Status.IN_REVIEW, owner).andExpect(status().isBadRequest());
+    }
+
+    // ===== 通知 =====
+
+    @Test
+    void reviewersAreToldAboutSubmissionAndParticipantsAboutResult() throws Exception {
+        long id = addWork();
+        addFile(100L, true);
+        attach(id, 100, member);
+        act(id, "submit", "", member);
+        assertEquals(List.of(1L, 2L), recipients(NotificationType.TASK_SUBMITTED));
+
+        // 申請した後に担当から外れた人にも、結果を届ける
+        assignees.clear();
+        assigneeRepository.save(new RoadmapAssignee(nodes.getFirst(), manager));
+        review(id, false, "fix", owner).andExpect(status().isOk());
+        assertEquals(List.of(3L, 2L), recipients(NotificationType.TASK_RETURNED));
+        assertEquals("fix", events.stream(NotificationEvent.class)
+                .filter(event -> event.type() == NotificationType.TASK_RETURNED).findFirst().orElseThrow().detail());
+
+        act(id, "submit", "", manager).andExpect(status().isOk());
+        review(id, true, null, owner).andExpect(status().isOk());
+        assertEquals(List.of(2L), recipients(NotificationType.TASK_APPROVED));
+        assertTrue(events.stream(NotificationEvent.class)
+                .allMatch(event -> event.projectId() == 10L && event.targetId() == id));
+    }
+
+    @Test
+    void rejectedOperationsAreNotNotified() throws Exception {
+        long id = addWork();
+        act(id, "submit", "", member).andExpect(status().isConflict());
+        review(id, true, null, owner).andExpect(status().isConflict());
+
+        assertEquals(0, events.stream(NotificationEvent.class).count());
+        assertEquals(0, events.stream(TargetHandledEvent.class).count());
+    }
+
+    @Test
+    void withdrawingOrDeletingClearsReviewRequests() throws Exception {
+        long id = addWork();
+        addFile(100L, true);
+        attach(id, 100, member);
+        act(id, "submit", "", member);
+        act(id, "withdraw", "", member).andExpect(status().isOk());
+        assertEquals(2, events.stream(TargetHandledEvent.class).count());
+
+        perform(delete(URL + "/nodes/" + id), owner).andExpect(status().isOk());
+        assertEquals(3, events.stream(TargetHandledEvent.class).filter(event -> event.targetId() == id).count());
+    }
+
+    @Test
+    void assigneesAreRemindedTheDayBefore() {
+        addWork();
+        LocalDate tomorrow = LocalDate.now(ZoneId.of("Asia/Tokyo")).plusDays(1);
+        when(assigneeRepository.findUnsubmittedDueOn(tomorrow)).thenReturn(List.copyOf(assignees));
+
+        notifier.remindDueTomorrow();
+        assertEquals(List.of(3L), recipients(NotificationType.TASK_DUE_SOON));
+    }
+
+    private List<Long> recipients(NotificationType type) {
+        return events.stream(NotificationEvent.class)
+                .filter(event -> event.type() == type)
+                .map(NotificationEvent::recipientId)
+                .toList();
     }
 
     // ===== 順番 =====

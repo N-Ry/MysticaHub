@@ -339,7 +339,7 @@ class WorldChangeServiceTest {
         long returned = submitted(2, "minecraft:gold_block");
         service.review(returned, false, "屋根を直してください", reviewer);
         verify(events).publishEvent(new NotificationEvent(
-                NotificationType.CHANGE_RETURNED, 1L, returned, database.get(returned).getTitle(),
+                NotificationType.CHANGE_RETURNED, 1L, returned, null, database.get(returned).getTitle(),
                 2L, "user2", "屋根を直してください"));
     }
 
@@ -348,7 +348,7 @@ class WorldChangeServiceTest {
         long id = reserve(0, 0);
         service.closeForOverride();
         verify(events).publishEvent(new NotificationEvent(
-                NotificationType.CHANGE_WITHDRAWN, 1L, id, "house", null, null, null));
+                NotificationType.CHANGE_WITHDRAWN, 1L, id, null, "house", null, null, null));
     }
 
     @Test

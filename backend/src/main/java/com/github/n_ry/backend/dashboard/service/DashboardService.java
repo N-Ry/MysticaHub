@@ -3,6 +3,7 @@ package com.github.n_ry.backend.dashboard.service;
 import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.dashboard.Repository.DashboardRepository;
+import com.github.n_ry.backend.dashboard.dto.DashboardProjectTask;
 import com.github.n_ry.backend.dashboard.dto.DashboardResponse;
 import com.github.n_ry.backend.dashboard.dto.DashboardTask;
 import com.github.n_ry.backend.dashboard.dto.DashboardTask.Type;
@@ -11,11 +12,17 @@ import com.github.n_ry.backend.world_change.model.WorldChange;
 import com.github.n_ry.backend.world_override.model.WorldOverride;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Service
 public class DashboardService {
+    /** 期日が近いとみなす日数 */
+    private static final int DUE_SOON_DAYS = 3;
+
     private final LoginMessageService messageService;
     private final DashboardRepository repository;
     private final RoleChecker roles;
@@ -32,7 +39,22 @@ public class DashboardService {
                 .map(LoginMessage::getMessage)
                 .orElse(null);
 
-        return new DashboardResponse(message, findTasks(user), roles.hasRole(user, "MODERATOR"));
+        return new DashboardResponse(message, findTasks(user), findProjectTasks(user), roles.hasRole(user, "MODERATOR"));
+    }
+
+    /** 差し戻されたタスクは、期日が近くても差し戻しとして 1 回だけ含める */
+    private List<DashboardProjectTask> findProjectTasks(SecurityUser user) {
+        Long userId = user.getUser().getId();
+        LocalDate until = LocalDate.now(ActivityService.ZONE).plusDays(DUE_SOON_DAYS);
+
+        return Stream.concat(
+                repository.findReviewableTasks(userId).stream()
+                        .map(row -> row.toTask(DashboardProjectTask.Type.REVIEW)),
+                repository.findPressingTasks(userId, until).stream()
+                        .map(row -> row.toTask(row.reviewComment() == null
+                                ? DashboardProjectTask.Type.DUE
+                                : DashboardProjectTask.Type.RETURNED))
+        ).sorted(Comparator.comparing(DashboardProjectTask::type)).toList();
     }
 
     private List<DashboardTask> findTasks(SecurityUser user) {

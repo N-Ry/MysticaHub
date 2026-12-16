@@ -43,6 +43,7 @@ public class RoadmapService {
     private final RoadmapEdgeRepository edges;
     private final RoadmapAssigneeRepository assignees;
     private final RoadmapDeliverables deliverables;
+    private final RoadmapNotifier notifier;
     private final ProjectAccessPolicy policy;
 
     public RoadmapService(
@@ -52,6 +53,7 @@ public class RoadmapService {
             RoadmapEdgeRepository edges,
             RoadmapAssigneeRepository assignees,
             RoadmapDeliverables deliverables,
+            RoadmapNotifier notifier,
             ProjectAccessPolicy policy
     ) {
         this.projects = projects;
@@ -60,6 +62,7 @@ public class RoadmapService {
         this.edges = edges;
         this.assignees = assignees;
         this.deliverables = deliverables;
+        this.notifier = notifier;
         this.policy = policy;
     }
 
@@ -120,6 +123,7 @@ public class RoadmapService {
                 .toList());
         deliverables.removeAll(node);
         nodes.delete(node);
+        notifier.handled(node);
         return toResponse(project, current, user);
     }
 
@@ -186,6 +190,7 @@ public class RoadmapService {
         return changeWork(projectId, nodeId, user, node -> {
             requireState(node.status() == Status.IN_PROGRESS && deliverables.confirmAllPublic(node));
             node.submit(user.getUser());
+            notifier.submitted(node, members.findByProject(projectId), user.getUser());
         });
     }
 
@@ -194,6 +199,7 @@ public class RoadmapService {
         return changeWork(projectId, nodeId, user, node -> {
             requireState(node.status() == Status.IN_REVIEW);
             node.withdraw();
+            notifier.handled(node);
         });
     }
 
@@ -206,12 +212,14 @@ public class RoadmapService {
         requireValid(request.isValid());
         requireState(node.status() == Status.IN_REVIEW && request.submittedAt().equals(node.getSubmittedAt()));
 
+        User submitter = node.getSubmittedBy();
         if (request.approved()) {
             requireState(deliverables.confirmAllPublic(node));
             node.approve(user.getUser());
         } else {
             node.sendBack(user.getUser(), request.comment().strip());
         }
+        notifier.reviewed(node, submitter, user.getUser());
         return toResponse(project, current, user);
     }
 

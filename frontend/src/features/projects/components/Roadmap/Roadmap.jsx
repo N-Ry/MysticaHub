@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from "react";
+import {useLocation} from "react-router-dom";
 import {
     addDeliverable, addEdge, addNode, changeNodeStatus, deleteEdge, deleteNode, getRoadmap, moveNodes,
     removeDeliverable, reopenTask, reviewTask, submitTask, updateNode, withdrawTask,
@@ -49,7 +50,10 @@ export default function Roadmap({project, onStale, onProgress}) {
     const [roadmap, setRoadmap] = useState(null);
     const [flowNodes, setFlowNodes] = useState([]);
     const [errorMessage, setErrorMessage] = useState(null);
-    const [selectedId, setSelectedId] = useState(null);
+    const {key: locationKey, search} = useLocation();
+    const requestedId = Number(new URLSearchParams(search).get("node")) || null;
+    const [handledKey, setHandledKey] = useState(locationKey);
+    const [selectedId, setSelectedId] = useState(requestedId);
     const [modal, setModal] = useState(null); // {node}。追加では node が無い
     const [taskDialog, setTaskDialog] = useState(null); // {type: "deliverable" | "return" | "reopen", node}
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -58,6 +62,12 @@ export default function Roadmap({project, onStale, onProgress}) {
     const flowRef = useRef(null);
     const moves = useRef(new Map()); // まだ保存していない移動
     const moveTimer = useRef(null);
+
+    // 開いている間に、通知などから別の項目へ移動してきた。閉じた後に同じ項目を開き直せるよう、移動ごとに判定する
+    if (locationKey !== handledKey) {
+        setHandledKey(locationKey);
+        if (requestedId) setSelectedId(requestedId);
+    }
 
     const applyRoadmap = useCallback((data) => {
         setRoadmap(data);
@@ -78,7 +88,7 @@ export default function Roadmap({project, onStale, onProgress}) {
         return () => {
             ignore = true;
         };
-    }, [project.id, applyRoadmap]);
+    }, [project.id, locationKey, applyRoadmap]); // 通知から来たときに、開いたままの古い内容を見せない
 
     const saveMoves = useCallback(async () => {
         clearTimeout(moveTimer.current);

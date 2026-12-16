@@ -22,6 +22,9 @@ export function getProgress(nodes) {
     return {total: tasks.length, done: tasks.filter(({status}) => status === "DONE").length};
 }
 
+/** ロードマップを開き、その項目を選んだ状態にするリンク */
+export const getTaskPath = (projectId, nodeId) => `/projects/${projectId}?tab=roadmap&node=${nodeId}`;
+
 /** イベントの日付は期日ではないため、過ぎても期限切れにしない */
 export const isNodeOverdue = (node) => node.type !== "EVENT" && node.status !== "DONE" && isOverdue(node);
 
