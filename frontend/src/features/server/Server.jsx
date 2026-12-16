@@ -4,6 +4,7 @@ import Page from "../../components/layouts/Page/Page.jsx";
 import Card from "../../components/common/Card/Card.jsx";
 import ServerControls from "./components/ServerControls/ServerControls.jsx";
 import ConsoleViewer from "./components/ConsoleViewer/ConsoleViewer.jsx";
+import WorldDownloadPanel from "./components/WorldDownloadPanel/WorldDownloadPanel.jsx";
 import ChangesPanel from "./components/ChangesPanel/ChangesPanel.jsx";
 import OverridePanel from "./components/OverridePanel/OverridePanel.jsx";
 import BackupPanel from "./components/BackupPanel/BackupPanel.jsx";
@@ -13,7 +14,6 @@ import styles from "./Server.module.css";
 import {useI18n} from "../../i18n/index.js";
 
 const TABS = [
-    {id: "console", icon: "bi-terminal"},
     {id: "world", icon: "bi-globe-asia-australia"},
     {id: "datapacks", icon: "bi-box-seam"},
     {id: "backups", icon: "bi-archive"},
@@ -39,52 +39,58 @@ export default function Server() {
             heading={t("server.heading")}
             subtitle={t("server.subtitle")}
         >
-            <Card>
-                <ServerControls {...task} onStatusChange={setServerStatus}/>
-            </Card>
-
-            <nav className={styles.tabs} aria-label={t("server.tabs.label")}>
-                {TABS.map(({id, icon}) => (
-                    <Link
-                        key={id}
-                        to={`?tab=${id}`}
-                        replace
-                        className={styles.tab}
-                        aria-current={activeTab === id ? "page" : undefined}
-                    >
-                        <i className={`bi ${icon}`}></i> {t(`server.tabs.${id}`)}
-                    </Link>
-                ))}
-            </nav>
-
-            {/* ログや処理の結果の通知を途切れさせないよう、開いていないタブも隠すだけにする */}
-            <section hidden={activeTab !== "console"}>
-                <Card title={t("server.console")} mutedHeader padded={false} className={styles.tall}>
-                    <ConsoleViewer status={serverStatus} isVisible={activeTab === "console"}/>
-                </Card>
-            </section>
-            <section hidden={activeTab !== "world"}>
-                <div className={styles.panels}>
-                    <ChangesPanel {...task}/>
-                    <OverridePanel {...task}/>
+            <div className={styles.layout}>
+                {/* 操作とコンソールは、どのタブを開いていても見えるようにする */}
+                <div className={styles.side}>
+                    <Card>
+                        <ServerControls {...task} onStatusChange={setServerStatus}/>
+                    </Card>
+                    <Card title={t("server.console")} mutedHeader padded={false} className={styles.console}>
+                        <ConsoleViewer status={serverStatus}/>
+                    </Card>
                 </div>
-            </section>
-            <section hidden={activeTab !== "datapacks"}>
-                <DatapackPanel {...server}/>
-            </section>
-            <section hidden={activeTab !== "backups"}>
-                <BackupPanel {...task}/>
-            </section>
-            <section hidden={activeTab !== "files"}>
-                <Card
-                    title={t("server.fileManager")}
-                    mutedHeader
-                    className={styles.tall}
-                    bodyClassName={styles.fileManagerBody}
-                >
-                    <FileManager/>
-                </Card>
-            </section>
+
+                <div>
+                    <nav className={styles.tabs} aria-label={t("server.tabs.label")}>
+                        {TABS.map(({id, icon}) => (
+                            <Link
+                                key={id}
+                                to={`?tab=${id}`}
+                                replace
+                                className={styles.tab}
+                                aria-current={activeTab === id ? "page" : undefined}
+                            >
+                                <i className={`bi ${icon}`}></i> {t(`server.tabs.${id}`)}
+                            </Link>
+                        ))}
+                    </nav>
+
+                    {/* 処理の結果の通知を途切れさせないよう、開いていないタブも隠すだけにする */}
+                    <section hidden={activeTab !== "world"}>
+                        <div className={styles.panels}>
+                            <WorldDownloadPanel {...task}/>
+                            <ChangesPanel {...task}/>
+                            <OverridePanel {...task}/>
+                        </div>
+                    </section>
+                    <section hidden={activeTab !== "datapacks"}>
+                        <DatapackPanel {...server}/>
+                    </section>
+                    <section hidden={activeTab !== "backups"}>
+                        <BackupPanel {...task}/>
+                    </section>
+                    <section hidden={activeTab !== "files"}>
+                        <Card
+                            title={t("server.fileManager")}
+                            mutedHeader
+                            className={styles.tall}
+                            bodyClassName={styles.fileManagerBody}
+                        >
+                            <FileManager/>
+                        </Card>
+                    </section>
+                </div>
+            </div>
         </Page>
     );
 }

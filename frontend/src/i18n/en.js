@@ -231,7 +231,6 @@ export default {
     server: {
         tabs: {
             label: "Server management sections",
-            console: "Console",
             world: "World",
             datapacks: "Data packs",
             backups: "Backups",
@@ -517,6 +516,15 @@ export default {
         reconnect: "Reconnect",
         placeholder: "Enter command...",
         send: "Send",
+    },
+    worldDownload: {
+        title: "Download World",
+        description: "Choose dimensions of the current world and download them as a ZIP. Player data and data packs are not included.",
+        download: "Download",
+        preparing: "The server is building the ZIP. The download starts automatically when it is ready.",
+        ready: "Download started",
+        empty: "No dimensions found",
+        partialNote: "Not all dimensions are selected. If this ZIP is later used to replace the whole world, the dimensions that were not selected will be lost from the server.",
     },
     datapacks: {
         title: "Data Packs",

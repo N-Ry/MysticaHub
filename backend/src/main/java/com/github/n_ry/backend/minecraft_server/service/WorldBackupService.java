@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -27,11 +26,8 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import java.util.zip.Deflater;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipOutputStream;
 
 /** ワールドのバックアップと復元。データパックは別に管理するため含めない。一覧はファイル名から組み立て、DB は使わない */
 @Service
@@ -222,30 +218,7 @@ public class WorldBackupService {
                     .filter(path -> !path.startsWith(world.resolve(DatapackService.FOLDER)))
                     .toList();
         }
-        WorldTaskRunner.requireSpace(backupDir, totalSize(files));
-
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(partial))) {
-            zip.setLevel(Deflater.BEST_SPEED); // 地形は圧縮済みで、上げても小さくならない
-            for (Path path : files) {
-                addEntry(zip, world, path);
-            }
-        } catch (IOException e) {
-            Files.deleteIfExists(partial);
-            throw e;
-        }
-    }
-
-    private static void addEntry(ZipOutputStream zip, Path world, Path path) throws IOException {
-        try (InputStream in = Files.newInputStream(path)) {
-            ZipEntry entry = new ZipEntry(world.relativize(path).toString().replace('\\', '/'));
-            entry.setLastModifiedTime(Files.getLastModifiedTime(path));
-            zip.putNextEntry(entry);
-            in.transferTo(zip);
-            zip.closeEntry();
-        } catch (NoSuchFileException e) {
-            // プレイヤーデータの一時ファイルは、一覧を取った後に消えることがある
-            if (!path.getFileName().toString().endsWith(".tmp")) throw e;
-        }
+        WorldArchive.write(partial, world, "", files);
     }
 
     /** 書き終えたファイルだけを一覧に出すため、最後に正式な名前へ変える */
@@ -272,10 +245,6 @@ public class WorldBackupService {
         } catch (ZipException e) {
             throw new WorldTaskException(WorldErrorCode.BROKEN_BACKUP, "バックアップを読み込めません: " + e.getMessage());
         }
-    }
-
-    private static long totalSize(List<Path> files) {
-        return files.stream().mapToLong(path -> path.toFile().length()).sum();
     }
 
     /** 誰も遊んでいない日に、同じ内容で古い世代を押し出さないようにする */

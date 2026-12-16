@@ -231,7 +231,6 @@ export default {
     server: {
         tabs: {
             label: "サーバー管理の項目",
-            console: "コンソール",
             world: "ワールド",
             datapacks: "データパック",
             backups: "バックアップ",
@@ -517,6 +516,15 @@ export default {
         reconnect: "再接続",
         placeholder: "コマンドを入力...",
         send: "送信",
+    },
+    worldDownload: {
+        title: "ワールドのダウンロード",
+        description: "現在のワールドのディメンションを選んで、ZIP でダウンロードします。プレイヤーのデータとデータパックは含まれません。",
+        download: "ダウンロード",
+        preparing: "サーバーで ZIP を作成しています。完成すると、ダウンロードが自動で始まります。",
+        ready: "ダウンロードを開始しました",
+        empty: "ディメンションが見つかりません",
+        partialNote: "一部のディメンションだけを選んでいます。この ZIP でワールド全体の上書きを行うと、選んでいないディメンションはサーバーから失われます。",
     },
     datapacks: {
         title: "データパック",

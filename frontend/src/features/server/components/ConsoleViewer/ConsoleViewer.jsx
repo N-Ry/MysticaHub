@@ -6,7 +6,7 @@ import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
 
-export default function ConsoleViewer({ status, isVisible }) {
+export default function ConsoleViewer({ status }) {
     const {t} = useI18n();
     const {showSuccess} = useSuccess();
     const {showError} = useError();
@@ -100,10 +100,10 @@ export default function ConsoleViewer({ status, isVisible }) {
     }, []);
 
     useEffect(() => {
-        // ページ全体は動かさず、ログの中だけを一番下へ送る。隠れている間は動かせないので、開いたときにも行う
+        // ページ全体は動かさず、ログの中だけを一番下へ送る
         const area = logAreaRef.current;
-        if (area && isVisible) area.scrollTop = area.scrollHeight;
-    }, [logs, isVisible]);
+        if (area) area.scrollTop = area.scrollHeight;
+    }, [logs]);
 
     return (
         <div className={styles.consoleContainer}>

@@ -7,15 +7,19 @@ import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.zip.CRC32;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
-/** ワールドの ZIP の読み取り。壊れている、または不正な内容の場合は ZipException になる */
+/** ワールドの ZIP の読み書き。読み取るものが壊れている、または不正な内容の場合は ZipException になる */
 public final class WorldArchive {
     private WorldArchive() {}
 
@@ -25,6 +29,34 @@ public final class WorldArchive {
         } catch (ZipException e) {
             // Windows で圧縮すると、日本語のファイル名が MS932 になることがある
             return new ZipFile(file.toFile(), Charset.forName("MS932"));
+        }
+    }
+
+    /** @param prefix ZIP の中で、world からの相対パスの前に付けるもの */
+    static void write(Path target, Path world, String prefix, List<Path> files) throws IOException {
+        WorldTaskRunner.requireSpace(target.getParent(), files.stream().mapToLong(file -> file.toFile().length()).sum());
+
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(target))) {
+            zip.setLevel(Deflater.BEST_SPEED); // 地形は圧縮済みで、上げても小さくならない
+            for (Path file : files) {
+                addEntry(zip, prefix + world.relativize(file).toString().replace('\\', '/'), file);
+            }
+        } catch (IOException e) {
+            Files.deleteIfExists(target);
+            throw e;
+        }
+    }
+
+    private static void addEntry(ZipOutputStream zip, String name, Path file) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            ZipEntry entry = new ZipEntry(name);
+            entry.setLastModifiedTime(Files.getLastModifiedTime(file));
+            zip.putNextEntry(entry);
+            in.transferTo(zip);
+            zip.closeEntry();
+        } catch (NoSuchFileException e) {
+            // プレイヤーデータの一時ファイルは、一覧を取った後に消えることがある
+            if (!file.getFileName().toString().endsWith(".tmp")) throw e;
         }
     }
 

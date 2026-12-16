@@ -57,7 +57,7 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.POST, "/api/server/overrides/*/review", "/api/server/overrides/*/apply").hasRole("ADMIN")
 
                                 // Moderator以上
-                                .requestMatchers(HttpMethod.POST, "/api/server/backups").hasRole("MODERATOR")
+                                .requestMatchers(HttpMethod.POST, "/api/server/backups", "/api/server/exports").hasRole("MODERATOR")
                                 .requestMatchers(HttpMethod.POST, "/api/server/changes/*/review", "/api/server/changes/*/check").hasRole("MODERATOR")
                                 .requestMatchers(
                                         "/api/server/start",
@@ -65,6 +65,7 @@ public class SecurityConfig {
                                         "/api/server/command",
                                         "/api/server/backups/*/file",
                                         "/api/server/datapacks/*/file",
+                                        "/api/server/exports/*/file",
                                         "/api/server/files/content",
                                         "/api/server/files/download",
                                         "/api/server/files/upload"

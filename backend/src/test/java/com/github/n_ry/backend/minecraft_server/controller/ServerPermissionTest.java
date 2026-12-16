@@ -7,6 +7,7 @@ import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
 import com.github.n_ry.backend.minecraft_server.service.DatapackService;
 import com.github.n_ry.backend.minecraft_server.service.MinecraftFileService;
 import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
+import com.github.n_ry.backend.minecraft_server.service.WorldExportService;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
 import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,7 +39,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class})
+@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class, WorldExportController.class})
 @Import({SecurityConfig.class, RoleChecker.class})
 class ServerPermissionTest {
     private static final String BACKUP = "/api/server/backups/20260101T000000000Z_MANUAL.zip";
@@ -48,6 +50,8 @@ class ServerPermissionTest {
     private WorldBackupService backupService;
     @MockitoBean
     private WorldTaskRunner taskRunner;
+    @MockitoBean
+    private WorldExportService exportService;
     @MockitoBean
     private DatapackService datapackService;
     @MockitoBean
@@ -80,6 +84,25 @@ class ServerPermissionTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", "attachment; filename=\"" + zip.getFileName() + "\""))
                 .andExpect(content().string("backup"));
+    }
+
+    @Test
+    void onlyModeratorsExportWorld(@TempDir Path temp) throws Exception {
+        UUID id = UUID.randomUUID();
+        String exports = "/api/server/exports";
+        when(exportService.start(any())).thenReturn(id);
+        when(exportService.getFile(id)).thenReturn(Files.writeString(temp.resolve("a.zip"), "world"));
+        when(exportService.fileName()).thenReturn("world.zip");
+
+        mvc.perform(get(exports).with(role("GUEST"))).andExpect(jsonPath("$.canDownload").value(false));
+        for (String role : List.of("GUEST", "MODERATOR")) {
+            boolean isAllowed = role.equals("MODERATOR");
+            mvc.perform(post(exports).with(role(role))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"dimensions\":[\"minecraft:overworld\"]}"))
+                    .andExpect(status().is(isAllowed ? 202 : 403));
+            mvc.perform(get(exports + "/" + id + "/file").with(role(role)))
+                    .andExpect(status().is(isAllowed ? 200 : 403));
+        }
     }
 
     @Test

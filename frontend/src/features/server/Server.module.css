@@ -1,7 +1,30 @@
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 20px;
+}
+
+/* 右側をスクロールしても残す。高さは Topbar・余白・PageHeader の分を差し引く */
+.side {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: calc(100vh - var(--topbar-height) - 210px);
+    min-height: 480px;
+}
+
+.console {
+    flex: 1;
+    min-height: 0;
+}
+
 .tabs {
     display: flex;
     gap: 4px;
-    margin: 20px 0;
+    margin-bottom: 20px;
     overflow-x: auto;
     border-bottom: 1px solid var(--border);
 }
@@ -31,12 +54,29 @@
     gap: 20px;
 }
 
-/* コンソールとファイルマネージャーは、画面の高さに合わせて広げる */
+/* 左側と下端をそろえる（タブの分を差し引く） */
 .tall {
-    height: calc(100vh - var(--topbar-height) - 120px);
-    min-height: 480px;
+    height: calc(100vh - var(--topbar-height) - 273px);
+    min-height: 417px;
 }
 
 .fileManagerBody {
     overflow-y: auto;
+}
+
+@media (max-width: 1100px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .side {
+        position: static;
+        height: auto;
+        min-height: 0;
+    }
+
+    .console {
+        flex: none;
+        height: 320px;
+    }
 }
