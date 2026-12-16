@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 import Page from "../../components/layouts/Page/Page.jsx";
+import {Button} from "../../components/common/Buttons/Buttons.jsx";
 import Card from "../../components/common/Card/Card.jsx";
 import ServerControls from "./components/ServerControls/ServerControls.jsx";
 import ConsoleViewer from "./components/ConsoleViewer/ConsoleViewer.jsx";
@@ -10,6 +11,7 @@ import OverridePanel from "./components/OverridePanel/OverridePanel.jsx";
 import BackupPanel from "./components/BackupPanel/BackupPanel.jsx";
 import DatapackPanel from "./components/DatapackPanel/DatapackPanel.jsx";
 import FileManager from "./components/FileManager/FileManager.jsx";
+import WorldMapModal from "./components/WorldMapModal/WorldMapModal.jsx";
 import styles from "./Server.module.css";
 import {useI18n} from "../../i18n/index.js";
 
@@ -25,6 +27,7 @@ export default function Server() {
     const [searchParams] = useSearchParams();
     const [serverStatus, setServerStatus] = useState("CHECKING"); // ONLINE, OFFLINE, STARTING, STOPPING, CHECKING
     const [operation, setOperation] = useState("NONE"); // ワールドを扱う処理（BACKUP, MERGE など）。無ければ NONE
+    const [isMapOpen, setIsMapOpen] = useState(false);
 
     // 再読み込みや共有で同じ画面を開けるよう、タブは URL に持つ
     const requestedTab = searchParams.get("tab");
@@ -38,6 +41,12 @@ export default function Server() {
             title={t("server.title")}
             heading={t("server.heading")}
             subtitle={t("server.subtitle")}
+            actions={
+                <Button variant="secondary" onClick={() => setIsMapOpen(true)}>
+                    <i className="bi bi-map"></i>
+                    {t("server.map.open")}
+                </Button>
+            }
         >
             <div className={styles.layout}>
                 {/* 操作とコンソールは、どのタブを開いていても見えるようにする */}
@@ -91,6 +100,8 @@ export default function Server() {
                     </section>
                 </div>
             </div>
+
+            {isMapOpen && <WorldMapModal serverStatus={serverStatus} onClose={() => setIsMapOpen(false)}/>}
         </Page>
     );
 }
