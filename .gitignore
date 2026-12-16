@@ -44,3 +44,7 @@ minecraft-changes/
 # Temporary files
 *.tmp
 *.temp
+
+# Claude Code (personal settings)
+.claude/settings.local.json
+CLAUDE.local.md
