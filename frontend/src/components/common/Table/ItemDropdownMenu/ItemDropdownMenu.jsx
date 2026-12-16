@@ -2,11 +2,12 @@ import styles from "./ItemDropdownMenu.module.css"
 import {Dropdown} from "react-bootstrap";
 import React from "react";
 
-export default function ItemDropdownMenu({children, id}) {
+export default function ItemDropdownMenu({children, id, label}) {
     const CustomToggle = React.forwardRef(({ children, onClick }, ref) => (
         <button
             ref={ref}
             type="button"
+            aria-label={label}
             className="btn btn-link text-secondary p-1 text-decoration-none"
             onClick={(e) => {
                 e.preventDefault();

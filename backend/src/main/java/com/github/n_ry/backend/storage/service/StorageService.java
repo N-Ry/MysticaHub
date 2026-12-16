@@ -51,9 +51,11 @@ public class StorageService {
             FileMetadataDto metadata,
             SecurityUser currentUser
     ) throws IOException {
-        DiscordUploadResponse response = discordService.upload(file);
+        // 見つからない場合に Discord へファイルだけが残らないよう、送る前に確かめる
+        Project project = metadata.projectId() == null ? null : projectRepository.findById(metadata.projectId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
 
-        Project project = null;
+        DiscordUploadResponse response = discordService.upload(file);
 
         FileMetadata fileMetadata =  FileMetadata.builder()
                 .name(metadata.name())

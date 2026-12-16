@@ -21,6 +21,7 @@ const NAV_SECTIONS = [
     {
         labelKey: "nav.features",
         items: [
+            {to: "/projects", icon: "bi-kanban", labelKey: "nav.projects"},
             {to: "/server", icon: "bi-hdd-stack", labelKey: "nav.server"},
             {to: "/#", icon: "bi-database", labelKey: "nav.database"},
         ],

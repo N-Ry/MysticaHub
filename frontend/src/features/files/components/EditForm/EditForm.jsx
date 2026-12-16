@@ -48,6 +48,12 @@ export default function EditForm({children, file, value, onPropertyChange}) {
         changeProperty("version", Number(majorVersion * 1000) + Number(event.target.value));
     };
 
+    const handleProjectSelect = (selected) => {
+        setProject(selected);
+
+        changeProperty("projectId", selected.id);
+    };
+
     const handleTagChange = (newValue) => {
         changeProperty("tags", newValue || []);
     };
@@ -164,7 +170,7 @@ export default function EditForm({children, file, value, onPropertyChange}) {
                     </div>
 
                     <SelectProjectField
-                        onSelect={setProject}
+                        onSelect={handleProjectSelect}
                         value={project.name}
                     >
                         {t("files.field.project")}

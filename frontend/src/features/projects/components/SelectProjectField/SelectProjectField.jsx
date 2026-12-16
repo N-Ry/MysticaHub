@@ -53,11 +53,12 @@ export default function SelectProjectField({children, onSelect, value}) {
                     </div>
                 </div>
             </div>
-            <SelectModal
-                isOpen={isProjectModalOpen}
-                onClose={() => setIsProjectModalOpen(false)}
-                onSelect={handleProjectSelect}
-            />
+            {isProjectModalOpen && (
+                <SelectModal
+                    onClose={() => setIsProjectModalOpen(false)}
+                    onSelect={handleProjectSelect}
+                />
+            )}
         </>
     )
 }

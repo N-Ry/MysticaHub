@@ -5,6 +5,7 @@ import com.github.n_ry.backend.user.model.User;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -15,6 +16,11 @@ import java.util.List;
 public interface FileMetadataRepository extends JpaRepository<FileMetadata, Long>, JpaSpecificationExecutor<FileMetadata> {
     @Query("select count(f) from FileMetadata f where f.user.id = :userId and f.isPublic = true")
     long countPublicByUser(@Param("userId") Long userId);
+
+    /** プロジェクトを削除する前に、紐づけだけを外す */
+    @Modifying
+    @Query("update FileMetadata f set f.project = null where f.project.id = :projectId")
+    void detachFromProject(@Param("projectId") Long projectId);
 
     // 検索サジェスト用：プレフィックスで前方一致検索（重複排除、大文字小文字区別なし）
     // 閲覧できないファイルの名前は含めない（条件は FileAccessPolicy.canView と同じ）
