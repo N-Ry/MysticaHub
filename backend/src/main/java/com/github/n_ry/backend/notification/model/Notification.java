@@ -34,7 +34,7 @@ public class Notification {
     @Column(nullable = false)
     private Long targetId;
 
-    /** 対象がプロジェクトのタスクのときだけ入る。画面で対象を開くのに使う */
+    /** 対象がプロジェクトかそのタスクのときだけ入る。画面で対象を開くのに使う */
     private Long projectId;
 
     @Column(nullable = false)

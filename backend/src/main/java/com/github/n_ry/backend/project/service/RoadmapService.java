@@ -13,6 +13,8 @@ import com.github.n_ry.backend.project.model.RoadmapEdge;
 import com.github.n_ry.backend.project.model.RoadmapNode;
 import com.github.n_ry.backend.project.model.RoadmapNode.Status;
 import com.github.n_ry.backend.project.model.RoadmapNode.Type;
+import com.github.n_ry.backend.project.model.RoadmapFileType;
+import com.github.n_ry.backend.project.model.RoadmapScriptInput;
 import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
@@ -50,11 +52,14 @@ public class RoadmapService {
             String title, int version, Project project, Instant startedAt
     ) {}
 
+    private record InputFiles(RoadmapScriptInput input, List<Long> fileIds) {}
+
     private final ProjectRepository projects;
     private final ProjectMemberRepository members;
     private final RoadmapNodeRepository nodes;
     private final RoadmapEdgeRepository edges;
     private final RoadmapAssigneeRepository assignees;
+    private final RoadmapScriptInputs scriptInputs;
     private final RoadmapDeliverables deliverables;
     private final RoadmapNotifier notifier;
     private final ProjectAccessPolicy policy;
@@ -65,6 +70,7 @@ public class RoadmapService {
             RoadmapNodeRepository nodes,
             RoadmapEdgeRepository edges,
             RoadmapAssigneeRepository assignees,
+            RoadmapScriptInputs scriptInputs,
             RoadmapDeliverables deliverables,
             RoadmapNotifier notifier,
             ProjectAccessPolicy policy
@@ -74,6 +80,7 @@ public class RoadmapService {
         this.nodes = nodes;
         this.edges = edges;
         this.assignees = assignees;
+        this.scriptInputs = scriptInputs;
         this.deliverables = deliverables;
         this.notifier = notifier;
         this.policy = policy;
@@ -99,8 +106,9 @@ public class RoadmapService {
         node.setY(request.position().y());
         apply(request, node);
         nodes.save(node);
-        assign(node, request.assigneeIds(), List.of(), project, current);
-        return toResponse(project, current, user);
+        scriptInputs.update(node, request.inputs());
+        assign(node, request.assigneeIds(), List.of(), project, current, user);
+        return finish(project, current, user);
     }
 
     @Transactional
@@ -114,12 +122,13 @@ public class RoadmapService {
         }
 
         apply(request, node);
+        scriptInputs.update(node, request.inputs());
         node.setVersion(node.getVersion() + 1);
         List<RoadmapAssignee> assigned = assignees.findByProject(projectId).stream()
                 .filter(assignee -> assignee.getNode().getId().equals(nodeId))
                 .toList();
-        assign(node, request.assigneeIds(), assigned, project, current);
-        return toResponse(project, current, user);
+        assign(node, request.assigneeIds(), assigned, project, current, user);
+        return finish(project, current, user);
     }
 
     @Transactional
@@ -134,10 +143,14 @@ public class RoadmapService {
         assignees.deleteAll(assignees.findByProject(projectId).stream()
                 .filter(assignee -> assignee.getNode().getId().equals(nodeId))
                 .toList());
+        scriptInputs.removeAll(node);
         deliverables.removeAll(node);
         nodes.delete(node);
+        if (nodeId.equals(project.getCompletionNodeId())) {
+            project.clearCompletionNode();
+        }
         notifier.handled(node);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     /** 動かしている間に削除された項目は無視する */
@@ -175,7 +188,7 @@ public class RoadmapService {
         }
 
         node.changeStatus(status);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     // ===== 成果物と承認 =====
@@ -197,7 +210,7 @@ public class RoadmapService {
         });
     }
 
-    /** 確認する人が開けるよう、成果物はすべて公開され、必須のタグが付いている必要がある */
+    /** 確認する人が開けるよう、成果物はすべて公開され、タグと拡張子の条件を満たす必要がある */
     @Transactional
     public RoadmapResponse submit(Long projectId, Long nodeId, SecurityUser user) {
         return changeWork(projectId, nodeId, user, node -> {
@@ -233,7 +246,7 @@ public class RoadmapService {
             node.sendBack(user.getUser(), request.comment().strip());
         }
         notifier.reviewed(node, submitter, user.getUser());
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     @Transactional
@@ -244,7 +257,7 @@ public class RoadmapService {
         requireState(node.type() == Type.TASK && node.isDone());
 
         node.reopen();
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     /** 担当者もできる、タスクの変更 */
@@ -256,7 +269,7 @@ public class RoadmapService {
         requireValid(node.type() == Type.TASK);
 
         change.accept(node);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     /** 確認している間に中身が変わらないよう、提出してからは成果物や状態を変えられない */
@@ -274,17 +287,19 @@ public class RoadmapService {
         RoadmapNode node = findNode(projectId, nodeId);
         requireValid(node.type() == Type.SCRIPT);
 
-        RoadmapGraph graph = new RoadmapGraph(nodes.findByProject(projectId), edges.findByProject(projectId));
-        List<Long> inputIds = findInputIds(node, graph, deliverables.findByNode(projectId, user));
-        requireState(canRun(node, graph, inputIds));
+        List<RoadmapEdge> currentEdges = edges.findByProject(projectId);
+        Map<Long, List<InputFiles>> inputsByNode = findInputFiles(
+                scriptInputs.findByNode(projectId), currentEdges, deliverables.findByNode(projectId, user));
+        RoadmapGraph graph = new RoadmapGraph(nodes.findByProject(projectId), currentEdges, findUnfilled(inputsByNode));
+        List<InputFiles> inputFiles = inputsByNode.getOrDefault(nodeId, List.of());
+        requireState(canRun(node, graph, inputFiles));
 
-        List<RoadmapScript.Input> inputs = deliverables.findFilesInOrder(inputIds).stream()
-                .map(file -> new RoadmapScript.Input(
-                        file.getName(), file.getVersion(),
-                        file.getUser() == null ? null : file.getUser().getDisplayName(),
-                        file.getTags() == null ? List.of() : List.copyOf(file.getTags())))
+        List<RoadmapScript.Input> inputs = inputFiles.stream()
+                .map(input -> new RoadmapScript.Input(
+                        input.input().getName(),
+                        deliverables.findFilesInOrder(input.fileIds()).stream().map(RoadmapService::toScriptFile).toList()))
                 .toList();
-        node.startRun(user.getUser(), inputIds);
+        node.startRun(user.getUser(), toFileIds(inputFiles));
         return new ScriptJob(
                 RoadmapScript.valueOf(node.getScript()), inputs,
                 node.getTitle(), deliverables.nextVersion(node), project, node.getRanAt());
@@ -314,60 +329,136 @@ public class RoadmapService {
         requireState(node.status() == Status.IN_PROGRESS && job.startedAt().equals(node.getRanAt()));
 
         change.accept(node);
-        return toResponse(project, members.findByProject(projectId), user);
+        return finish(project, members.findByProject(projectId), user);
     }
 
-    private static List<Long> findInputIds(
-            RoadmapNode node, RoadmapGraph graph, Map<Long, List<RoadmapResponse.Deliverable>> deliverablesByNode
+    private static RoadmapScript.File toScriptFile(FileMetadata file) {
+        return new RoadmapScript.File(
+                file.getName(), file.getVersion(),
+                file.getUser() == null ? null : file.getUser().getDisplayName(),
+                file.getTags() == null ? List.of() : List.copyOf(file.getTags()));
+    }
+
+    /** 線は、つなぐ項目の条件が入力の条件に合う場合だけ引ける。項目の条件を満たすファイルなら、入力にも使える */
+    private static Map<Long, List<InputFiles>> findInputFiles(
+            Map<Long, List<RoadmapScriptInput>> inputsByNode, List<RoadmapEdge> edges,
+            Map<Long, List<RoadmapResponse.Deliverable>> deliverablesByNode
     ) {
-        return graph.predecessorsOf(node.getId()).stream()
-                .sorted()
-                .flatMap(id -> deliverablesByNode.getOrDefault(id, List.of()).stream())
-                .filter(deliverable -> deliverable.state() == RoadmapResponse.FileState.PUBLIC)
-                .map(RoadmapResponse.Deliverable::fileId)
-                .distinct()
+        return inputsByNode.entrySet().stream().collect(Collectors.toMap(
+                Map.Entry::getKey, entry -> findInputFiles(entry.getValue(), edges, deliverablesByNode)));
+    }
+
+    private static Set<Long> findUnfilled(Map<Long, List<InputFiles>> inputsByNode) {
+        return inputsByNode.entrySet().stream()
+                .filter(entry -> !entry.getValue().stream()
+                        .allMatch(input -> input.input().isFilledBy(input.fileIds().size())))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
+    }
+
+    private static List<InputFiles> findInputFiles(
+            List<RoadmapScriptInput> inputs, List<RoadmapEdge> edges,
+            Map<Long, List<RoadmapResponse.Deliverable>> deliverablesByNode
+    ) {
+        return inputs.stream()
+                .map(input -> new InputFiles(input, edges.stream()
+                        .filter(edge -> isConnectedTo(edge, input))
+                        .map(edge -> edge.getSource().getId())
+                        .sorted()
+                        .flatMap(id -> deliverablesByNode.getOrDefault(id, List.of()).stream())
+                        .filter(RoadmapResponse.Deliverable::usable)
+                        .map(RoadmapResponse.Deliverable::fileId)
+                        .distinct()
+                        .toList()))
                 .toList();
     }
 
-    private static boolean canRun(RoadmapNode node, RoadmapGraph graph, List<Long> inputIds) {
+    private static boolean isConnectedTo(RoadmapEdge edge, RoadmapScriptInput input) {
+        return edge.getInput() != null && edge.getInput().getId().equals(input.getId());
+    }
+
+    private static List<Long> toFileIds(List<InputFiles> inputs) {
+        return inputs.stream().flatMap(input -> input.fileIds().stream()).distinct().toList();
+    }
+
+    private static boolean canRun(RoadmapNode node, RoadmapGraph graph, List<InputFiles> inputs) {
         boolean running = node.status() == Status.IN_PROGRESS
                 && node.getRanAt().isAfter(Instant.now().minus(SCRIPT_TIMEOUT));
-        return !running && !inputIds.isEmpty() && graph.arePredecessorsDone(node.getId());
+        return !running && !inputs.isEmpty() && graph.isFilled(node.getId()) && graph.arePredecessorsDone(node.getId());
     }
 
     private static RoadmapResponse.Script toScript(
-            RoadmapNode node, RoadmapGraph graph, List<Long> inputIds, boolean canEdit
+            RoadmapNode node, RoadmapGraph graph, List<InputFiles> inputs, boolean canEdit
     ) {
         boolean changed = node.getRunInputIds() != null
-                && !Set.copyOf(node.getRunInputIds()).equals(Set.copyOf(inputIds));
+                && !Set.copyOf(node.getRunInputIds()).equals(Set.copyOf(toFileIds(inputs)));
         return new RoadmapResponse.Script(
                 RoadmapScript.valueOf(node.getScript()),
-                inputIds,
-                canEdit && canRun(node, graph, inputIds),
+                canEdit && canRun(node, graph, inputs),
                 node.isDone() && changed,
                 Boolean.TRUE.equals(node.getRunFailed()),
                 toPerson(node.getRanBy()),
                 node.getRanAt());
     }
 
+    private static RoadmapResponse.Input toInput(InputFiles files) {
+        RoadmapScriptInput input = files.input();
+        return new RoadmapResponse.Input(
+                input.getId(), input.getName(), input.getTags(), input.getExtensions(),
+                input.getFileCount(), files.fileIds());
+    }
+
     // ===== 順番 =====
 
+    /**
+     * 1 つの項目は、同じ target の 1 つの入力にだけつなげる。別の入力につなぐと、そちらへ移す。
+     *
+     * @param inputId target に入力があるときだけ必要
+     */
     @Transactional
-    public RoadmapResponse addEdge(Long projectId, Long sourceId, Long targetId, SecurityUser user) {
+    public RoadmapResponse addEdge(
+            Long projectId, Long sourceId, Long targetId, Long inputId, SecurityUser user
+    ) {
         Project project = findForUpdate(projectId);
         List<ProjectMember> current = requireEditor(project, user);
         requireValid(sourceId != null && targetId != null);
         RoadmapNode source = findNode(projectId, sourceId);
         RoadmapNode target = findNode(projectId, targetId);
 
-        RoadmapGraph graph = new RoadmapGraph(nodes.findByProject(projectId), edges.findByProject(projectId));
-        if (graph.wouldLoop(sourceId, targetId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        requireValid(inputId == null
+                ? target.type() != Type.SCRIPT
+                : target.type() == Type.SCRIPT || target.type() == Type.MILESTONE);
+        // 画面を開いた後に、マイルストーンに入力が設定されていた
+        requireState(inputId != null || !scriptInputs.findByNode(projectId).containsKey(targetId));
+
+        // 完了の項目の後には、何も続けられない
+        requireState(!sourceId.equals(project.getCompletionNodeId()));
+
+        List<RoadmapEdge> currentEdges = edges.findByProject(projectId);
+        requireState(!new RoadmapGraph(nodes.findByProject(projectId), currentEdges, Set.of())
+                .wouldLoop(sourceId, targetId));
+        RoadmapScriptInput input = inputId == null ? null : findInput(projectId, targetId, inputId);
+        if (input != null) {
+            long others = currentEdges.stream()
+                    .filter(edge -> isConnectedTo(edge, input) && !edge.getSource().getId().equals(sourceId))
+                    .count();
+            requireState(input.accepts(RoadmapDeliverables.fileTypeOf(source)) && input.hasRoomFor(others + 1));
         }
-        if (!graph.hasEdge(sourceId, targetId)) {
-            edges.save(new RoadmapEdge(source, target));
-        }
-        return toResponse(project, current, user);
+
+        currentEdges.stream()
+                .filter(edge -> edge.getSource().getId().equals(sourceId) && edge.getTarget().getId().equals(targetId))
+                .findFirst()
+                .ifPresentOrElse(
+                        edge -> edge.setInput(input),
+                        () -> edges.save(new RoadmapEdge(source, target, input)));
+        return finish(project, current, user);
+    }
+
+    private RoadmapScriptInput findInput(Long projectId, Long nodeId, Long inputId) {
+        return scriptInputs.findByNode(projectId).getOrDefault(nodeId, List.of()).stream()
+                .filter(input -> input.getId().equals(inputId))
+                .findFirst()
+                .orElseThrow(RoadmapService::notFound);
     }
 
     /** 先にほかの人が外していても、結果は同じため成功とする */
@@ -380,7 +471,45 @@ public class RoadmapService {
                 .filter(edge -> edge.getId().equals(edgeId))
                 .findFirst()
                 .ifPresent(edges::delete);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
+    }
+
+    // ===== プロジェクトの完了 =====
+
+    /**
+     * 完了すると、プロジェクトも完了になる項目を決める。後には何も続けられないため、次の項目への線は外す。
+     *
+     * @param nodeId 決めていない状態に戻すなら null。プロジェクトの状態は変えない
+     */
+    @Transactional
+    public RoadmapResponse setCompletionNode(Long projectId, Long nodeId, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+
+        if (nodeId == null) {
+            project.clearCompletionNode();
+        } else {
+            project.setCompletionNodeId(findNode(projectId, nodeId).getId());
+            edges.deleteAll(edges.findByProject(projectId).stream()
+                    .filter(edge -> edge.getSource().getId().equals(nodeId))
+                    .toList());
+        }
+        return finish(project, current, user);
+    }
+
+    /** 変更した後に呼ぶ。マイルストーンの達成は保存していないため、完了の項目が終わったかを毎回確かめる */
+    private RoadmapResponse finish(Project project, List<ProjectMember> members, SecurityUser user) {
+        Long completionNodeId = project.getCompletionNodeId();
+        if (completionNodeId != null) {
+            List<RoadmapEdge> currentEdges = edges.findByProject(project.getId());
+            Map<Long, List<InputFiles>> inputsByNode = findInputFiles(
+                    scriptInputs.findByNode(project.getId()), currentEdges,
+                    deliverables.findByNode(project.getId(), user));
+            project.updateCompletion(new RoadmapGraph(
+                    nodes.findByProject(project.getId()), currentEdges, findUnfilled(inputsByNode)
+            ).isDone(completionNodeId));
+        }
+        return toResponse(project, members, user);
     }
 
     private RoadmapResponse toResponse(Project project, List<ProjectMember> members, SecurityUser user) {
@@ -390,7 +519,9 @@ public class RoadmapService {
                 .collect(Collectors.groupingBy(assignee -> assignee.getNode().getId()));
         Map<Long, List<RoadmapResponse.Deliverable>> deliverablesByNode =
                 deliverables.findByNode(project.getId(), user);
-        RoadmapGraph graph = new RoadmapGraph(currentNodes, currentEdges);
+        Map<Long, List<InputFiles>> inputsByNode =
+                findInputFiles(scriptInputs.findByNode(project.getId()), currentEdges, deliverablesByNode);
+        RoadmapGraph graph = new RoadmapGraph(currentNodes, currentEdges, findUnfilled(inputsByNode));
         boolean canEdit = policy.canEdit(project, members, user);
 
         return new RoadmapResponse(
@@ -399,24 +530,26 @@ public class RoadmapService {
                                 node, graph,
                                 assigneesByNode.getOrDefault(node.getId(), List.of()),
                                 deliverablesByNode.getOrDefault(node.getId(), List.of()),
-                                node.type() == Type.SCRIPT
-                                        ? toScript(node, graph, findInputIds(node, graph, deliverablesByNode), canEdit)
-                                        : null,
+                                inputsByNode.getOrDefault(node.getId(), List.of()),
                                 canEdit, user))
                         .toList(),
                 currentEdges.stream()
                         .map(edge -> new RoadmapResponse.Edge(
-                                edge.getId(), edge.getSource().getId(), edge.getTarget().getId()))
+                                edge.getId(), edge.getSource().getId(), edge.getTarget().getId(),
+                                edge.getInput() == null ? null : edge.getInput().getId()))
                         .toList(),
+                project.getCompletionNodeId(),
+                project.getStatus(),
                 canEdit
         );
     }
 
     private static RoadmapResponse.Node toResponse(
             RoadmapNode node, RoadmapGraph graph, List<RoadmapAssignee> assigned,
-            List<RoadmapResponse.Deliverable> deliverables, RoadmapResponse.Script script,
+            List<RoadmapResponse.Deliverable> deliverables, List<InputFiles> inputs,
             boolean canEdit, SecurityUser user
     ) {
+        RoadmapFileType fileType = RoadmapDeliverables.fileTypeOf(node);
         boolean isSelfAssigned = assigned.stream().anyMatch(assignee -> isSelf(assignee, user));
 
         return new RoadmapResponse.Node(
@@ -434,8 +567,10 @@ public class RoadmapService {
                 graph.isWaiting(node.getId()),
                 canChangeStatus(node, canEdit, isSelfAssigned),
                 node.getRequiredTags(),
+                fileType == null ? List.of() : fileType.extensions(),
                 deliverables,
-                script,
+                inputs.stream().map(RoadmapService::toInput).toList(),
+                node.type() == Type.SCRIPT ? toScript(node, graph, inputs, canEdit) : null,
                 toPerson(node.getSubmittedBy()),
                 node.getSubmittedAt(),
                 toPerson(node.getReviewedBy()),
@@ -462,7 +597,7 @@ public class RoadmapService {
 
     private void assign(
             RoadmapNode node, List<Long> userIds, List<RoadmapAssignee> assigned,
-            Project project, List<ProjectMember> members
+            Project project, List<ProjectMember> members, SecurityUser user
     ) {
         Map<Long, User> participants = new HashMap<>();
         members.forEach(member -> participants.put(member.getUser().getId(), member.getUser()));
@@ -478,10 +613,9 @@ public class RoadmapService {
                 .filter(assignee -> !userIds.contains(assignee.getUser().getId()))
                 .toList());
         List<Long> currentIds = assigned.stream().map(assignee -> assignee.getUser().getId()).toList();
-        assignees.saveAll(userIds.stream()
-                .filter(id -> !currentIds.contains(id))
-                .map(id -> new RoadmapAssignee(node, participants.get(id)))
-                .toList());
+        List<User> added = userIds.stream().filter(id -> !currentIds.contains(id)).map(participants::get).toList();
+        assignees.saveAll(added.stream().map(person -> new RoadmapAssignee(node, person)).toList());
+        notifier.assigned(node, added, user.getUser());
     }
 
     private static void apply(RoadmapNodeRequest request, RoadmapNode node) {
@@ -490,7 +624,8 @@ public class RoadmapService {
         node.setTitle(request.title().strip());
         node.setDescription(description == null || description.isBlank() ? null : description.strip());
         node.setDueDate(request.dueDate());
-        node.setRequiredTags(request.requiredTags());
+        node.setRequiredTags(request.fileType().tags());
+        node.setAllowedExtensions(request.fileType().extensions());
         node.setScript(request.script() == null ? null : request.script().name());
     }
 

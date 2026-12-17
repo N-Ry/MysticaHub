@@ -80,6 +80,26 @@ public class UserService {
         return AdminUserResponse.from(find(id));
     }
 
+    /** 承認待ちのユーザーを却下する。アカウントは残るため、あとから取り消せる */
+    @Transactional
+    public AdminUserResponse reject(Long id) {
+        int updated = userRepository.reject(id);
+        User user = find(id);
+        if (updated == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "承認待ちのユーザーではありません");
+        }
+
+        events.publishEvent(new TargetHandledEvent(Target.USER, id));
+        return AdminUserResponse.from(user);
+    }
+
+    /** 却下を取り消し、承認待ちに戻す */
+    @Transactional
+    public AdminUserResponse restore(Long id) {
+        userRepository.restore(id);
+        return AdminUserResponse.from(find(id));
+    }
+
     @Transactional
     public AdminUserResponse lock(Long id, User operator) {
         // 管理者が一人もいなくなるのを防ぐ

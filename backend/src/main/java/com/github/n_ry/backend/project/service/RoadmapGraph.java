@@ -18,8 +18,11 @@ class RoadmapGraph {
     private final Map<Long, RoadmapNode> nodes = new HashMap<>();
     private final Map<Long, Set<Long>> predecessors = new HashMap<>();
     private final Map<Long, Boolean> milestones = new HashMap<>();
+    private final Set<Long> unfilled;
 
-    RoadmapGraph(Collection<RoadmapNode> nodes, Collection<RoadmapEdge> edges) {
+    /** @param unfilled ファイルの数が揃っていない入力がある項目の ID */
+    RoadmapGraph(Collection<RoadmapNode> nodes, Collection<RoadmapEdge> edges, Set<Long> unfilled) {
+        this.unfilled = unfilled;
         nodes.forEach(node -> this.nodes.put(node.getId(), node));
         edges.forEach(edge -> predecessors
                 .computeIfAbsent(edge.getTarget().getId(), id -> new HashSet<>())
@@ -36,10 +39,14 @@ class RoadmapGraph {
         // マイルストーンが続くと同じ項目を何度もたどるため、結果を覚えておく
         Boolean known = milestones.get(id);
         if (known == null) {
-            known = !predecessorsOf(id).isEmpty() && predecessorsOf(id).stream().allMatch(this::isDone);
+            known = isFilled(id) && !predecessorsOf(id).isEmpty() && predecessorsOf(id).stream().allMatch(this::isDone);
             milestones.put(id, known);
         }
         return known;
+    }
+
+    boolean isFilled(Long id) {
+        return !unfilled.contains(id);
     }
 
     boolean isWaiting(Long id) {
@@ -48,10 +55,6 @@ class RoadmapGraph {
 
     boolean arePredecessorsDone(Long id) {
         return predecessorsOf(id).stream().allMatch(this::isDone);
-    }
-
-    boolean hasEdge(Long sourceId, Long targetId) {
-        return predecessorsOf(targetId).contains(sourceId);
     }
 
     /** source から target への順番を加えると循環するか。source の前をさかのぼって target に着けば循環する */

@@ -1,8 +1,9 @@
-import {Link} from "react-router-dom";
 import {Button} from "../../../../../../components/common/Buttons/Buttons.jsx";
 import {useI18n} from "../../../../../../i18n/index.js";
+import {isFilled} from "../../../../../../utils/roadmap.js";
 import Deliverables from "../Deliverables/Deliverables.jsx";
 import actionStyles from "../TaskActions/TaskActions.module.css";
+import NodeInputs from "../NodeInputs/NodeInputs.jsx";
 import detailStyles from "../NodeDetails/NodeDetails.module.css";
 import styles from "./ScriptDetails.module.css";
 
@@ -12,16 +13,12 @@ export default function ScriptDetails({node, roadmap, isSubmitting, onRun}) {
     const {script, status} = node;
     const hasOutput = node.deliverables.length > 0;
 
-    // 入力は前の項目の成果物なので、名前はすでに届いている
-    const files = new Map(
-        roadmap.nodes.flatMap(({deliverables}) => deliverables).map((file) => [file.fileId, file]));
-    const inputs = script.inputIds.map((id) => files.get(id));
-
     const getNote = () => {
         if (script.canRun) return null;
         if (status === "IN_PROGRESS") return t("roadmap.scriptRunning");
         if (!roadmap.canEdit) return null;
-        return t(inputs.length === 0 ? "roadmap.scriptNeedsInput" : "roadmap.scriptNeedsDone");
+        if (node.inputs.length === 0) return t("roadmap.scriptNeedsInputs");
+        return t(isFilled(node) ? "roadmap.scriptNeedsDone" : "roadmap.scriptNeedsFiles");
     };
     const note = getNote();
 
@@ -55,14 +52,10 @@ export default function ScriptDetails({node, roadmap, isSubmitting, onRun}) {
                     </dd>
                 </div>
                 <div>
-                    <dt>{t("roadmap.scriptInputs")}</dt>
+                    <dt>{t("roadmap.inputs")}</dt>
                     <dd>
-                        {inputs.length === 0 && t("roadmap.noScriptInputs")}
-                        <ul className={styles.inputs}>
-                            {inputs.map(({fileId, name}) => (
-                                <li key={fileId}><Link to={`/files/${fileId}`}>{name}</Link></li>
-                            ))}
-                        </ul>
+                        {node.inputs.length === 0 && t("roadmap.noScriptInputs")}
+                        <NodeInputs node={node} roadmap={roadmap}/>
                     </dd>
                 </div>
                 <div>

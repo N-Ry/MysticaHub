@@ -1,0 +1,83 @@
+.inputs {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.inputs legend {
+    float: none;
+    margin: 0 0 4px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.input {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.row,
+.count {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.row label {
+    flex: 1;
+}
+
+.count {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.count input[type="number"] {
+    width: 120px;
+}
+
+.count input:disabled {
+    opacity: 0.5;
+}
+
+.any {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    color: var(--text);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.any input {
+    accent-color: var(--primary);
+}
+
+.remove {
+    padding: 10px;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.remove:hover {
+    color: var(--destructive);
+    background: var(--background-hover);
+}

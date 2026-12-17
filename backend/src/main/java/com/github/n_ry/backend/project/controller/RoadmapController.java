@@ -30,7 +30,11 @@ public class RoadmapController {
 
     public record DeliverableRequest(Long fileId) {}
 
-    public record EdgeRequest(Long sourceId, Long targetId) {}
+    /** @param inputId target に入力があるときだけ必要 */
+    public record EdgeRequest(Long sourceId, Long targetId, Long inputId) {}
+
+    /** @param nodeId 決めていない状態に戻すなら null */
+    public record CompletionRequest(Long nodeId) {}
 
     private final RoadmapService service;
     private final RoadmapScriptRunner scriptRunner;
@@ -150,13 +154,22 @@ public class RoadmapController {
         return scriptRunner.run(projectId, nodeId, user);
     }
 
+    @PutMapping("/completion")
+    public RoadmapResponse setCompletionNode(
+            @PathVariable Long projectId,
+            @RequestBody CompletionRequest request,
+            @AuthenticationPrincipal SecurityUser user
+    ) {
+        return service.setCompletionNode(projectId, request.nodeId(), user);
+    }
+
     @PostMapping("/edges")
     public RoadmapResponse addEdge(
             @PathVariable Long projectId,
             @RequestBody EdgeRequest request,
             @AuthenticationPrincipal SecurityUser user
     ) {
-        return service.addEdge(projectId, request.sourceId(), request.targetId(), user);
+        return service.addEdge(projectId, request.sourceId(), request.targetId(), request.inputId(), user);
     }
 
     @DeleteMapping("/edges/{edgeId}")

@@ -10,25 +10,39 @@ import java.util.stream.Collectors;
  */
 public enum RoadmapScript {
     /** 仮の加工。本番の加工を用意するまで、実行から出力までの流れを確かめるために使う */
-    FILE_LIST {
+    FILE_LIST("txt") {
         @Override
         public Output run(List<Input> inputs) {
             String text = inputs.stream()
-                    .map(input -> String.join("\t",
+                    .flatMap(input -> input.files().stream().map(file -> String.join("\t",
                             input.name(),
-                            input.version() == null ? "" : "%d.%d".formatted(input.version() / 1000, input.version() % 1000),
-                            input.uploader() == null ? "" : input.uploader(),
-                            String.join(",", input.tags())))
-                    .collect(Collectors.joining("\n", "file\tversion\tuploader\ttags\n", "\n"));
-            return new Output("txt", "text/plain", text.getBytes(StandardCharsets.UTF_8));
+                            file.name(),
+                            file.version() == null ? "" : "%d.%d".formatted(file.version() / 1000, file.version() % 1000),
+                            file.uploader() == null ? "" : file.uploader(),
+                            String.join(",", file.tags()))))
+                    .collect(Collectors.joining("\n", "input\tfile\tversion\tuploader\ttags\n", "\n"));
+            return new Output("text/plain", text.getBytes(StandardCharsets.UTF_8));
         }
     };
 
-    /** @param uploader 投稿者の表示名。いなければ null */
-    public record Input(String name, Integer version, String uploader, List<String> tags) {}
+    /** 項目に設定された入力と、つながっている項目から集めたファイル */
+    public record Input(String name, List<File> files) {}
 
-    /** @param extension 出力するファイルの拡張子。名前は項目の件名から付ける */
-    public record Output(String extension, String mimeType, byte[] content) {}
+    /** @param uploader 投稿者の表示名。いなければ null */
+    public record File(String name, Integer version, String uploader, List<String> tags) {}
+
+    public record Output(String mimeType, byte[] content) {}
+
+    private final String extension;
+
+    RoadmapScript(String extension) {
+        this.extension = extension;
+    }
+
+    /** 出力するファイルの拡張子。実行する前から、次につなげる項目を決めるために使う。名前は項目の件名から付ける */
+    public String extension() {
+        return extension;
+    }
 
     public abstract Output run(List<Input> inputs) throws Exception;
 }

@@ -18,13 +18,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByEnabledTrueAndLockedFalse();
 
-    /** 空文字の条件では絞り込まない。keyword は小文字、status は pending / enabled / locked、role はロール名 */
+    /**
+     * 空文字の条件では絞り込まない。keyword は小文字、status は pending / enabled / locked / rejected、role はロール名。
+     * 却下したユーザーは、status が rejected のときだけ返す
+     */
     @Query("""
             select u from User u
             where (locate(:keyword, lower(u.displayName)) > 0
                 or locate(:keyword, u.username) > 0
                 or locate(:keyword, lower(u.email)) > 0)
-            and (:status = ''
+            and ((:status = 'rejected' and u.rejected = true)
+                or (:status <> 'rejected' and u.rejected = false))
+            and (:status in ('', 'rejected')
                 or (:status = 'locked' and u.locked = true)
                 or (:status = 'enabled' and u.locked = false and u.enabled = true)
                 or (:status = 'pending' and u.locked = false and u.enabled = false))
@@ -59,8 +64,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
     int updateAvatarVersion(Long id, Long version);
 
     @Modifying(clearAutomatically = true)
-    @Query("update User u set u.enabled = true where u.id = :id")
+    @Query("update User u set u.enabled = true, u.rejected = false where u.id = :id")
     int enable(Long id);
+
+    /** 承認待ちのユーザーだけを却下する。ほかの管理者が先に有効化していれば 0 を返す */
+    @Modifying(clearAutomatically = true)
+    @Query("update User u set u.rejected = true where u.id = :id and u.enabled = false and u.locked = false")
+    int reject(Long id);
+
+    @Modifying(clearAutomatically = true)
+    @Query("update User u set u.rejected = false where u.id = :id")
+    int restore(Long id);
 
     @Modifying(clearAutomatically = true)
     @Query("update User u set u.locked = :locked where u.id = :id")

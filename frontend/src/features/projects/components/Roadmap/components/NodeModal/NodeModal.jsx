@@ -1,18 +1,19 @@
-import {useState} from "react";
+import {useRef, useState} from "react";
 import {Button, SubmitButton} from "../../../../../../components/common/Buttons/Buttons.jsx";
-import MultiSelectForm from "../../../../../../components/common/Form/MultiSelectForm/MultiSelectForm.jsx";
 import {Modal} from "../../../../../../components/common/Modal/Modals.jsx";
 import {useI18n} from "../../../../../../i18n/index.js";
 import {NODE_TYPE_ICON, NODE_TYPES, SCRIPTS} from "../../../../../../utils/roadmap.js";
-import {COMMON_TAG_OPTIONS, toTagOption} from "../../../../../../utils/tags.js";
 import formStyles from "../../../ProjectForm/ProjectForm.module.css";
+import FileTypeFields from "../FileTypeFields/FileTypeFields.jsx";
+import InputFields from "../InputFields/InputFields.jsx";
 import styles from "./NodeModal.module.css";
 
 const FORM_ID = "roadmap-node";
 // バックエンドの RoadmapNodeRequest と揃える
 const MAX_TITLE_LENGTH = 100;
 const MAX_DESCRIPTION_LENGTH = 2000;
-const MAX_TAGS = 10;
+
+const NEW_INPUT = {id: null, name: "", tags: [], extensions: [], count: 1, isAnyCount: false};
 
 /** 項目の追加と編集。種類は追加するときだけ選べる。開いている間だけマウントする */
 export default function NodeModal({node, project, isSubmitting, onSubmit, onClose}) {
@@ -23,20 +24,30 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
     const [dueDate, setDueDate] = useState(node?.dueDate ?? "");
     const [assigneeIds, setAssigneeIds] = useState(node?.assignees.map(({id}) => id) ?? []);
 
-    const [requiredTags, setRequiredTags] = useState(node?.requiredTags ?? []);
+    const [fileType, setFileType] = useState({
+        tags: node?.requiredTags ?? [], extensions: node?.allowedExtensions ?? [],
+    });
     const [script, setScript] = useState(node?.script?.type ?? SCRIPTS[0]);
+    const [inputs, setInputs] = useState(() => (node?.inputs ?? []).map((input) => ({
+        ...input, key: `saved-${input.id}`, count: input.count ?? 1, isAnyCount: input.count === null,
+    })));
+    const nextInputKey = useRef(1);
 
+    // スクリプトには入力が 1 つ以上必要なため、無ければ空の入力を出しておく
+    const currentInputs = type === "SCRIPT" && inputs.length === 0 ? [{...NEW_INPUT, key: "new-0"}] : inputs;
+    const changeInputs = (change) => setInputs(change(currentInputs));
+
+    const addInput = () => {
+        const key = `new-${nextInputKey.current++}`;
+        changeInputs((current) => [...current, {...NEW_INPUT, key}]);
+    };
+
+    const hasInputs = type === "SCRIPT" || type === "MILESTONE";
     const participants = [project.owner, ...project.members.map(({user}) => user)].filter(Boolean);
 
     const toggleAssignee = (id) => setAssigneeIds((current) =>
         current.includes(id) ? current.filter((assigneeId) => assigneeId !== id) : [...current, id]
     );
-
-    // アップロードではタグをカンマ区切りで送るため、カンマは区切りとして扱う
-    const createTags = (input) => {
-        const created = input.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean);
-        setRequiredTags([...new Set([...requiredTags, ...created])].slice(0, MAX_TAGS));
-    };
 
     const handleSubmit = (event) => {
         event.preventDefault();
@@ -47,7 +58,11 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
             dueDate: type === "SCRIPT" ? null : dueDate || null,
             script: type === "SCRIPT" ? script : null,
             assigneeIds: type === "TASK" ? assigneeIds : [],
-            requiredTags: type === "TASK" ? requiredTags : [],
+            requiredTags: type === "TASK" ? fileType.tags : [],
+            allowedExtensions: type === "TASK" ? fileType.extensions : [],
+            inputs: hasInputs ? currentInputs.map(({id, name, tags, extensions, count, isAnyCount}) => ({
+                id, name, tags, extensions, count: isAnyCount ? null : Number(count),
+            })) : [],
         });
     };
 
@@ -137,6 +152,16 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
                     </label>
                 )}
 
+                {hasInputs && (
+                    <InputFields
+                        inputs={currentInputs}
+                        note={t(type === "SCRIPT" ? "roadmap.inputsNote" : "roadmap.milestoneInputsNote")}
+                        isRequired={type === "SCRIPT"}
+                        onChange={changeInputs}
+                        onAdd={addInput}
+                    />
+                )}
+
                 {type === "TASK" && (
                     <fieldset className={styles.assignees}>
                         <legend>{t("roadmap.assignees")}</legend>
@@ -155,20 +180,14 @@ export default function NodeModal({node, project, isSubmitting, onSubmit, onClos
                 )}
 
                 {type === "TASK" && (
-                    <div>
-                        <MultiSelectForm
-                            initialOptions={COMMON_TAG_OPTIONS}
-                            value={requiredTags.map(toTagOption)}
-                            onChange={(options) => setRequiredTags(options.map(({value}) => value).slice(0, MAX_TAGS))}
-                            onCreateOption={createTags}
-                            placeholder={t("tags.placeholder")}
-                            noOptionsMessage={() => t("tags.notFound")}
-                            menuPosition="fixed" // モーダルの枠で選択肢が切れないようにする
-                        >
-                            {t("roadmap.requiredTags")}
-                        </MultiSelectForm>
-                        <p className={styles.note}>{t("roadmap.requiredTagsNote")}</p>
-                    </div>
+                    <FileTypeFields
+                        {...fileType}
+                        onChange={(changes) => setFileType((current) => ({...current, ...changes}))}
+                        tagsLabel={t("roadmap.requiredTags")}
+                        tagsNote={t("roadmap.requiredTagsNote")}
+                        extensionsLabel={t("roadmap.allowedExtensions")}
+                        extensionsNote={t("roadmap.allowedExtensionsNote")}
+                    />
                 )}
 
                 <label className={formStyles.field}>

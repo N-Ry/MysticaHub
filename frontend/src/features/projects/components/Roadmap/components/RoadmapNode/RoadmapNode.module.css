@@ -53,6 +53,32 @@
     font-weight: 600;
 }
 
+.inputs {
+    margin: 0;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    list-style: none;
+}
+
+/* 端子を、この行の左端に置く */
+.inputs li {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.inputName {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .body {
     display: flex;
     flex-direction: column;

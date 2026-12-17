@@ -17,6 +17,7 @@ public record UserResponse(
         boolean admin,
         boolean enabled,
         boolean locked,
+        boolean rejected,
         Instant createdAt,
         Instant lastLoginAt
 ) {
@@ -31,6 +32,7 @@ public record UserResponse(
                 user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName())),
                 user.isEnabled(),
                 user.isLocked(),
+                user.isRejected(),
                 toInstant(user.getCreatedAt()),
                 toInstant(user.getLastLoginAt())
         );

@@ -7,6 +7,7 @@ import com.github.n_ry.backend.auth.service.CustomUserDetailsService;
 import com.github.n_ry.backend.config.SecurityConfig;
 import com.github.n_ry.backend.notification.model.NotificationType;
 import com.github.n_ry.backend.notification.service.NotificationEvent;
+import com.github.n_ry.backend.notification.service.TargetHandledEvent;
 import com.github.n_ry.backend.user.model.Role;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.user.repository.RoleRepository;
@@ -95,6 +96,43 @@ class UserManagementTest {
         verify(users).updateLocked(2L, true);
         verify(users).updateLocked(2L, false);
         assertEquals(List.of(new UserLockedEvent(guest.getEmail())), events.stream(UserLockedEvent.class).toList());
+    }
+
+    @Test
+    void onlyAdminsRejectAndRestoreUsers() throws Exception {
+        User moderator = save(3L, "MODERATOR");
+        when(users.reject(2L)).thenReturn(1);
+
+        for (String action : List.of("reject", "restore")) {
+            mvc.perform(post("/api/user/2/" + action)).andExpect(status().isForbidden());
+            for (User denied : List.of(guest, moderator)) {
+                mvc.perform(post("/api/user/2/" + action).with(as(denied))).andExpect(status().isForbidden());
+            }
+        }
+        verify(users, never()).reject(any());
+        verify(users, never()).restore(any());
+
+        guest.setRejected(true);
+        mvc.perform(post("/api/user/2/reject").with(as(admin))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rejected").value(true));
+        assertEquals(List.of(new TargetHandledEvent(NotificationType.Target.USER, 2L)),
+                events.stream(TargetHandledEvent.class).toList());
+
+        guest.setRejected(false);
+        mvc.perform(post("/api/user/2/restore").with(as(admin))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rejected").value(false));
+        verify(users).restore(2L);
+    }
+
+    @Test
+    void onlyPendingUsersCanBeRejected() throws Exception {
+        // 承認待ちでなければ、1 件も更新されない
+        when(users.reject(any())).thenReturn(0);
+
+        mvc.perform(post("/api/user/2/reject").with(as(admin))).andExpect(status().isConflict());
+        mvc.perform(post("/api/user/99/reject").with(as(admin))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/user/99/restore").with(as(admin))).andExpect(status().isNotFound());
+        assertEquals(0, events.stream(TargetHandledEvent.class).count());
     }
 
     @Test

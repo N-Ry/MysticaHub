@@ -42,6 +42,14 @@ public class Project {
 
     private Instant createdAt;
 
+    /** 完了すると、プロジェクトも完了になる項目。決めていなければ null */
+    private Long completionNodeId;
+
+    /** 最後に確かめたとき、その項目が完了していたか。状態を手動で変えた後に、同じ完了で上書きしないために使う */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean completionReached;
+
     /** 編集中にほかの人が変更したことを見分ける */
     @Version
     @Column(nullable = false)
@@ -52,6 +60,21 @@ public class Project {
         this.name = name;
         this.owner = owner;
         this.createdAt = Instant.now();
+    }
+
+    public void clearCompletionNode() {
+        completionNodeId = null;
+        completionReached = false;
+    }
+
+    /** 完了と未完了が切り替わったときだけ状態を変え、手動で設定した状態を残す。中止したプロジェクトは変えない */
+    public void updateCompletion(boolean reached) {
+        if (reached && !completionReached && ProjectStatus.valueOf(status) != ProjectStatus.CANCELLED) {
+            status = ProjectStatus.COMPLETED.name();
+        } else if (!reached && completionReached && ProjectStatus.valueOf(status) == ProjectStatus.COMPLETED) {
+            status = ProjectStatus.ACTIVE.name();
+        }
+        completionReached = reached;
     }
 
     public boolean isOwner(User user) {

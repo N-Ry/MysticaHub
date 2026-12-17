@@ -26,6 +26,8 @@ public enum NotificationType {
     ROLE_CHANGED(Target.USER),
 
     // ===== プロジェクトの参加者へ。役割はプロジェクトごとに違うため、宛先は送る側で決める =====
+    PROJECT_JOINED(Target.PROJECT),
+    TASK_ASSIGNED(Target.TASK),
     TASK_SUBMITTED(Target.TASK, true),
     TASK_APPROVED(Target.TASK),
     TASK_RETURNED(Target.TASK),
@@ -49,7 +51,7 @@ public enum NotificationType {
     REVERT_FAILED(Target.SERVER, "ADMIN"),
     OVERRIDE_FAILED(Target.SERVER, "ADMIN");
 
-    public enum Target { CHANGE, OVERRIDE, USER, SERVER, TASK }
+    public enum Target { CHANGE, OVERRIDE, USER, SERVER, PROJECT, TASK }
 
     private final Target target;
     private final String role;

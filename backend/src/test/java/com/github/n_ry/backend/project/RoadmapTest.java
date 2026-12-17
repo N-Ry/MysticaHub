@@ -13,19 +13,23 @@ import com.github.n_ry.backend.project.model.ProjectMember;
 import com.github.n_ry.backend.project.model.RoadmapAssignee;
 import com.github.n_ry.backend.project.model.RoadmapDeliverable;
 import com.github.n_ry.backend.project.model.RoadmapEdge;
+import com.github.n_ry.backend.project.model.RoadmapFileType;
 import com.github.n_ry.backend.project.model.RoadmapNode;
 import com.github.n_ry.backend.project.model.RoadmapNode.Status;
 import com.github.n_ry.backend.project.model.RoadmapNode.Type;
+import com.github.n_ry.backend.project.model.RoadmapScriptInput;
 import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapDeliverableRepository;
 import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapScriptInputRepository;
 import com.github.n_ry.backend.project.service.ProjectAccessPolicy;
 import com.github.n_ry.backend.project.service.RoadmapDeliverables;
 import com.github.n_ry.backend.project.service.RoadmapNotifier;
 import com.github.n_ry.backend.project.service.RoadmapScript;
+import com.github.n_ry.backend.project.service.RoadmapScriptInputs;
 import com.github.n_ry.backend.project.service.RoadmapScriptRunner;
 import com.github.n_ry.backend.project.service.RoadmapService;
 import com.github.n_ry.backend.storage.model.FileMetadata;
@@ -61,6 +65,7 @@ import java.util.Optional;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -81,7 +86,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(RoadmapController.class)
 @Import({
         SecurityConfig.class, RoleChecker.class, CustomUserDetailsService.class,
-        RoadmapService.class, RoadmapDeliverables.class, RoadmapNotifier.class, RoadmapScriptRunner.class,
+        RoadmapService.class, RoadmapScriptInputs.class, RoadmapDeliverables.class, RoadmapNotifier.class, RoadmapScriptRunner.class,
         ProjectAccessPolicy.class
 })
 @RecordApplicationEvents
@@ -105,6 +110,8 @@ class RoadmapTest {
     @MockitoBean
     private RoadmapEdgeRepository edgeRepository;
     @MockitoBean
+    private RoadmapScriptInputRepository inputRepository;
+    @MockitoBean
     private RoadmapAssigneeRepository assigneeRepository;
     @MockitoBean
     private RoadmapDeliverableRepository deliverableRepository;
@@ -116,6 +123,7 @@ class RoadmapTest {
 
     private final List<RoadmapNode> nodes = new ArrayList<>();
     private final List<RoadmapEdge> edges = new ArrayList<>();
+    private final List<RoadmapScriptInput> inputs = new ArrayList<>();
     private final List<RoadmapAssignee> assignees = new ArrayList<>();
     private final List<RoadmapDeliverable> deliverables = new ArrayList<>();
     private final List<FileMetadata> files = new ArrayList<>();
@@ -145,6 +153,8 @@ class RoadmapTest {
                 new ProjectMember(project, member, ProjectMember.Role.MEMBER)));
         store(nodeRepository, nodes);
         store(edgeRepository, edges);
+        store(inputRepository, inputs);
+        when(inputRepository.findByProject(10L)).thenAnswer(invocation -> List.copyOf(inputs));
         store(assigneeRepository, assignees);
         store(deliverableRepository, deliverables);
         when(deliverableRepository.findByProject(10L)).thenAnswer(invocation -> List.copyOf(deliverables));
@@ -547,6 +557,26 @@ class RoadmapTest {
     }
 
     @Test
+    void onlyNewAssigneesAreTold() throws Exception {
+        perform(post(URL + "/nodes").content(
+                "{\"type\": \"TASK\", \"title\": \"a\", \"assigneeIds\": [3], \"position\": {\"x\": 0, \"y\": 0}}"), owner)
+                .andExpect(status().isCreated());
+        long id = nodes.getFirst().getId();
+        assertEquals(List.of(3L), recipients(NotificationType.TASK_ASSIGNED));
+
+        update(id, "wall", "[2, 3]", 0).andExpect(status().isOk());
+        update(id, "wall", "[3]", 1).andExpect(status().isOk());
+        update(id, "wall", "[3, 4]", 2).andExpect(status().isConflict()); // 参加していない
+        assertEquals(List.of(3L, 2L), recipients(NotificationType.TASK_ASSIGNED));
+
+        NotificationEvent last = events.stream(NotificationEvent.class).reduce((a, b) -> b).orElseThrow();
+        assertEquals("wall", last.title());
+        assertEquals(id, last.targetId());
+        assertEquals(10L, last.projectId());
+        assertEquals(1L, last.actorId()); // 自分を担当にしたときは、送る側で除く
+    }
+
+    @Test
     void rejectedOperationsAreNotNotified() throws Exception {
         long id = addWork();
         act(id, "submit", "", member).andExpect(status().isConflict());
@@ -596,7 +626,7 @@ class RoadmapTest {
         addEdge(script, addNode(Type.MILESTONE));
         perform(get(URL), owner)
                 .andExpect(jsonPath("$.nodes[1].script.canRun").value(true))
-                .andExpect(jsonPath("$.nodes[1].script.inputIds").value(contains(100)));
+                .andExpect(jsonPath("$.nodes[1].inputs[0].fileIds").value(contains(100)));
 
         act(script, "run", "", manager).andExpect(status().isOk())
                 .andExpect(jsonPath("$.nodes[1].status").value("DONE"))
@@ -604,7 +634,7 @@ class RoadmapTest {
                 .andExpect(jsonPath("$.nodes[1].script.stale").value(false))
                 .andExpect(jsonPath("$.nodes[1].deliverables[0].name").value("a_b.txt"))
                 .andExpect(jsonPath("$.nodes[2].status").value("DONE"));
-        assertEquals("file\tversion\tuploader\ttags\nfile100\t\tUser 3\t\n", output);
+        assertEquals("input\tfile\tversion\tuploader\ttags\nfiles\tfile100\t\tUser 3\t\n", output);
         assertEquals(1000, files.getLast().getVersion());
 
         // 入力が変わったことを知らせ、出力し直すと置き換わる
@@ -677,6 +707,219 @@ class RoadmapTest {
         act(script, "run", "", owner).andExpect(status().isOk());
     }
 
+    @Test
+    void onlyItemsWhoseFilesAlwaysMatchConnectToInput() throws Exception {
+        long script = addScript();
+        long input = addInput(script, "models", List.of("model"), List.of("glb", "gltf"), null);
+
+        connect(addTask(List.of("model", "extra"), List.of("glb")), script, input).andExpect(status().isOk())
+                .andExpect(jsonPath("$.edges[0].inputId").value(input));
+        connect(addTask(List.of(), List.of("glb")), script, input).andExpect(status().isConflict());
+        connect(addTask(List.of("model"), List.of()), script, input).andExpect(status().isConflict());
+        connect(addTask(List.of("model"), List.of("glb", "png")), script, input).andExpect(status().isConflict());
+        connect(addNode(Type.EVENT), script, input).andExpect(status().isConflict());
+        connect(addNode(Type.MILESTONE), script, input).andExpect(status().isConflict());
+        assertEquals(1, edges.size());
+    }
+
+    @Test
+    void scriptsConnectByOutputExtension() throws Exception {
+        long source = addScript();
+        long target = addScript();
+        long text = addInput(target, "text", List.of(), List.of("txt"), null);
+        long image = addInput(target, "image", List.of(), List.of("png"), null);
+
+        connect(source, target, image).andExpect(status().isConflict());
+        connect(source, target, text).andExpect(status().isOk());
+    }
+
+    @Test
+    void connectionNeedsInputOfThatScript() throws Exception {
+        long script = addScript();
+        long otherScript = addScript();
+        long task = addNode(Type.TASK);
+        long otherInput = inputs.getLast().getId();
+
+        connect(task, script).andExpect(status().isBadRequest());
+        connect(script, task, otherInput).andExpect(status().isBadRequest());
+        connect(task, script, otherInput).andExpect(status().isNotFound());
+        connect(task, otherScript, otherInput).andExpect(status().isOk());
+    }
+
+    @Test
+    void fixedInputTakesNoMoreItemsThanFilesAndConnectingAgainMoves() throws Exception {
+        long script = addScript();
+        long any = inputs.getFirst().getId();
+        long fixed = addInput(script, "one", List.of(), List.of(), 1);
+        long first = addNode(Type.TASK);
+        long second = addNode(Type.TASK);
+
+        connect(first, script, fixed).andExpect(status().isOk());
+        connect(first, script, fixed).andExpect(status().isOk());
+        connect(second, script, fixed).andExpect(status().isConflict());
+        connect(first, script, any).andExpect(status().isOk())
+                .andExpect(jsonPath("$.edges.length()").value(1))
+                .andExpect(jsonPath("$.edges[0].inputId").value(any));
+        connect(second, script, fixed).andExpect(status().isOk());
+    }
+
+    @Test
+    void scriptRunsOnlyWithFixedNumberOfFiles() throws Exception {
+        long script = addScript();
+        inputs.clear();
+        addInput(script, "pair", List.of(), List.of(), 2);
+        addEdge(addDoneTask(addFile(100L, true)), script);
+        act(script, "run", "", owner).andExpect(status().isConflict());
+
+        deliverableRepository.save(new RoadmapDeliverable(nodes.getLast(), addFile(101L, true)));
+        act(script, "run", "", owner).andExpect(status().isOk());
+
+        deliverableRepository.save(new RoadmapDeliverable(nodes.getLast(), addFile(102L, true)));
+        act(script, "run", "", owner).andExpect(status().isConflict());
+    }
+
+    @Test
+    void filesThatNoLongerMatchAreNotUsed() throws Exception {
+        long script = addScript();
+        long task = addDoneTask(addFile(100L, true), addFile(101L, true));
+        nodes.getLast().setAllowedExtensions(List.of("png"));
+        files.getFirst().setName("a.PNG");
+        addEdge(task, script);
+
+        perform(get(URL), owner)
+                .andExpect(jsonPath("$.nodes[0].inputs[0].fileIds").value(contains(100)));
+    }
+
+    @Test
+    void inputsAreSavedWithScriptAndUnsuitableLinesAreRemoved() throws Exception {
+        perform(post(URL + "/nodes").content(script("null", "Model", "[\" .GLB \", \"glb\"]", "2")), owner)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nodes[0].inputs[0].extensions").value(contains("glb")))
+                .andExpect(jsonPath("$.nodes[0].inputs[0].count").value(2));
+        long script = nodes.getFirst().getId();
+        long input = inputs.getFirst().getId();
+        long task = addTask(List.of(), List.of("glb"));
+        connect(task, script, input).andExpect(status().isOk());
+
+        String path = URL + "/nodes/" + script;
+        perform(put(path).content(script(input + "", "Renamed", "[\"glb\"]", "null")), owner)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.edges.length()").value(1))
+                .andExpect(jsonPath("$.nodes[0].inputs[0].name").value("Renamed"));
+        nodes.getFirst().setVersion(0);
+        perform(put(path).content(script("999", "a", "[]", "null")), owner).andExpect(status().isConflict());
+
+        nodes.getFirst().setVersion(0);
+        perform(put(path).content(script("null", "New", "[\"png\"]", "null")), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.edges.length()").value(0))
+                .andExpect(jsonPath("$.nodes[0].inputs.length()").value(1));
+
+        perform(delete(path), owner).andExpect(status().isOk());
+        assertTrue(inputs.isEmpty());
+    }
+
+    @Test
+    void changingTaskConditionsRemovesUnsuitableLines() throws Exception {
+        long script = addScript();
+        long input = addInput(script, "models", List.of("model"), List.of(), null);
+        long task = addTask(List.of("model"), List.of());
+        connect(task, script, input).andExpect(status().isOk());
+
+        requireTags(task, "[\"model\", \"texture\"]", 0).andExpect(jsonPath("$.edges.length()").value(1));
+        requireTags(task, "[\"texture\"]", 1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.edges.length()").value(0));
+    }
+
+    @Test
+    void milestoneWithInputsTakesOnlyMatchingItemsAndNeedsTheirFiles() throws Exception {
+        long milestone = addNode(Type.MILESTONE);
+        long input = addInput(milestone, "models", List.of(), List.of("glb"), 2);
+        long task = addDoneTask(addFile(100L, true));
+        nodes.getLast().setAllowedExtensions(List.of("glb"));
+        files.getFirst().setName("a.glb");
+
+        connect(addNode(Type.EVENT), milestone, input).andExpect(status().isConflict());
+        connect(task, milestone).andExpect(status().isConflict()); // 入力を選んでいない
+        connect(task, milestone, input).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodes[0].inputs[0].fileIds").value(contains(100)))
+                .andExpect(jsonPath("$.nodes[0].status").value("TODO"));
+
+        inputs.getFirst().update("models", new RoadmapFileType(List.of(), List.of("glb")), 1);
+        perform(get(URL), owner).andExpect(jsonPath("$.nodes[0].status").value("DONE"));
+    }
+
+    @Test
+    void restrictingMilestoneKeepsMatchingLinesAndLiftingKeepsAll() throws Exception {
+        long milestone = addNode(Type.MILESTONE);
+        connect(addTask(List.of(), List.of("glb")), milestone).andExpect(status().isOk());
+        connect(addTask(List.of(), List.of("png")), milestone).andExpect(status().isOk());
+        connect(addTask(List.of(), List.of("glb")), milestone).andExpect(status().isOk());
+
+        String path = URL + "/nodes/" + milestone;
+        perform(put(path).content("""
+                {"title": "a", "version": 0, "inputs": [{"name": "model", "extensions": ["glb"], "count": 1}]}
+                """), manager).andExpect(status().isOk())
+                .andExpect(jsonPath("$.edges.length()").value(1))
+                .andExpect(jsonPath("$.edges[0].inputId").value(inputs.getFirst().getId()));
+        perform(put(path).content("{\"title\": \"a\", \"version\": 1}"), manager).andExpect(status().isOk())
+                .andExpect(jsonPath("$.edges.length()").value(1))
+                .andExpect(jsonPath("$.edges[0].inputId").isEmpty())
+                .andExpect(jsonPath("$.nodes[0].inputs.length()").value(0));
+    }
+
+    @Test
+    void invalidInputsAreRejected() throws Exception {
+        for (String invalid : List.of(
+                script("null", " ", "[]", "1"),
+                script("null", "a".repeat(51), "[]", "1"),
+                script("null", "a", "[]", "0"),
+                script("null", "a", "[]", "101"),
+                script("null", "a", "[\"p/ng\"]", "1"),
+                "{\"type\": \"TASK\", \"title\": \"a\", \"inputs\": [{\"name\": \"a\"}], \"position\": {\"x\": 0, \"y\": 0}}",
+                "{\"type\": \"SCRIPT\", \"title\": \"a\", \"script\": \"FILE_LIST\", \"position\": {\"x\": 0, \"y\": 0}}"
+        )) {
+            perform(post(URL + "/nodes").content(invalid), owner).andExpect(status().isBadRequest());
+        }
+        assertTrue(nodes.isEmpty());
+    }
+
+    @Test
+    void deliverablesNeedAllowedExtension() throws Exception {
+        long id = addWork();
+        nodes.getFirst().setAllowedExtensions(List.of("png"));
+        FileMetadata file = addFile(100L, true);
+        attach(id, 100, member).andExpect(jsonPath("$.nodes[0].deliverables[0].extensionAllowed").value(false));
+        act(id, "submit", "", member).andExpect(status().isConflict());
+
+        file.setName("wall.png");
+        act(id, "submit", "", member).andExpect(status().isOk());
+    }
+
+    private static String script(String inputId, String name, String extensions, String count) {
+        return """
+                {"type": "SCRIPT", "title": "a", "script": "FILE_LIST", "position": {"x": 0, "y": 0}, "version": 0,
+                 "inputs": [{"id": %s, "name": "%s", "extensions": %s, "count": %s}]}
+                """.formatted(inputId, name, extensions, count);
+    }
+
+    private long addTask(List<String> tags, List<String> extensions) {
+        long id = addNode(Type.TASK);
+        nodes.getLast().setRequiredTags(tags);
+        nodes.getLast().setAllowedExtensions(extensions);
+        return id;
+    }
+
+    private long addInput(long scriptId, String name, List<String> tags, List<String> extensions, Integer count) {
+        RoadmapScriptInput input = new RoadmapScriptInput(nodeRepository.findById(scriptId).orElseThrow());
+        input.update(name, new RoadmapFileType(tags, extensions), count);
+        return inputRepository.save(input).getId();
+    }
+
+    private ResultActions connect(long sourceId, long targetId, long inputId) throws Exception {
+        return perform(post(URL + "/edges").content(
+                "{\"sourceId\": %d, \"targetId\": %d, \"inputId\": %d}".formatted(sourceId, targetId, inputId)), owner);
+    }
+
     private long addDoneTask(FileMetadata... outputs) {
         long id = addNode(Type.TASK);
         nodes.getLast().changeStatus(Status.DONE);
@@ -690,15 +933,92 @@ class RoadmapTest {
         long id = addNode(Type.SCRIPT);
         nodes.getLast().setTitle("a/b");
         nodes.getLast().setScript(RoadmapScript.FILE_LIST.name());
-        when(storage.saveGenerated(any(), any(), any(), anyInt(), any(), any())).thenAnswer(invocation -> {
+        addInput(id, "files", List.of(), List.of(), null);
+        doAnswer(invocation -> {
             output = new String(invocation.<byte[]>getArgument(2), StandardCharsets.UTF_8);
             FileMetadata file = addFile(500L + files.size(), true);
             file.setName(invocation.getArgument(0));
             file.setVersion(invocation.getArgument(3));
             return file;
-        });
+        }).when(storage).saveGenerated(any(), any(), any(), anyInt(), any(), any());
         clearInvocations(storage);
         return id;
+    }
+
+    // ===== プロジェクトの完了 =====
+
+    @Test
+    void onlyEditorsChooseCompletionNode() throws Exception {
+        long id = addNode(Type.EVENT);
+        mvc.perform(put(URL + "/completion").contentType(MediaType.APPLICATION_JSON).content("{\"nodeId\": 1}"))
+                .andExpect(status().isForbidden());
+        for (User denied : List.of(member, outsider)) {
+            setCompletion(id, denied).andExpect(status().isForbidden());
+        }
+        assertNull(project.getCompletionNodeId());
+        for (User allowed : List.of(owner, manager, admin)) {
+            setCompletion(id, allowed).andExpect(status().isOk()).andExpect(jsonPath("$.completionNodeId").value(id));
+            setCompletion(null, allowed).andExpect(status().isOk()).andExpect(jsonPath("$.completionNodeId").isEmpty());
+        }
+        setCompletion(999L, owner).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nothingFollowsCompletionNode() throws Exception {
+        long before = addNode(Type.TASK);
+        long last = addNode(Type.TASK);
+        long after = addNode(Type.TASK);
+        addEdge(before, last);
+        addEdge(last, after);
+
+        setCompletion(last, owner).andExpect(jsonPath("$.edges.length()").value(1))
+                .andExpect(jsonPath("$.edges[0].sourceId").value(before));
+        connect(last, after).andExpect(status().isConflict());
+        connect(after, last).andExpect(status().isOk());
+
+        // 別の項目に替えると、またつなげられる
+        setCompletion(after, owner).andExpect(status().isOk());
+        connect(last, after).andExpect(status().isOk());
+    }
+
+    @Test
+    void projectFollowsCompletionNode() throws Exception {
+        long event = addNode(Type.EVENT);
+        long milestone = addNode(Type.MILESTONE);
+        addEdge(event, milestone);
+        setCompletion(milestone, owner).andExpect(jsonPath("$.projectStatus").value("PLANNING"));
+
+        changeStatus(event, Status.DONE, owner).andExpect(jsonPath("$.projectStatus").value("COMPLETED"));
+        changeStatus(event, Status.TODO, owner).andExpect(jsonPath("$.projectStatus").value("ACTIVE"));
+        project.setStatus("CANCELLED");
+        changeStatus(event, Status.DONE, owner).andExpect(jsonPath("$.projectStatus").value("CANCELLED"));
+    }
+
+    @Test
+    void manuallyChosenProjectStatusIsKept() throws Exception {
+        long event = addNode(Type.EVENT);
+        setCompletion(event, owner);
+        project.setStatus("COMPLETED");
+        update(addNode(Type.TASK), "a", "[]", 0).andExpect(jsonPath("$.projectStatus").value("COMPLETED"));
+
+        changeStatus(event, Status.DONE, owner).andExpect(status().isOk());
+        project.setStatus("ACTIVE");
+        update(event, "a", "[]", 0).andExpect(jsonPath("$.projectStatus").value("ACTIVE"));
+    }
+
+    @Test
+    void deletedCompletionNodeIsForgottenWithoutChangingProject() throws Exception {
+        long event = addNode(Type.EVENT);
+        nodes.getFirst().changeStatus(Status.DONE);
+        setCompletion(event, owner).andExpect(jsonPath("$.projectStatus").value("COMPLETED"));
+
+        perform(delete(URL + "/nodes/" + event), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.completionNodeId").isEmpty())
+                .andExpect(jsonPath("$.projectStatus").value("COMPLETED"));
+    }
+
+    private ResultActions setCompletion(Long id, User actor) throws Exception {
+        return perform(put(URL + "/completion").content("{\"nodeId\": %s}".formatted(id)), actor);
     }
 
     // ===== 順番 =====
@@ -759,9 +1079,11 @@ class RoadmapTest {
         return perform(post(URL + "/nodes/" + id + "/" + action).content(body), actor);
     }
 
+    /** target がスクリプトなら、最初の入力につなぐ */
     private void addEdge(long sourceId, long targetId) {
         edgeRepository.save(new RoadmapEdge(
-                nodeRepository.findById(sourceId).orElseThrow(), nodeRepository.findById(targetId).orElseThrow()));
+                nodeRepository.findById(sourceId).orElseThrow(), nodeRepository.findById(targetId).orElseThrow(),
+                inputs.stream().filter(input -> input.getNode().getId() == targetId).findFirst().orElse(null)));
     }
 
     private ResultActions connect(long sourceId, long targetId) throws Exception {

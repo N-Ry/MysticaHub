@@ -4,7 +4,7 @@ import {NODE_STATUS_VARIANT, NODE_TYPE_ICON} from "../../../../../../utils/roadm
 import styles from "./NodeList.module.css";
 
 /** 狭い画面で、グラフの代わりに表示する一覧。位置をもとに、グラフの左から右の順に並べる */
-export default function NodeList({nodes, onSelect}) {
+export default function NodeList({nodes, completionNodeId, onSelect}) {
     const {t} = useI18n();
     const sorted = [...nodes].sort((a, b) => a.x - b.x || a.y - b.y);
 
@@ -19,6 +19,9 @@ export default function NodeList({nodes, onSelect}) {
                             aria-label={t(`roadmap.types.${node.type}`)}
                         ></i>
                         <span className={styles.title}>{node.title}</span>
+                        {node.id === completionNodeId && (
+                            <Badge variant="success">{t("roadmap.completionNode")}</Badge>
+                        )}
                         <Badge variant={NODE_STATUS_VARIANT[node.status]}>
                             {t(`roadmap.statuses.${node.type}.${node.status}`)}
                         </Badge>

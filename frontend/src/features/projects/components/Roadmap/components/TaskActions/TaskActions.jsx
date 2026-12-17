@@ -11,14 +11,16 @@ export default function TaskActions({
     const {status, deliverables} = node;
     const isAllPublic = deliverables.every(({state}) => state === "PUBLIC");
     const hasAllTags = deliverables.every(({missingTags}) => missingTags.length === 0);
-    const isReady = isAllPublic && hasAllTags;
+    const hasAllowedExtensions = deliverables.every(({extensionAllowed}) => extensionAllowed);
+    const isReady = isAllPublic && hasAllTags && hasAllowedExtensions;
     const canSubmit = deliverables.length > 0 && isReady;
 
     const getNote = () => {
         if (status === "TODO" && node.canChangeStatus && node.waiting) return t("roadmap.waitingNote");
         if (status === "IN_PROGRESS" && node.canChangeStatus && !canSubmit) {
             if (deliverables.length === 0) return t("roadmap.submitNeedsFile");
-            return t(isAllPublic ? "roadmap.submitNeedsTags" : "roadmap.submitNeedsPublic");
+            if (!isAllPublic) return t("roadmap.submitNeedsPublic");
+            return t(hasAllowedExtensions ? "roadmap.submitNeedsTags" : "roadmap.submitNeedsExtension");
         }
         if (status === "IN_REVIEW" && canReview && !isReady) return t("roadmap.approveBlocked");
         return null;

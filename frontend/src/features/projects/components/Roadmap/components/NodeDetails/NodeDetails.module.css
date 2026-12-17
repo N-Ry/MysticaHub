@@ -59,6 +59,12 @@
     min-width: 0;
 }
 
+.predecessors .inputName {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
 .predecessors button {
     flex-shrink: 0;
     width: 28px;
@@ -92,6 +98,12 @@
     outline: none;
     border-color: var(--primary);
     box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.note {
+    margin: 8px 0 0;
+    color: var(--text-secondary);
+    font-size: 12px;
 }
 
 .footer {

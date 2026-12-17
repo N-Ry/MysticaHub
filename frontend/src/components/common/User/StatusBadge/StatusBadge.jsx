@@ -5,6 +5,7 @@ const STATUS = {
     enabled: {labelKey: "users.active", variant: "success"},
     locked: {labelKey: "users.locked", variant: "danger"},
     pending: {labelKey: "users.pending", variant: "warning"},
+    rejected: {labelKey: "users.rejected", variant: "neutral"},
 };
 
 export default function StatusBadge({status}) {

@@ -59,6 +59,16 @@ public class UserController {
         return userService.enable(id);
     }
 
+    @PostMapping("/{id}/reject")
+    public AdminUserResponse reject(@PathVariable Long id) {
+        return userService.reject(id);
+    }
+
+    @PostMapping("/{id}/restore")
+    public AdminUserResponse restore(@PathVariable Long id) {
+        return userService.restore(id);
+    }
+
     @PostMapping("/{id}/lock")
     public AdminUserResponse lock(@PathVariable Long id, @AuthenticationPrincipal SecurityUser currentUser) {
         return userService.lock(id, currentUser.getUser());

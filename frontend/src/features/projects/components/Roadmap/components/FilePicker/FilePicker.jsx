@@ -7,8 +7,8 @@ import {useAuth} from "../../../../../../context/AuthContext.jsx";
 import {useI18n} from "../../../../../../i18n/index.js";
 import {getFriendlyErrorMessage} from "../../../../../../utils/errorHandler.js";
 import {formatVersion} from "../../../../../../utils/fileManager.js";
-import {getMissingTags} from "../../../../../../utils/roadmap.js";
-import MissingTags from "../MissingTags/MissingTags.jsx";
+import {getMissingTags, isExtensionAllowed} from "../../../../../../utils/roadmap.js";
+import FileProblems from "../FileProblems/FileProblems.jsx";
 import styles from "./FilePicker.module.css";
 
 const PAGE_SIZE = 20;
@@ -83,7 +83,11 @@ export default function FilePicker({node, isSubmitting, onAdd}) {
                                     new Date(file.uploadedAt).toLocaleDateString(locale),
                                 ].filter(Boolean).join(" · ")}
                             </span>
-                            <MissingTags tags={getMissingTags(file, node.requiredTags)}/>
+                            <FileProblems
+                                node={node}
+                                missingTags={getMissingTags(file, node.requiredTags)}
+                                extensionAllowed={isExtensionAllowed(file.name, node.allowedExtensions)}
+                            />
                         </div>
                         {!file.isPublic && <Badge variant="warning">{t("roadmap.privateBadge")}</Badge>}
                         {addedIds.has(file.id) ? <Badge variant="neutral">{t("roadmap.selected")}</Badge> : (
