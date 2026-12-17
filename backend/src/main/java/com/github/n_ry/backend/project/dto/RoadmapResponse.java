@@ -8,8 +8,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/** @param canEdit 項目と順番を変更し、提出されたタスクを承認できるか */
-public record RoadmapResponse(List<Node> nodes, List<Edge> edges, boolean canEdit) {
+/**
+ * @param completionNodeId 完了すると、プロジェクトも完了になる項目。決めていなければ null
+ * @param projectStatus    項目の完了に合わせて変わることがあるため、変更した後の状態を返す
+ * @param canEdit          項目と順番を変更し、提出されたタスクを承認できるか
+ */
+public record RoadmapResponse(
+        List<Node> nodes, List<Edge> edges, Long completionNodeId, String projectStatus, boolean canEdit
+) {
     /**
      * @param waiting           前の項目が終わっていないか
      * @param canChangeStatus   着手と提出、成果物の変更、イベントの終了ができるか

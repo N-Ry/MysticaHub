@@ -9,8 +9,11 @@ import styles from "./RoadmapNode.module.css";
 
 const MAX_AVATARS = 4;
 
-/** グラフ上の 1 項目。左の端子が前の項目、右の端子が次の項目につながる。入力がある項目の左の端子は、入力ごとに分ける */
-export default function RoadmapNode({id, data: {node}, selected, isConnectable}) {
+/**
+ * グラフ上の 1 項目。左の端子が前の項目、右の端子が次の項目につながる。入力がある項目の左の端子は、入力ごとに分ける。
+ * プロジェクトの完了の項目（isCompletion）には、右の端子が無い
+ */
+export default function RoadmapNode({id, data: {node, isCompletion}, selected, isConnectable}) {
     const {t, locale} = useI18n();
     const {inputs} = node;
     const inputKey = inputs.map((input) => input.id).join(",");
@@ -20,7 +23,7 @@ export default function RoadmapNode({id, data: {node}, selected, isConnectable})
     // 端子を入れ替えても項目の大きさが同じだと、線の位置が更新されない
     useEffect(() => {
         updateNodeInternals(id);
-    }, [id, inputKey, updateNodeInternals]);
+    }, [id, inputKey, isCompletion, updateNodeInternals]);
 
     const classes = [
         styles.node,
@@ -71,6 +74,7 @@ export default function RoadmapNode({id, data: {node}, selected, isConnectable})
                     <Badge variant={NODE_STATUS_VARIANT[node.status]}>
                         {t(`roadmap.statuses.${node.type}.${node.status}`)}
                     </Badge>
+                    {isCompletion && <Badge variant="success">{t("roadmap.completionNode")}</Badge>}
                     {node.script?.failed && <Badge variant="danger">{t("roadmap.scriptFailedBadge")}</Badge>}
                     {node.script?.stale && <Badge variant="warning">{t("roadmap.scriptStaleBadge")}</Badge>}
                     {node.waiting && <Badge variant="neutral">{t("roadmap.waiting")}</Badge>}
@@ -93,7 +97,14 @@ export default function RoadmapNode({id, data: {node}, selected, isConnectable})
                 )}
             </div>
 
-            <Handle type="source" position={Position.Right} isConnectable={isConnectable} className={styles.handle}/>
+            {!isCompletion && (
+                <Handle
+                    type="source"
+                    position={Position.Right}
+                    isConnectable={isConnectable}
+                    className={styles.handle}
+                />
+            )}
         </div>
     );
 }

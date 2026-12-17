@@ -94,7 +94,8 @@ function canProvide(node, input) {
  * source の次に target を置けない理由の翻訳キー。置ける場合は null。バックエンドの RoadmapService.addEdge と同じ判定。
  * inputId は、target に入力があるときにつなぐ入力
  */
-export function getConnectionProblem({nodes, edges}, sourceId, targetId, inputId) {
+export function getConnectionProblem({nodes, edges, completionNodeId}, sourceId, targetId, inputId) {
+    if (sourceId === completionNodeId) return "roadmap.completionEnd";
     if (wouldLoop(edges, sourceId, targetId)) return "roadmap.cycle";
 
     const target = nodes.find(({id}) => id === targetId);

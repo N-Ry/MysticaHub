@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import {useLocation} from "react-router-dom";
 import {
     addDeliverable, addEdge, addNode, changeNodeStatus, deleteEdge, deleteNode, getRoadmap, moveNodes,
-    removeDeliverable, reopenTask, reviewTask, runScript, submitTask, updateNode, withdrawTask,
+    removeDeliverable, reopenTask, reviewTask, runScript, setCompletionNode, submitTask, updateNode, withdrawTask,
 } from "../../../../api/roadmapApi.js";
 import {Button, CloseButton} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
@@ -26,7 +26,7 @@ const MOVE_SAVE_DELAY_MS = 400; // 矢印キーでの移動を、1 回ずつ保�
 const NODE_GAP = 280; // 追加した項目を、選んでいる項目の右に並べる間隔
 
 /** 測定済みの大きさを引き継ぎ、読み込み直すたびに線がちらつかないようにする */
-const toFlowNodes = (nodes, current) => {
+const toFlowNodes = ({nodes, completionNodeId}, current) => {
     const known = new Map(current.map((node) => [node.id, node]));
 
     return nodes.map((node) => ({
@@ -34,7 +34,7 @@ const toFlowNodes = (nodes, current) => {
         id: String(node.id),
         type: "roadmap",
         position: {x: node.x, y: node.y},
-        data: {node},
+        data: {node, isCompletion: node.id === completionNodeId},
         ariaLabel: node.title,
     }));
 };
@@ -58,7 +58,7 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
     const [selectedId, setSelectedId] = useState(requestedId);
     const [isExpanded, setIsExpanded] = useState(false); // モーダルで大きく表示している
     const [modal, setModal] = useState(null); // {node}。追加では node が無い
-    const [taskDialog, setTaskDialog] = useState(null); // {type: "deliverable" | "return" | "reopen", node}
+    const [taskDialog, setTaskDialog] = useState(null); // {type: "deliverable" | "return" | "reopen" | "completion", node}
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const canvasRef = useRef(null);
@@ -74,7 +74,7 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
 
     const applyRoadmap = useCallback((data) => {
         setRoadmap(data);
-        setFlowNodes((current) => toFlowNodes(data.nodes, current));
+        setFlowNodes((current) => toFlowNodes(data, current));
     }, []);
 
     const saveMoves = useCallback(async () => {
@@ -141,6 +141,15 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
             applyRoadmap(data);
             onProgress(getProgress(data.nodes));
             if (message) showSuccess(message);
+            if (data.projectStatus !== project.status) {
+                const completionNode = data.nodes.find(({id}) => id === data.completionNodeId);
+                const isDone = completionNode?.status === "DONE";
+                if (isDone && data.projectStatus === "COMPLETED") {
+                    showSuccess(t("roadmap.projectCompleted", {name: completionNode.title}));
+                }
+                if (completionNode && !isDone && project.status === "COMPLETED") showSuccess(t("roadmap.projectReopened"));
+                await onStale(); // 画面のプロジェクトの状態も新しくする
+            }
             return data;
         } catch (error) {
             // ほかの人が先に変更したか、削除した
@@ -218,7 +227,7 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
 
         if (data.nodes.find(({id}) => id === node.id)?.script.failed) {
             showError(t("roadmap.scriptError", {name: node.title}));
-        } else {
+        } else if (data.projectStatus === project.status) {
             showSuccess(t("roadmap.scriptFinished", {name: node.title}));
         }
     };
@@ -247,6 +256,19 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
         const {node} = taskDialog;
         await submit(() => reopenTask(project.id, node.id), t("roadmap.reopened", {name: node.title}));
         setTaskDialog(null);
+    };
+
+    const handleSetCompletion = async () => {
+        const {node} = taskDialog;
+        const data = await submit(
+            () => setCompletionNode(project.id, node.id), t("roadmap.completionSet", {name: node.title}));
+        setTaskDialog(null);
+        if (data) await onStale(); // プロジェクトの version が変わる
+    };
+
+    const handleClearCompletion = async () => {
+        const data = await submit(() => setCompletionNode(project.id, null), t("roadmap.completionCleared"));
+        if (data) await onStale();
     };
 
     const handleConnect = (sourceId, targetId, inputId) =>
@@ -279,6 +301,8 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
                 () => removeDeliverable(project.id, node.id, deliverable.id), t("roadmap.deliverableRemoved"))}
             onConnect={handleConnect}
             onDisconnect={(edgeId) => submit(() => deleteEdge(project.id, edgeId))}
+            onSetCompletion={(node, isCompletion) => isCompletion
+                ? setTaskDialog({type: "completion", node}) : handleClearCompletion()}
             onEdit={(node) => setModal({node})}
             onDelete={setDeleteTarget}
         />
@@ -344,7 +368,13 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
                 <Card><p className={styles.message}>{t("roadmap.emptyReadOnly")}</p></Card>
             )}
 
-            {isNarrow && !isEmpty && <NodeList nodes={roadmap.nodes} onSelect={setSelectedId}/>}
+            {isNarrow && !isEmpty && (
+                <NodeList
+                    nodes={roadmap.nodes}
+                    completionNodeId={roadmap.completionNodeId}
+                    onSelect={setSelectedId}
+                />
+            )}
 
             {isNarrow && (
                 <Modal
@@ -421,6 +451,21 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
             >
                 <p>{tRich("roadmap.reopenConfirm", {name: <strong key="name">{taskDialog?.node.title}</strong>})}</p>
                 <p>{t("roadmap.reopenNote")}</p>
+            </ConfirmationModal>
+
+            <ConfirmationModal
+                title={t("roadmap.setCompletion")}
+                isOpen={taskDialog?.type === "completion"}
+                confirmDisabled={isSubmitting}
+                confirmButtonText={t("roadmap.setCompletion")}
+                onConfirm={handleSetCompletion}
+                onCancel={() => setTaskDialog(null)}
+                size="sm"
+            >
+                <p>{tRich("roadmap.setCompletionConfirm", {
+                    name: <strong key="name">{taskDialog?.node.title}</strong>,
+                })}</p>
+                <p>{t("roadmap.setCompletionNote")}</p>
             </ConfirmationModal>
 
             <ExclamationModal

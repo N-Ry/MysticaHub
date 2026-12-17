@@ -65,6 +65,7 @@ import java.util.Optional;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -942,6 +943,82 @@ class RoadmapTest {
         }).when(storage).saveGenerated(any(), any(), any(), anyInt(), any(), any());
         clearInvocations(storage);
         return id;
+    }
+
+    // ===== プロジェクトの完了 =====
+
+    @Test
+    void onlyEditorsChooseCompletionNode() throws Exception {
+        long id = addNode(Type.EVENT);
+        mvc.perform(put(URL + "/completion").contentType(MediaType.APPLICATION_JSON).content("{\"nodeId\": 1}"))
+                .andExpect(status().isForbidden());
+        for (User denied : List.of(member, outsider)) {
+            setCompletion(id, denied).andExpect(status().isForbidden());
+        }
+        assertNull(project.getCompletionNodeId());
+        for (User allowed : List.of(owner, manager, admin)) {
+            setCompletion(id, allowed).andExpect(status().isOk()).andExpect(jsonPath("$.completionNodeId").value(id));
+            setCompletion(null, allowed).andExpect(status().isOk()).andExpect(jsonPath("$.completionNodeId").isEmpty());
+        }
+        setCompletion(999L, owner).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nothingFollowsCompletionNode() throws Exception {
+        long before = addNode(Type.TASK);
+        long last = addNode(Type.TASK);
+        long after = addNode(Type.TASK);
+        addEdge(before, last);
+        addEdge(last, after);
+
+        setCompletion(last, owner).andExpect(jsonPath("$.edges.length()").value(1))
+                .andExpect(jsonPath("$.edges[0].sourceId").value(before));
+        connect(last, after).andExpect(status().isConflict());
+        connect(after, last).andExpect(status().isOk());
+
+        // 別の項目に替えると、またつなげられる
+        setCompletion(after, owner).andExpect(status().isOk());
+        connect(last, after).andExpect(status().isOk());
+    }
+
+    @Test
+    void projectFollowsCompletionNode() throws Exception {
+        long event = addNode(Type.EVENT);
+        long milestone = addNode(Type.MILESTONE);
+        addEdge(event, milestone);
+        setCompletion(milestone, owner).andExpect(jsonPath("$.projectStatus").value("PLANNING"));
+
+        changeStatus(event, Status.DONE, owner).andExpect(jsonPath("$.projectStatus").value("COMPLETED"));
+        changeStatus(event, Status.TODO, owner).andExpect(jsonPath("$.projectStatus").value("ACTIVE"));
+        project.setStatus("CANCELLED");
+        changeStatus(event, Status.DONE, owner).andExpect(jsonPath("$.projectStatus").value("CANCELLED"));
+    }
+
+    @Test
+    void manuallyChosenProjectStatusIsKept() throws Exception {
+        long event = addNode(Type.EVENT);
+        setCompletion(event, owner);
+        project.setStatus("COMPLETED");
+        update(addNode(Type.TASK), "a", "[]", 0).andExpect(jsonPath("$.projectStatus").value("COMPLETED"));
+
+        changeStatus(event, Status.DONE, owner).andExpect(status().isOk());
+        project.setStatus("ACTIVE");
+        update(event, "a", "[]", 0).andExpect(jsonPath("$.projectStatus").value("ACTIVE"));
+    }
+
+    @Test
+    void deletedCompletionNodeIsForgottenWithoutChangingProject() throws Exception {
+        long event = addNode(Type.EVENT);
+        nodes.getFirst().changeStatus(Status.DONE);
+        setCompletion(event, owner).andExpect(jsonPath("$.projectStatus").value("COMPLETED"));
+
+        perform(delete(URL + "/nodes/" + event), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.completionNodeId").isEmpty())
+                .andExpect(jsonPath("$.projectStatus").value("COMPLETED"));
+    }
+
+    private ResultActions setCompletion(Long id, User actor) throws Exception {
+        return perform(put(URL + "/completion").content("{\"nodeId\": %s}".formatted(id)), actor);
     }
 
     // ===== 順番 =====

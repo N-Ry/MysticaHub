@@ -22,10 +22,11 @@ const EVENT_ACTION = {
  */
 export default function NodeDetails({
                                         node, roadmap, canEdit, isSubmitting,
-                                        onChangeStatus, onRunScript, taskHandlers, onAddDeliverable, onRemoveDeliverable, onConnect, onDisconnect, onEdit, onDelete,
+                                        onChangeStatus, onRunScript, taskHandlers, onAddDeliverable, onRemoveDeliverable, onConnect, onDisconnect, onSetCompletion, onEdit, onDelete,
                                     }) {
     const {t, locale} = useI18n();
     const {nodes, edges} = roadmap;
+    const isCompletion = node.id === roadmap.completionNodeId;
     const action = node.type === "EVENT" && node.canChangeStatus && EVENT_ACTION[node.status];
 
     const incoming = edges
@@ -53,6 +54,7 @@ export default function NodeDetails({
                 <Badge variant={NODE_STATUS_VARIANT[node.status]}>
                     {t(`roadmap.statuses.${node.type}.${node.status}`)}
                 </Badge>
+                {isCompletion && <Badge variant="success">{t("roadmap.completionNode")}</Badge>}
                 {node.waiting && <Badge variant="neutral">{t("roadmap.waiting")}</Badge>}
                 {isNodeOverdue(node) && <Badge variant="danger">{t("projects.overdue")}</Badge>}
             </div>
@@ -199,6 +201,20 @@ export default function NodeDetails({
                     </dd>
                 </div>
             </dl>
+
+            {canEdit && (
+                <div>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={isSubmitting}
+                        onClick={() => onSetCompletion(node, !isCompletion)}
+                    >
+                        <i className="bi bi-flag-fill"></i>{" "}
+                        {t(isCompletion ? "roadmap.clearCompletion" : "roadmap.setCompletion")}
+                    </Button>
+                </div>
+            )}
 
             {canEdit && (
                 <div className={styles.footer}>

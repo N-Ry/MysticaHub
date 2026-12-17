@@ -108,7 +108,7 @@ public class RoadmapService {
         nodes.save(node);
         scriptInputs.update(node, request.inputs());
         assign(node, request.assigneeIds(), List.of(), project, current, user);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     @Transactional
@@ -128,7 +128,7 @@ public class RoadmapService {
                 .filter(assignee -> assignee.getNode().getId().equals(nodeId))
                 .toList();
         assign(node, request.assigneeIds(), assigned, project, current, user);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     @Transactional
@@ -146,8 +146,11 @@ public class RoadmapService {
         scriptInputs.removeAll(node);
         deliverables.removeAll(node);
         nodes.delete(node);
+        if (nodeId.equals(project.getCompletionNodeId())) {
+            project.clearCompletionNode();
+        }
         notifier.handled(node);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     /** 動かしている間に削除された項目は無視する */
@@ -185,7 +188,7 @@ public class RoadmapService {
         }
 
         node.changeStatus(status);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     // ===== 成果物と承認 =====
@@ -243,7 +246,7 @@ public class RoadmapService {
             node.sendBack(user.getUser(), request.comment().strip());
         }
         notifier.reviewed(node, submitter, user.getUser());
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     @Transactional
@@ -254,7 +257,7 @@ public class RoadmapService {
         requireState(node.type() == Type.TASK && node.isDone());
 
         node.reopen();
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     /** 担当者もできる、タスクの変更 */
@@ -266,7 +269,7 @@ public class RoadmapService {
         requireValid(node.type() == Type.TASK);
 
         change.accept(node);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     /** 確認している間に中身が変わらないよう、提出してからは成果物や状態を変えられない */
@@ -326,7 +329,7 @@ public class RoadmapService {
         requireState(node.status() == Status.IN_PROGRESS && job.startedAt().equals(node.getRanAt()));
 
         change.accept(node);
-        return toResponse(project, members.findByProject(projectId), user);
+        return finish(project, members.findByProject(projectId), user);
     }
 
     private static RoadmapScript.File toScriptFile(FileMetadata file) {
@@ -428,6 +431,9 @@ public class RoadmapService {
         // 画面を開いた後に、マイルストーンに入力が設定されていた
         requireState(inputId != null || !scriptInputs.findByNode(projectId).containsKey(targetId));
 
+        // 完了の項目の後には、何も続けられない
+        requireState(!sourceId.equals(project.getCompletionNodeId()));
+
         List<RoadmapEdge> currentEdges = edges.findByProject(projectId);
         requireState(!new RoadmapGraph(nodes.findByProject(projectId), currentEdges, Set.of())
                 .wouldLoop(sourceId, targetId));
@@ -445,7 +451,7 @@ public class RoadmapService {
                 .ifPresentOrElse(
                         edge -> edge.setInput(input),
                         () -> edges.save(new RoadmapEdge(source, target, input)));
-        return toResponse(project, current, user);
+        return finish(project, current, user);
     }
 
     private RoadmapScriptInput findInput(Long projectId, Long nodeId, Long inputId) {
@@ -465,7 +471,45 @@ public class RoadmapService {
                 .filter(edge -> edge.getId().equals(edgeId))
                 .findFirst()
                 .ifPresent(edges::delete);
-        return toResponse(project, current, user);
+        return finish(project, current, user);
+    }
+
+    // ===== プロジェクトの完了 =====
+
+    /**
+     * 完了すると、プロジェクトも完了になる項目を決める。後には何も続けられないため、次の項目への線は外す。
+     *
+     * @param nodeId 決めていない状態に戻すなら null。プロジェクトの状態は変えない
+     */
+    @Transactional
+    public RoadmapResponse setCompletionNode(Long projectId, Long nodeId, SecurityUser user) {
+        Project project = findForUpdate(projectId);
+        List<ProjectMember> current = requireEditor(project, user);
+
+        if (nodeId == null) {
+            project.clearCompletionNode();
+        } else {
+            project.setCompletionNodeId(findNode(projectId, nodeId).getId());
+            edges.deleteAll(edges.findByProject(projectId).stream()
+                    .filter(edge -> edge.getSource().getId().equals(nodeId))
+                    .toList());
+        }
+        return finish(project, current, user);
+    }
+
+    /** 変更した後に呼ぶ。マイルストーンの達成は保存していないため、完了の項目が終わったかを毎回確かめる */
+    private RoadmapResponse finish(Project project, List<ProjectMember> members, SecurityUser user) {
+        Long completionNodeId = project.getCompletionNodeId();
+        if (completionNodeId != null) {
+            List<RoadmapEdge> currentEdges = edges.findByProject(project.getId());
+            Map<Long, List<InputFiles>> inputsByNode = findInputFiles(
+                    scriptInputs.findByNode(project.getId()), currentEdges,
+                    deliverables.findByNode(project.getId(), user));
+            project.updateCompletion(new RoadmapGraph(
+                    nodes.findByProject(project.getId()), currentEdges, findUnfilled(inputsByNode)
+            ).isDone(completionNodeId));
+        }
+        return toResponse(project, members, user);
     }
 
     private RoadmapResponse toResponse(Project project, List<ProjectMember> members, SecurityUser user) {
@@ -494,6 +538,8 @@ public class RoadmapService {
                                 edge.getId(), edge.getSource().getId(), edge.getTarget().getId(),
                                 edge.getInput() == null ? null : edge.getInput().getId()))
                         .toList(),
+                project.getCompletionNodeId(),
+                project.getStatus(),
                 canEdit
         );
     }

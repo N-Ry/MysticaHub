@@ -15,7 +15,7 @@ async function request(projectId, path = "", method = "GET", body) {
     return response.status === 204 ? null : response.json();
 }
 
-// moveNodes 以外は、どれも更新後のロードマップ全体（{nodes, edges, canEdit}）を返す
+// moveNodes 以外は、どれも更新後のロードマップ全体（{nodes, edges, completionNodeId, projectStatus, canEdit}）を返す
 
 export const getRoadmap = (projectId) => request(projectId);
 
@@ -54,6 +54,9 @@ export const reopenTask = (projectId, nodeId) => request(projectId, `/nodes/${no
 
 /** 加工に失敗したときも成功として返り、その node の script.failed が true になる */
 export const runScript = (projectId, nodeId) => request(projectId, `/nodes/${nodeId}/run`, "POST");
+
+/** 完了すると、プロジェクトも完了になる項目を決める。nodeId が null なら、決めていない状態に戻す */
+export const setCompletionNode = (projectId, nodeId) => request(projectId, "/completion", "PUT", {nodeId});
 
 /** inputId は、つなぐ先に入力があるときだけ渡す。すでに別の入力につながっていれば、そこから移る */
 export const addEdge = (projectId, sourceId, targetId, inputId = null) =>
