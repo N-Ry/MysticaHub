@@ -1,3 +1,8 @@
+/* 中身の長さでスクロールバーの有無が変わっても横幅がずれないよう、常に場所を空けておく */
+:global(html):has(.layout) {
+    scrollbar-gutter: stable;
+}
+
 .layout {
     display: flex;
     width: 100%;
