@@ -79,7 +79,7 @@ public interface DashboardRepository extends Repository<FileMetadata, Long> {
     @Query("select count(o) from WorldOverride o where o.status = :status")
     long countOverrides(WorldOverride.Status status);
 
-    @Query("select count(u) from User u where u.enabled = false and u.locked = false")
+    @Query("select count(u) from User u where u.enabled = false and u.locked = false and u.rejected = false")
     long countPendingUsers();
 
     /** 自分が立ち上げたか、管理者になっているプロジェクトの、承認待ちのタスク。終わったプロジェクトは除く */

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import {Link, useSearchParams} from "react-router-dom";
 import { changeUserRole, changeUserStatus, getRoles, getUsers } from "../../../../api/usersApi.js";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
@@ -25,14 +26,44 @@ const STATUS_FILTERS = [
     {value: "locked", labelKey: "users.locked"},
 ];
 
-// 状態ごとにできる操作
-const STATUS_ACTION = {
-    pending: {name: "enable", labelKey: "users.enable", doneKey: "users.enabledDone", variant: "primary"},
-    enabled: {name: "lock", labelKey: "users.lock", doneKey: "users.lockedDone", variant: "secondary"},
-    locked: {name: "unlock", labelKey: "users.unlock", doneKey: "users.unlockedDone", variant: "secondary"},
+const ACTIONS = {
+    enable: {name: "enable", labelKey: "users.enable", doneKey: "users.enabledDone", variant: "primary"},
+    reject: {name: "reject", labelKey: "users.reject", doneKey: "users.rejectedDone", variant: "secondary"},
+    restore: {name: "restore", labelKey: "users.restore", doneKey: "users.restoredDone", variant: "secondary"},
+    lock: {name: "lock", labelKey: "users.lock", doneKey: "users.lockedDone", variant: "secondary"},
+    unlock: {name: "unlock", labelKey: "users.unlock", doneKey: "users.unlockedDone", variant: "secondary"},
 };
 
+// 状態ごとにできる操作
+const STATUS_ACTIONS = {
+    pending: [ACTIONS.reject, ACTIONS.enable],
+    enabled: [ACTIONS.lock],
+    locked: [ACTIONS.unlock],
+    rejected: [ACTIONS.restore],
+};
+
+// 実行する前に確認する操作
+const CONFIRMATIONS = {
+    lock: {titleKey: "users.lockTitle", promptKey: "users.lockConfirm", noteKey: "users.lockNote"},
+    reject: {titleKey: "users.rejectTitle", promptKey: "users.rejectConfirm", noteKey: "users.rejectNote"},
+};
+
+// 却下したユーザーは通常の一覧には含まれず、専用のタブだけに表示する
+const VIEWS = [
+    {id: "users", to: "/users", icon: "bi-people", labelKey: "users.views.users"},
+    {id: "rejected", to: "/users?view=rejected", icon: "bi-person-x", labelKey: "users.rejected"},
+];
+
 export default function UserList() {
+    const [searchParams] = useSearchParams();
+    const view = searchParams.get("view") === "rejected" ? "rejected" : "users";
+
+    // key でタブの切り替え時に検索条件とページをリセットする
+    return <UserListContent key={view} view={view}/>;
+}
+
+function UserListContent({view}) {
+    const isRejectedView = view === "rejected";
     const {t, tRich, locale} = useI18n();
     const {user: currentUser} = useAuth();
     const [users, setUsers] = useState([]);
@@ -43,7 +74,8 @@ export default function UserList() {
     const [roles, setRoles] = useState([]);
     const [roleTarget, setRoleTarget] = useState(null); // ロールを変更中のユーザー
     const [loading, setLoading] = useState(true);
-    const [lockTarget, setLockTarget] = useState(null); // ロックの確認中のユーザー
+    const [confirming, setConfirming] = useState(null); // 確認中の操作（{user, action}）
+    const [reloadCount, setReloadCount] = useState(0);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const {showError} = useError();
     const {showSuccess} = useSuccess();
@@ -62,7 +94,7 @@ export default function UserList() {
         async function loadUsers() {
             setLoading(true);
             try {
-                const data = await getUsers(page - 1, PAGE_SIZE, filters);
+                const data = await getUsers(page - 1, PAGE_SIZE, isRejectedView ? {...filters, status: "rejected"} : filters);
                 if (ignore) return;
 
                 setUsers(data.content);
@@ -83,10 +115,12 @@ export default function UserList() {
         return () => {
             ignore = true;
         };
-    }, [page, filters, showError, t]);
+    }, [page, filters, isRejectedView, reloadCount, showError, t]);
 
     const getUserStatus = (user) => {
-        if (user.locked) {
+        if (user.rejected) {
+            return "rejected"
+        } else if (user.locked) {
             return "locked"
         } else if (user.enabled) {
             return "enabled"
@@ -123,8 +157,14 @@ export default function UserList() {
         setIsSubmitting(true);
         try {
             const updated = await changeUserStatus(user.id, action.name);
-            replaceUser(updated);
-            setLockTarget(null);
+            if (updated.rejected === isRejectedView) {
+                replaceUser(updated);
+            } else if (users.length === 1 && page > 1) {
+                setPage(page - 1); // 最後の 1 人がいなくなったページには留まらない
+            } else {
+                setReloadCount((count) => count + 1);
+            }
+            setConfirming(null);
             showSuccess(t(action.doneKey, {name: updated.displayName}));
         } catch (error) {
             showError(getFriendlyErrorMessage(error));
@@ -158,19 +198,34 @@ export default function UserList() {
         );
     };
 
-    const renderAction = (user) => {
-        const action = STATUS_ACTION[getUserStatus(user)];
-        const handleClick = () => action.name === "lock" ? setLockTarget(user) : changeStatus(user, action);
+    const renderActions = (user) => (
+        <div className={styles.buttons}>
+            {STATUS_ACTIONS[getUserStatus(user)].map((action) => (
+                <Button
+                    key={action.name}
+                    variant={action.variant}
+                    size="sm"
+                    disabled={isSubmitting}
+                    onClick={() => CONFIRMATIONS[action.name] ? setConfirming({user, action}) : changeStatus(user, action)}
+                >
+                    {t(action.labelKey)}
+                </Button>
+            ))}
+        </div>
+    );
 
-        return (
-            <Button variant={action.variant} size="sm" disabled={isSubmitting} onClick={handleClick}>
-                {t(action.labelKey)}
-            </Button>
-        );
-    };
+    const confirmation = confirming && CONFIRMATIONS[confirming.action.name];
 
     return (
         <Page title={t("users.title")} subtitle={t("users.subtitle")} className={styles.page}>
+            <nav className={styles.tabs} aria-label={t("users.views.label")}>
+                {VIEWS.map(({id, to, icon, labelKey}) => (
+                    <Link key={id} to={to} replace className={styles.tab} aria-current={view === id ? "page" : undefined}>
+                        <i className={`bi ${icon}`}></i> {t(labelKey)}
+                    </Link>
+                ))}
+            </nav>
+
             <FilterBar
                 placeholder={t("users.search")}
                 onSearch={(keyword) => changeFilters({keyword})}
@@ -178,13 +233,15 @@ export default function UserList() {
                 onApply={changeFilters}
                 renderFilters={(draft, change) => (
                     <>
-                        <FilterField
-                            label={t("users.status")}
-                            allLabel={t("users.allStatuses")}
-                            value={draft.status}
-                            onChange={(status) => change({status})}
-                            options={STATUS_FILTERS.map(({value, labelKey}) => ({value, label: t(labelKey)}))}
-                        />
+                        {!isRejectedView && (
+                            <FilterField
+                                label={t("users.status")}
+                                allLabel={t("users.allStatuses")}
+                                value={draft.status}
+                                onChange={(status) => change({status})}
+                                options={STATUS_FILTERS.map(({value, labelKey}) => ({value, label: t(labelKey)}))}
+                            />
+                        )}
                         <FilterField
                             label={t("users.role")}
                             allLabel={t("users.allRoles")}
@@ -214,13 +271,15 @@ export default function UserList() {
                         <th>{t("users.status")}</th>
                         <th>{t("users.created")}</th>
                         <th className={styles.lastLogin}>{t("users.lastLogin")}</th>
-                        <th></th>
+                        <th className={styles.actions}></th>
                     </tr>
                 </thead>
 
                 <tbody>
                 {users.length === 0 && !loading && (
-                    <tr><td colSpan={7} className={styles.empty}>{t("search.noResults")}</td></tr>
+                    <tr><td colSpan={7} className={styles.empty}>
+                        {t(isRejectedView && !filters.keyword && !isFiltered ? "users.noRejected" : "search.noResults")}
+                    </td></tr>
                 )}
                 {users.map(user => (
                     <tr key={user.id}>
@@ -251,7 +310,7 @@ export default function UserList() {
                         <td className={styles.actions}>
                             {user.id === currentUser?.id
                                 ? <Badge variant="neutral">{t("users.you")}</Badge>
-                                : renderAction(user)}
+                                : renderActions(user)}
                         </td>
                     </tr>
                 ))}
@@ -270,20 +329,20 @@ export default function UserList() {
             )}
 
             <ExclamationModal
-                title={t("users.lockTitle")}
-                isOpen={lockTarget !== null}
+                title={confirmation && t(confirmation.titleKey)}
+                isOpen={confirming !== null}
                 confirmDisabled={isSubmitting}
-                confirmButtonText={t("users.lock")}
-                onConfirm={() => changeStatus(lockTarget, STATUS_ACTION.enabled)}
-                onCancel={() => setLockTarget(null)}
+                confirmButtonText={confirming && t(confirming.action.labelKey)}
+                onConfirm={() => changeStatus(confirming.user, confirming.action)}
+                onCancel={() => setConfirming(null)}
                 size="sm"
             >
                 <p>
-                    {lockTarget && tRich("users.lockConfirm", {
-                        name: <strong key="name">{lockTarget.displayName}</strong>,
+                    {confirming && tRich(confirmation.promptKey, {
+                        name: <strong key="name">{confirming.user.displayName}</strong>,
                     })}
                 </p>
-                <p>{t("users.lockNote")}</p>
+                <p>{confirmation && t(confirmation.noteKey)}</p>
             </ExclamationModal>
         </Page>
     );

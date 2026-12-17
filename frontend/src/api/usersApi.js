@@ -42,7 +42,7 @@ export async function changeUserRole(id, role) {
     return response.json();
 }
 
-// action: "enable" | "lock" | "unlock"。更新後のユーザーを返す
+// action: "enable" | "reject" | "restore" | "lock" | "unlock"。更新後のユーザーを返す
 export async function changeUserStatus(id, action) {
     const response = await fetch(`/api/user/${id}/${action}`, {
             method: "POST",

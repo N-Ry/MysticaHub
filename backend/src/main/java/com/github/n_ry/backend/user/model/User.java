@@ -39,6 +39,11 @@ public class User {
     @Column(nullable = false)
     private boolean locked = false;
 
+    // 登録を却下したか。既存の行にも値が入るよう、DB 側の初期値を付ける
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean rejected = false;
+
     @ManyToMany(fetch=FetchType.EAGER)
     @JoinTable(
             name = "user_roles",

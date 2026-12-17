@@ -34,7 +34,7 @@
 
 /* 列が重ならない幅。狭い画面では横にスクロールする */
 .page div table {
-    min-width: 1200px;
+    min-width: 1280px;
 }
 
 .page .wide {
@@ -51,5 +51,41 @@
 }
 
 .page .actions {
+    width: 200px;
     text-align: right;
+}
+
+.buttons {
+    display: inline-flex;
+    gap: 8px;
+}
+
+.tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+}
+
+.tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    color: var(--text-secondary);
+    border-bottom: 2px solid transparent;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.tab:hover {
+    color: var(--text);
+}
+
+.tab[aria-current="page"] {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
 }
