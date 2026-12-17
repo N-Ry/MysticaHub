@@ -10,6 +10,7 @@ const toBackups = () => "/server?tab=backups";
 // ロールはプロフィールで確かめられる
 const toProfile = (id, user) => `/users/${user.username}`;
 
+const toProject = (id) => `/projects/${id}`;
 const toTask = (id, user, projectId) => getTaskPath(projectId, id);
 
 const TYPE_VIEW = {
@@ -31,6 +32,8 @@ const TYPE_VIEW = {
     CHANGE_READY: {icon: "bi-box-arrow-in-down", variant: "warning", to: toChange},
     OVERRIDE_SUBMITTED: {icon: "bi-clipboard-check", variant: "warning", to: toOverride},
     OVERRIDE_READY: {icon: "bi-globe-asia-australia", variant: "warning", to: toOverride},
+    PROJECT_JOINED: {icon: "bi-person-plus", variant: "success", to: toProject},
+    TASK_ASSIGNED: {icon: "bi-person-check", variant: "warning", to: toTask},
     TASK_SUBMITTED: {icon: "bi-clipboard-check", variant: "warning", to: toTask},
     TASK_APPROVED: {icon: "bi-check-circle", variant: "success", to: toTask},
     TASK_RETURNED: {icon: "bi-arrow-return-left", variant: "danger", to: toTask},

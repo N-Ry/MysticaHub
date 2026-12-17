@@ -4,6 +4,7 @@ import com.github.n_ry.backend.notification.model.NotificationType;
 import com.github.n_ry.backend.notification.model.NotificationType.Target;
 import com.github.n_ry.backend.notification.service.NotificationEvent;
 import com.github.n_ry.backend.notification.service.TargetHandledEvent;
+import com.github.n_ry.backend.project.model.Project;
 import com.github.n_ry.backend.project.model.ProjectMember;
 import com.github.n_ry.backend.project.model.RoadmapAssignee;
 import com.github.n_ry.backend.project.model.RoadmapNode;
@@ -20,7 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
-/** タスクの提出・承認・期日を、関係する人に知らせる */
+/** プロジェクトへの参加と、タスクの担当・提出・承認・期日を、関係する人に知らせる */
 @Component
 public class RoadmapNotifier {
     private static final ZoneId ZONE = ZoneId.of("Asia/Tokyo");
@@ -31,6 +32,16 @@ public class RoadmapNotifier {
     public RoadmapNotifier(RoadmapAssigneeRepository assignees, ApplicationEventPublisher events) {
         this.assignees = assignees;
         this.events = events;
+    }
+
+    void joined(Project project, User added, User actor) {
+        events.publishEvent(NotificationEvent.toProjectUser(
+                NotificationType.PROJECT_JOINED, added, project.getId(), project.getName(), actor));
+    }
+
+    /** @param added 新しく担当になった人だけを渡す */
+    void assigned(RoadmapNode node, List<User> added, User actor) {
+        send(NotificationType.TASK_ASSIGNED, node, actor, null, added.stream());
     }
 
     /** 立ち上げユーザーと管理者に知らせる。サイトの管理者も承認できるが、参加していないプロジェクトの分は送らない */

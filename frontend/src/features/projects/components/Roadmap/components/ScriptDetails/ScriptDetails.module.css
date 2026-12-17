@@ -14,17 +14,3 @@ p.stale.stale {
     color: var(--text-secondary);
     font-size: 12px;
 }
-
-.inputs {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.inputs li {
-    padding: 4px 0;
-}
-
-.inputs a {
-    color: var(--primary);
-}

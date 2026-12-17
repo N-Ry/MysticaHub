@@ -30,7 +30,8 @@ public class RoadmapController {
 
     public record DeliverableRequest(Long fileId) {}
 
-    public record EdgeRequest(Long sourceId, Long targetId) {}
+    /** @param inputId target に入力があるときだけ必要 */
+    public record EdgeRequest(Long sourceId, Long targetId, Long inputId) {}
 
     private final RoadmapService service;
     private final RoadmapScriptRunner scriptRunner;
@@ -156,7 +157,7 @@ public class RoadmapController {
             @RequestBody EdgeRequest request,
             @AuthenticationPrincipal SecurityUser user
     ) {
-        return service.addEdge(projectId, request.sourceId(), request.targetId(), user);
+        return service.addEdge(projectId, request.sourceId(), request.targetId(), request.inputId(), user);
     }
 
     @DeleteMapping("/edges/{edgeId}")

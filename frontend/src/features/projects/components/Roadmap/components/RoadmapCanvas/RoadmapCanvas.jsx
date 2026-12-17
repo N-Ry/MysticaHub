@@ -2,7 +2,7 @@ import {useMemo} from "react";
 import {Background, Controls, MarkerType, ReactFlow} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {useI18n} from "../../../../../../i18n/index.js";
-import {wouldLoop} from "../../../../../../utils/roadmap.js";
+import {getConnectionProblem} from "../../../../../../utils/roadmap.js";
 import {useTheme} from "../../../../../../utils/theme.js";
 import RoadmapNode from "../RoadmapNode/RoadmapNode.jsx";
 import styles from "./RoadmapCanvas.module.css";
@@ -16,7 +16,7 @@ const FIT_PADDING = 0.2;
  * グラフの中では ID を文字列で扱うため、親には数値に戻して渡す。
  */
 export default function RoadmapCanvas({
-                                          flowNodes, roadmap, selectedId, fitMaxZoom = 1, onNodesChange, onSelect, onConnect, onLoop,
+                                          flowNodes, roadmap, selectedId, fitMaxZoom = 1, onNodesChange, onSelect, onConnect, onReject,
                                           onInit,
                                       }) {
     const {t} = useI18n();
@@ -34,12 +34,13 @@ export default function RoadmapCanvas({
     const flowEdges = useMemo(() => {
         const doneIds = new Set(nodes.filter(({status}) => status === "DONE").map(({id}) => id));
 
-        return edges.map(({id, sourceId, targetId}) => {
+        return edges.map(({id, sourceId, targetId, inputId}) => {
             const color = doneIds.has(sourceId) ? "var(--primary)" : "var(--text-muted)";
             return {
                 id: String(id),
                 source: String(sourceId),
                 target: String(targetId),
+                targetHandle: inputId === null ? null : String(inputId),
                 style: {stroke: color, strokeWidth: 2},
                 markerEnd: {type: MarkerType.ArrowClosed, color},
             };
@@ -58,13 +59,20 @@ export default function RoadmapCanvas({
         onNodesChange(changes);
     };
 
-    const isValidConnection = ({source, target}) => !wouldLoop(edges, Number(source), Number(target));
+    const toInputId = (handleId) => handleId ? Number(handleId) : null;
 
-    // 循環する線は、離しても何も起きないように見えるため、理由を伝える
+    const getProblem = ({source, target, targetHandle}) =>
+        getConnectionProblem(roadmap, Number(source), Number(target), toInputId(targetHandle));
+
+    // つなげない線は、離しても何も起きないように見えるため、理由を伝える
     const handleConnectEnd = (event, {isValid, fromNode, toNode, fromHandle, toHandle}) => {
-        if (isValid !== false || !toNode || fromNode.id === toNode.id || fromHandle?.type === toHandle?.type) return;
+        if (isValid !== false || !toNode || !toHandle || fromNode.id === toNode.id || fromHandle.type === toHandle.type) return;
 
-        onLoop();
+        // 左の端子から引いたときは、始点が後の項目になる
+        const [source, target, targetHandle] = fromHandle.type === "source"
+            ? [fromNode, toNode, toHandle] : [toNode, fromNode, fromHandle];
+        const problem = getProblem({source: source.id, target: target.id, targetHandle: targetHandle.id});
+        if (problem) onReject(problem);
     };
 
     return (
@@ -75,9 +83,10 @@ export default function RoadmapCanvas({
             nodes={selectableNodes}
             edges={flowEdges}
             onNodesChange={handleNodesChange}
-            onConnect={({source, target}) => onConnect(Number(source), Number(target))}
+            onConnect={({source, target, targetHandle}) =>
+                onConnect(Number(source), Number(target), toInputId(targetHandle))}
             onConnectEnd={handleConnectEnd}
-            isValidConnection={isValidConnection}
+            isValidConnection={(connection) => getProblem(connection) === null}
             onInit={onInit}
             nodesDraggable={canEdit}
             nodesConnectable={canEdit}

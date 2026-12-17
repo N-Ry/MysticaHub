@@ -14,6 +14,7 @@ import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapDeliverableRepository;
 import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapScriptInputRepository;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
 import com.github.n_ry.backend.user.model.User;
 import com.github.n_ry.backend.user.repository.UserRepository;
@@ -37,6 +38,7 @@ public class ProjectService {
     private final FileMetadataRepository files;
     private final RoadmapNodeRepository nodes;
     private final RoadmapEdgeRepository edges;
+    private final RoadmapScriptInputRepository scriptInputs;
     private final RoadmapAssigneeRepository assignees;
     private final RoadmapDeliverableRepository deliverables;
     private final RoadmapNotifier notifier;
@@ -49,6 +51,7 @@ public class ProjectService {
             FileMetadataRepository files,
             RoadmapNodeRepository nodes,
             RoadmapEdgeRepository edges,
+            RoadmapScriptInputRepository scriptInputs,
             RoadmapAssigneeRepository assignees,
             RoadmapDeliverableRepository deliverables,
             RoadmapNotifier notifier,
@@ -60,6 +63,7 @@ public class ProjectService {
         this.files = files;
         this.nodes = nodes;
         this.edges = edges;
+        this.scriptInputs = scriptInputs;
         this.assignees = assignees;
         this.deliverables = deliverables;
         this.notifier = notifier;
@@ -127,6 +131,7 @@ public class ProjectService {
         deliverables.deleteByProject(id);
         assignees.deleteByProject(id);
         edges.deleteByProject(id);
+        scriptInputs.deleteByProject(id);
         nodes.deleteByProject(id);
         members.deleteByProject(id);
         projects.delete(project);
@@ -173,6 +178,7 @@ public class ProjectService {
                     .filter(found -> found.isEnabled() && !found.isLocked())
                     .orElseThrow(ProjectService::notFound);
             members.save(new ProjectMember(project, added, role));
+            notifier.joined(project, added, user.getUser());
         }
         return toResponse(project, members.findByProject(id), user);
     }

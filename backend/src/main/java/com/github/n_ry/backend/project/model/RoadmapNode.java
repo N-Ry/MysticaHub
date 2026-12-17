@@ -69,6 +69,11 @@ public class RoadmapNode {
     @Column(columnDefinition = "text[]")
     private List<String> requiredTags;
 
+    /** 成果物のファイルに使える拡張子。空なら制限しない。この列より前に作られた項目では null */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(columnDefinition = "text[]")
+    private List<String> allowedExtensions;
+
     /** RoadmapScript の名前。スクリプトだけで使う */
     private String script;
 

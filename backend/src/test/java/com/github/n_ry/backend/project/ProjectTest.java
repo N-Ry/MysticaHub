@@ -4,6 +4,8 @@ import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.CustomUserDetailsService;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.config.SecurityConfig;
+import com.github.n_ry.backend.notification.model.NotificationType;
+import com.github.n_ry.backend.notification.service.NotificationEvent;
 import com.github.n_ry.backend.project.controller.ProjectController;
 import com.github.n_ry.backend.project.dto.ProjectProgress;
 import com.github.n_ry.backend.project.model.Project;
@@ -14,6 +16,7 @@ import com.github.n_ry.backend.project.repository.RoadmapAssigneeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapDeliverableRepository;
 import com.github.n_ry.backend.project.repository.RoadmapEdgeRepository;
 import com.github.n_ry.backend.project.repository.RoadmapNodeRepository;
+import com.github.n_ry.backend.project.repository.RoadmapScriptInputRepository;
 import com.github.n_ry.backend.project.service.ProjectAccessPolicy;
 import com.github.n_ry.backend.project.service.ProjectService;
 import com.github.n_ry.backend.project.service.RoadmapNotifier;
@@ -28,6 +31,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -59,6 +64,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         SecurityConfig.class, RoleChecker.class, CustomUserDetailsService.class,
         ProjectService.class, RoadmapNotifier.class, ProjectAccessPolicy.class
 })
+@RecordApplicationEvents
 class ProjectTest {
     private static final String URL = "/api/projects/10";
     private static final String AS_MEMBER = "{\"role\": \"MEMBER\"}";
@@ -66,6 +72,8 @@ class ProjectTest {
 
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    private ApplicationEvents events;
     @MockitoBean
     private UserRepository users;
     @MockitoBean
@@ -76,6 +84,8 @@ class ProjectTest {
     private FileMetadataRepository files;
     @MockitoBean
     private RoadmapNodeRepository nodes;
+    @MockitoBean
+    private RoadmapScriptInputRepository scriptInputs;
     @MockitoBean
     private RoadmapEdgeRepository edges;
     @MockitoBean
@@ -248,6 +258,20 @@ class ProjectTest {
         perform(put(URL + "/members/3").content(AS_MANAGER), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.members[1].role").value("MANAGER"));
         assertEquals(3, saved.size());
+    }
+
+    @Test
+    void addedMembersAreToldButRoleChangesAreNot() throws Exception {
+        perform(put(URL + "/members/4").content(AS_MANAGER), manager).andExpect(status().isForbidden());
+        perform(put(URL + "/members/4").content(AS_MEMBER), manager).andExpect(status().isOk());
+        perform(put(URL + "/members/4").content(AS_MANAGER), owner).andExpect(status().isOk());
+
+        List<NotificationEvent> sent = events.stream(NotificationEvent.class).toList();
+        assertEquals(1, sent.size());
+        assertEquals(NotificationType.PROJECT_JOINED, sent.getFirst().type());
+        assertEquals(4L, sent.getFirst().recipientId());
+        assertEquals(10L, sent.getFirst().projectId());
+        assertEquals(2L, sent.getFirst().actorId());
     }
 
     @Test

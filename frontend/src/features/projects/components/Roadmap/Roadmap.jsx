@@ -183,10 +183,17 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
     const handleSave = async (values) => {
         const {node} = modal;
         const data = await (node
-            ? submit(() => updateNode(project.id, node.id, values, node.version), t("roadmap.updated"))
+            ? submit(() => updateNode(project.id, node.id, values, node.version))
             : submit(() => addNode(project.id, values, getNewPosition()), t("roadmap.created", {name: values.title})));
         if (!data) return;
 
+        if (node) {
+            // 条件を変えると、合わなくなった線はバックエンドで外れる
+            const keptIds = new Set(data.edges.map(({id}) => id));
+            const isRemoved = roadmap.edges.some(({id, sourceId, targetId}) =>
+                !keptIds.has(id) && (sourceId === node.id || targetId === node.id));
+            showSuccess(t(isRemoved ? "roadmap.linksRemoved" : "roadmap.updated"));
+        }
         setModal(null);
         if (!node) setSelectedId(Math.max(...data.nodes.map(({id}) => id)));
     };
@@ -242,7 +249,8 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
         setTaskDialog(null);
     };
 
-    const handleConnect = (sourceId, targetId) => submit(() => addEdge(project.id, sourceId, targetId));
+    const handleConnect = (sourceId, targetId, inputId) =>
+        submit(() => addEdge(project.id, sourceId, targetId, inputId));
 
     if (!roadmap) {
         return (
@@ -303,7 +311,7 @@ export default function Roadmap({project, participantsVersion, detailsContainer,
                     onNodesChange={handleNodesChange}
                     onSelect={setSelectedId}
                     onConnect={handleConnect}
-                    onLoop={() => showError(t("roadmap.cycle"))}
+                    onReject={(messageKey) => showError(t(messageKey))}
                     onInit={(instance) => {
                         flowRef.current = instance;
                     }}

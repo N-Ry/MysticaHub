@@ -4,6 +4,7 @@ import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.project.dto.RoadmapResponse.Deliverable;
 import com.github.n_ry.backend.project.dto.RoadmapResponse.FileState;
 import com.github.n_ry.backend.project.model.RoadmapDeliverable;
+import com.github.n_ry.backend.project.model.RoadmapFileType;
 import com.github.n_ry.backend.project.model.RoadmapNode;
 import com.github.n_ry.backend.project.repository.RoadmapDeliverableRepository;
 import com.github.n_ry.backend.storage.model.FileMetadata;
@@ -31,6 +32,16 @@ public class RoadmapDeliverables {
     public RoadmapDeliverables(RoadmapDeliverableRepository deliverables, FileMetadataRepository files) {
         this.deliverables = deliverables;
         this.files = files;
+    }
+
+    /** 項目が出すファイルの条件。ファイルを出さない項目では null */
+    static RoadmapFileType fileTypeOf(RoadmapNode node) {
+        return switch (node.type()) {
+            case TASK -> new RoadmapFileType(node.getRequiredTags(), node.getAllowedExtensions());
+            case SCRIPT -> new RoadmapFileType(
+                    List.of(), List.of(RoadmapScript.valueOf(node.getScript()).extension()));
+            case MILESTONE, EVENT -> null;
+        };
     }
 
     /** 項目の ID ごとの成果物 */
@@ -93,13 +104,16 @@ public class RoadmapDeliverables {
         deliverables.deleteAll(findOf(node));
     }
 
-    /** 成果物が 1 件以上あり、どれも全員が確認でき、必須のタグが付いているか。確認できたら、いまの名前を残す */
+    /** 成果物が 1 件以上あり、どれも全員が確認でき、タグと拡張子の条件を満たすか。確認できたら、いまの名前を残す */
     boolean confirmReady(RoadmapNode node) {
         List<RoadmapDeliverable> current = findOf(node);
         Map<Long, FileMetadata> filesById = findFiles(current);
+        RoadmapFileType fileType = fileTypeOf(node);
         boolean confirmed = !current.isEmpty() && current.stream()
                 .map(deliverable -> filesById.get(deliverable.getFileId()))
-                .allMatch(file -> stateOf(file) == FileState.PUBLIC && findMissingTags(node, file).isEmpty());
+                .allMatch(file -> stateOf(file) == FileState.PUBLIC
+                        && fileType.findMissingTags(file.getTags()).isEmpty()
+                        && fileType.allowsExtensionOf(file.getName()));
 
         if (confirmed) {
             current.forEach(deliverable -> deliverable.rememberName(filesById.get(deliverable.getFileId())));
@@ -122,21 +136,15 @@ public class RoadmapDeliverables {
     private static Deliverable toResponse(RoadmapDeliverable deliverable, FileMetadata file, SecurityUser user) {
         FileState state = stateOf(file);
         if (file == null) {
-            return new Deliverable(deliverable.getId(), null, deliverable.getName(), state, List.of());
+            return new Deliverable(deliverable.getId(), null, deliverable.getName(), state, List.of(), true);
         }
         // 非公開のファイルがあることだけを伝え、名前とタグは見せない
+        RoadmapFileType fileType = fileTypeOf(deliverable.getNode());
         boolean visible = FileAccessPolicy.canView(file, user);
         return new Deliverable(
                 deliverable.getId(), visible ? file.getId() : null, visible ? file.getName() : null, state,
-                visible ? findMissingTags(deliverable.getNode(), file) : List.of());
-    }
-
-    /** ファイルのタグは入力したままの大文字・小文字で保存されている */
-    private static List<String> findMissingTags(RoadmapNode node, FileMetadata file) {
-        List<String> tags = file.getTags() == null ? List.of() : file.getTags();
-        return node.getRequiredTags().stream()
-                .filter(required -> tags.stream().noneMatch(required::equalsIgnoreCase))
-                .toList();
+                visible ? fileType.findMissingTags(file.getTags()) : List.of(),
+                !visible || fileType.allowsExtensionOf(file.getName()));
     }
 
     private static FileState stateOf(FileMetadata file) {

@@ -2,7 +2,7 @@ import {Link} from "react-router-dom";
 import Badge from "../../../../../../components/common/Badge/Badge.jsx";
 import {Button} from "../../../../../../components/common/Buttons/Buttons.jsx";
 import {useI18n} from "../../../../../../i18n/index.js";
-import MissingTags from "../MissingTags/MissingTags.jsx";
+import FileProblems from "../FileProblems/FileProblems.jsx";
 import styles from "./Deliverables.module.css";
 
 /** タスクの成果物の一覧。提出してからは変更できない */
@@ -24,7 +24,11 @@ export default function Deliverables({node, isSubmitting, onAdd, onRemove}) {
                                 {deliverable.fileId
                                     ? <Link to={`/files/${deliverable.fileId}`}>{name}</Link>
                                     : name}
-                                <MissingTags tags={deliverable.missingTags}/>
+                                <FileProblems
+                                    node={node}
+                                    missingTags={deliverable.missingTags}
+                                    extensionAllowed={deliverable.extensionAllowed}
+                                />
                             </span>
                             {deliverable.state === "PRIVATE" && deliverable.name && (
                                 <Badge variant="warning">{t("roadmap.privateBadge")}</Badge>

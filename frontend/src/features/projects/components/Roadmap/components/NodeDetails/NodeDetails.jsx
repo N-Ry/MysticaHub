@@ -3,8 +3,9 @@ import {Button} from "../../../../../../components/common/Buttons/Buttons.jsx";
 import UserInfo from "../../../../../../components/common/User/UserInfo/UserInfo.jsx";
 import {useI18n} from "../../../../../../i18n/index.js";
 import {formatProjectDate} from "../../../../../../utils/project.js";
-import {isNodeOverdue, NODE_STATUS_VARIANT, wouldLoop} from "../../../../../../utils/roadmap.js";
+import {getConnectionProblem, isFilled, isNodeOverdue, NODE_STATUS_VARIANT} from "../../../../../../utils/roadmap.js";
 import Deliverables from "../Deliverables/Deliverables.jsx";
+import NodeInputs from "../NodeInputs/NodeInputs.jsx";
 import ScriptDetails from "../ScriptDetails/ScriptDetails.jsx";
 import TaskActions from "../TaskActions/TaskActions.jsx";
 import styles from "./NodeDetails.module.css";
@@ -30,9 +31,21 @@ export default function NodeDetails({
     const incoming = edges
         .filter(({targetId}) => targetId === node.id)
         .map((edge) => ({edge, source: nodes.find(({id}) => id === edge.sourceId)}));
-    const candidates = canEdit ? nodes.filter(({id}) =>
-        !incoming.some(({source}) => source.id === id) && !wouldLoop(edges, id, node.id)
+    const {inputs} = node;
+    const getCandidates = (inputId) => canEdit ? nodes.filter(({id}) =>
+        !incoming.some(({edge, source}) => source.id === id && edge.inputId === inputId)
+        && getConnectionProblem(roadmap, id, node.id, inputId) === null
     ) : [];
+    const candidates = inputs.length > 0 ? [] : getCandidates(null);
+    const candidatesByInput = inputs
+        .map((input) => ({input, candidates: getCandidates(input.id)}))
+        .filter((group) => group.candidates.length > 0);
+    const hasCandidates = candidates.length > 0 || candidatesByInput.length > 0;
+
+    const handleSelectPredecessor = (event) => {
+        const [sourceId, inputId] = event.target.value.split(":");
+        onConnect(Number(sourceId), node.id, inputId ? Number(inputId) : null);
+    };
 
     return (
         <div className={styles.details}>
@@ -79,6 +92,16 @@ export default function NodeDetails({
                     </div>
                 )}
 
+                {node.type === "MILESTONE" && inputs.length > 0 && (
+                    <div>
+                        <dt>{t("roadmap.inputs")}</dt>
+                        <dd>
+                            <NodeInputs node={node} roadmap={roadmap}/>
+                            {!isFilled(node) && <p className={styles.note}>{t("roadmap.milestoneNeedsFiles")}</p>}
+                        </dd>
+                    </div>
+                )}
+
                 {node.type === "TASK" && (
                     <div>
                         <dt>{t("roadmap.assignees")}</dt>
@@ -94,6 +117,15 @@ export default function NodeDetails({
                         <dt>{t("roadmap.requiredTags")}</dt>
                         <dd className={styles.tags}>
                             {node.requiredTags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
+                        </dd>
+                    </div>
+                )}
+
+                {node.type === "TASK" && node.allowedExtensions.length > 0 && (
+                    <div>
+                        <dt>{t("roadmap.allowedExtensions")}</dt>
+                        <dd className={styles.tags}>
+                            {node.allowedExtensions.map((extension) => <Badge key={extension}>{extension}</Badge>)}
                         </dd>
                     </div>
                 )}
@@ -124,7 +156,14 @@ export default function NodeDetails({
                         <ul className={styles.predecessors}>
                             {incoming.map(({edge, source}) => (
                                 <li key={edge.id}>
-                                    <span>{source.title}</span>
+                                    <span>
+                                        {source.title}
+                                        {edge.inputId !== null && (
+                                            <small className={styles.inputName}>
+                                                {inputs.find(({id}) => id === edge.inputId)?.name}
+                                            </small>
+                                        )}
+                                    </span>
                                     {canEdit && (
                                         <button
                                             type="button"
@@ -138,16 +177,23 @@ export default function NodeDetails({
                                 </li>
                             ))}
                         </ul>
-                        {candidates.length > 0 && (
+                        {hasCandidates && (
                             <select
                                 className={styles.select}
                                 aria-label={t("roadmap.addPredecessor")}
                                 value=""
                                 disabled={isSubmitting}
-                                onChange={(event) => onConnect(Number(event.target.value), node.id)}
+                                onChange={handleSelectPredecessor}
                             >
                                 <option value="">{t("roadmap.addPredecessor")}</option>
                                 {candidates.map(({id, title}) => <option key={id} value={id}>{title}</option>)}
+                                {candidatesByInput.map(({input, candidates: sources}) => (
+                                    <optgroup key={input.id} label={input.name}>
+                                        {sources.map(({id, title}) => (
+                                            <option key={id} value={`${id}:${input.id}`}>{title}</option>
+                                        ))}
+                                    </optgroup>
+                                ))}
                             </select>
                         )}
                     </dd>
