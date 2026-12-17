@@ -3,9 +3,11 @@ package com.github.n_ry.backend.minecraft_server.controller;
 import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.config.SecurityConfig;
+import com.github.n_ry.backend.minecraft_server.dto.PluginOverview;
 import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
 import com.github.n_ry.backend.minecraft_server.service.DatapackService;
 import com.github.n_ry.backend.minecraft_server.service.MinecraftFileService;
+import com.github.n_ry.backend.minecraft_server.service.PluginService;
 import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
 import com.github.n_ry.backend.minecraft_server.service.WorldExportService;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
@@ -39,7 +41,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class, WorldExportController.class})
+@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class, WorldExportController.class, PluginController.class})
 @Import({SecurityConfig.class, RoleChecker.class})
 class ServerPermissionTest {
     private static final String BACKUP = "/api/server/backups/20260101T000000000Z_MANUAL.zip";
@@ -56,6 +58,8 @@ class ServerPermissionTest {
     private DatapackService datapackService;
     @MockitoBean
     private MinecraftFileService fileService;
+    @MockitoBean
+    private PluginService pluginService;
     @MockitoBean
     private UserDetailsService userDetailsService;
 
@@ -145,6 +149,29 @@ class ServerPermissionTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", containsString("folder.zip")));
         verify(datapackService).writeZip(eq(temp), any());
+    }
+
+    @Test
+    void onlyAdminsManagePlugins(@TempDir Path temp) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "a.jar", null, new byte[1]);
+        String plugins = "/api/server/plugins";
+        when(pluginService.overview(false, false)).thenReturn(new PluginOverview(true, false, List.of(), List.of(), false, false));
+        when(pluginService.overview(true, true)).thenReturn(new PluginOverview(true, false, List.of(), List.of(), true, true));
+        when(pluginService.find("a.jar")).thenReturn(Files.writeString(temp.resolve("a.jar"), "jar"));
+
+        mvc.perform(get(plugins)).andExpect(status().is4xxClientError());
+        mvc.perform(multipart(plugins).file(file)).andExpect(status().is4xxClientError());
+        mvc.perform(get(plugins).with(role("GUEST"))).andExpect(jsonPath("$.canManage").value(false));
+        mvc.perform(get(plugins + "/a.jar/file").with(role("GUEST"))).andExpect(status().isForbidden());
+        mvc.perform(multipart(plugins).file(file).with(role("MODERATOR"))).andExpect(status().isForbidden());
+        mvc.perform(delete(plugins + "/a.jar").with(role("MODERATOR"))).andExpect(status().isForbidden());
+        mvc.perform(get(plugins + "/a.jar/file").with(role("MODERATOR"))).andExpect(content().string("jar"));
+
+        mvc.perform(get(plugins).with(role("ADMIN"))).andExpect(jsonPath("$.canManage").value(true));
+        mvc.perform(multipart(plugins).file(file).with(role("ADMIN"))).andExpect(status().isNoContent());
+        mvc.perform(delete(plugins + "/a.jar").param("withData", "true").with(role("ADMIN"))).andExpect(status().isNoContent());
+        verify(pluginService).add(any());
+        verify(pluginService).delete("a.jar", true);
     }
 
     @Test
