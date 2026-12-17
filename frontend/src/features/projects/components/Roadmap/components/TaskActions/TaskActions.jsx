@@ -10,14 +10,17 @@ export default function TaskActions({
     const {t, locale} = useI18n();
     const {status, deliverables} = node;
     const isAllPublic = deliverables.every(({state}) => state === "PUBLIC");
-    const canSubmit = deliverables.length > 0 && isAllPublic;
+    const hasAllTags = deliverables.every(({missingTags}) => missingTags.length === 0);
+    const isReady = isAllPublic && hasAllTags;
+    const canSubmit = deliverables.length > 0 && isReady;
 
     const getNote = () => {
         if (status === "TODO" && node.canChangeStatus && node.waiting) return t("roadmap.waitingNote");
         if (status === "IN_PROGRESS" && node.canChangeStatus && !canSubmit) {
-            return t(deliverables.length === 0 ? "roadmap.submitNeedsFile" : "roadmap.submitNeedsPublic");
+            if (deliverables.length === 0) return t("roadmap.submitNeedsFile");
+            return t(isAllPublic ? "roadmap.submitNeedsTags" : "roadmap.submitNeedsPublic");
         }
-        if (status === "IN_REVIEW" && canReview && !isAllPublic) return t("roadmap.approveBlocked");
+        if (status === "IN_REVIEW" && canReview && !isReady) return t("roadmap.approveBlocked");
         return null;
     };
     const note = getNote();
@@ -61,7 +64,7 @@ export default function TaskActions({
                 )}
                 {status === "IN_REVIEW" && canReview && (
                     <>
-                        {renderButton("roadmap.approve", onApprove, {disabled: !isAllPublic})}
+                        {renderButton("roadmap.approve", onApprove, {disabled: !isReady})}
                         {renderButton("roadmap.returnTask", onReturn, {variant: "secondary"})}
                     </>
                 )}

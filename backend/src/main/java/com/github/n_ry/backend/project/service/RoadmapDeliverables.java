@@ -15,12 +15,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** タスクの成果物。操作できるかどうかは RoadmapService で判定する */
 @Component
 public class RoadmapDeliverables {
+    private static final int FIRST_VERSION = 1000;  // ver. 1.0
+    private static final int MAX_VERSION = 999_999; // ver. 999.999
+
     private final RoadmapDeliverableRepository deliverables;
     private final FileMetadataRepository files;
 
@@ -62,16 +66,40 @@ public class RoadmapDeliverables {
                 .ifPresent(deliverables::delete);
     }
 
+    /** 指定したファイルを、渡した順に返す */
+    List<FileMetadata> findFilesInOrder(List<Long> ids) {
+        Map<Long, FileMetadata> filesById = files.findAllById(ids).stream()
+                .collect(Collectors.toMap(FileMetadata::getId, Function.identity()));
+        return ids.stream().map(filesById::get).filter(Objects::nonNull).toList();
+    }
+
+    /** 前の出力の次のバージョン。前の出力が無いか、削除されていれば 1.0 */
+    int nextVersion(RoadmapNode node) {
+        return findFiles(findOf(node)).values().stream()
+                .map(FileMetadata::getVersion)
+                .filter(Objects::nonNull)
+                .max(Integer::compare)
+                .map(version -> Math.min(version + 1, MAX_VERSION))
+                .orElse(FIRST_VERSION);
+    }
+
+    /** 前の出力は、成果物から外してもファイルとしては残す */
+    void replace(RoadmapNode node, FileMetadata file) {
+        removeAll(node);
+        deliverables.save(new RoadmapDeliverable(node, file));
+    }
+
     void removeAll(RoadmapNode node) {
         deliverables.deleteAll(findOf(node));
     }
 
-    /** 成果物が 1 件以上あり、どれも全員が確認できるか。確認できたら、いまの名前を残す */
-    boolean confirmAllPublic(RoadmapNode node) {
+    /** 成果物が 1 件以上あり、どれも全員が確認でき、必須のタグが付いているか。確認できたら、いまの名前を残す */
+    boolean confirmReady(RoadmapNode node) {
         List<RoadmapDeliverable> current = findOf(node);
         Map<Long, FileMetadata> filesById = findFiles(current);
         boolean confirmed = !current.isEmpty() && current.stream()
-                .allMatch(deliverable -> stateOf(filesById.get(deliverable.getFileId())) == FileState.PUBLIC);
+                .map(deliverable -> filesById.get(deliverable.getFileId()))
+                .allMatch(file -> stateOf(file) == FileState.PUBLIC && findMissingTags(node, file).isEmpty());
 
         if (confirmed) {
             current.forEach(deliverable -> deliverable.rememberName(filesById.get(deliverable.getFileId())));
@@ -94,12 +122,21 @@ public class RoadmapDeliverables {
     private static Deliverable toResponse(RoadmapDeliverable deliverable, FileMetadata file, SecurityUser user) {
         FileState state = stateOf(file);
         if (file == null) {
-            return new Deliverable(deliverable.getId(), null, deliverable.getName(), state);
+            return new Deliverable(deliverable.getId(), null, deliverable.getName(), state, List.of());
         }
-        // 非公開のファイルがあることだけを伝え、名前は見せない
+        // 非公開のファイルがあることだけを伝え、名前とタグは見せない
         boolean visible = FileAccessPolicy.canView(file, user);
         return new Deliverable(
-                deliverable.getId(), visible ? file.getId() : null, visible ? file.getName() : null, state);
+                deliverable.getId(), visible ? file.getId() : null, visible ? file.getName() : null, state,
+                visible ? findMissingTags(deliverable.getNode(), file) : List.of());
+    }
+
+    /** ファイルのタグは入力したままの大文字・小文字で保存されている */
+    private static List<String> findMissingTags(RoadmapNode node, FileMetadata file) {
+        List<String> tags = file.getTags() == null ? List.of() : file.getTags();
+        return node.getRequiredTags().stream()
+                .filter(required -> tags.stream().noneMatch(required::equalsIgnoreCase))
+                .toList();
     }
 
     private static FileState stateOf(FileMetadata file) {

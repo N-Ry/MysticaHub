@@ -5,9 +5,13 @@ export const NODE_TYPE_ICON = {
     TASK: "bi-check2-square",
     MILESTONE: "bi-flag",
     EVENT: "bi-calendar-event",
+    SCRIPT: "bi-gear",
 };
 
 export const NODE_TYPES = Object.keys(NODE_TYPE_ICON);
+
+// バックエンドの RoadmapScript と揃える
+export const SCRIPTS = ["FILE_LIST"];
 
 export const NODE_STATUS_VARIANT = {
     TODO: "neutral",
@@ -20,6 +24,12 @@ export const NODE_STATUS_VARIANT = {
 export function getProgress(nodes) {
     const tasks = nodes.filter(({type}) => type === "TASK");
     return {total: tasks.length, done: tasks.filter(({status}) => status === "DONE").length};
+}
+
+/** ファイルに付いていない必須のタグ。バックエンドの RoadmapDeliverables と同じ判定 */
+export function getMissingTags(file, requiredTags) {
+    const tags = (file.tags ?? []).map((tag) => tag.toLowerCase());
+    return requiredTags.filter((tag) => !tags.includes(tag));
 }
 
 /** ロードマップを開き、その項目を選んだ状態にするリンク */

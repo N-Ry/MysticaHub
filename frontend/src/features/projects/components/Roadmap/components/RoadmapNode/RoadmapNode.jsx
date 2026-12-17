@@ -36,6 +36,8 @@ export default function RoadmapNode({data: {node}, selected, isConnectable}) {
                     <Badge variant={NODE_STATUS_VARIANT[node.status]}>
                         {t(`roadmap.statuses.${node.type}.${node.status}`)}
                     </Badge>
+                    {node.script?.failed && <Badge variant="danger">{t("roadmap.scriptFailedBadge")}</Badge>}
+                    {node.script?.stale && <Badge variant="warning">{t("roadmap.scriptStaleBadge")}</Badge>}
                     {node.waiting && <Badge variant="neutral">{t("roadmap.waiting")}</Badge>}
                 </div>
 

@@ -1,0 +1,7 @@
+.missing {
+    display: block;
+    color: var(--warning);
+    font-size: 12px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}

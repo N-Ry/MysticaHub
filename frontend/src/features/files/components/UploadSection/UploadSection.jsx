@@ -12,14 +12,19 @@ import {useI18n} from "../../../../i18n/index.js";
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
 
-export default function UploadSection({ onFileUpload }) {
+/**
+ * ファイルのアップロード。initialProject と initialTags は、設定の初期値。
+ * onFileUpload には、入力した設定と、登録されたファイルを渡す
+ */
+export default function UploadSection({ onFileUpload, initialProject = null, initialTags = [] }) {
     const {t} = useI18n();
     const {showError} = useError();
     const [isUploading, setUploading] = useState(false);
     const [selectedFile, setSelectedFile] = useState(null);
-    const [fileMetadata, setFileMetadata] = useState({
-        name: '', projectId: null, tags: [], version: 1000, isPublic: true, comment: ''
+    const getInitialMetadata = () => ({
+        name: '', projectId: initialProject?.id ?? null, tags: initialTags, version: 1000, isPublic: true, comment: ''
     });
+    const [fileMetadata, setFileMetadata] = useState(getInitialMetadata);
 
     const validateFile = (file) => {
         if (getPreviewType({name: file.name, mimeType: file.type}) === null) {
@@ -39,10 +44,10 @@ export default function UploadSection({ onFileUpload }) {
         try {
             setUploading(true);
 
-            await apiUploadFile(selectedFile, fileMetadata);
+            const uploadedFile = await apiUploadFile(selectedFile, fileMetadata);
 
             if (onFileUpload) {
-                onFileUpload(fileMetadata);
+                onFileUpload(fileMetadata, uploadedFile);
             }
 
             handleCancel();
@@ -65,9 +70,7 @@ export default function UploadSection({ onFileUpload }) {
 
     const handleCancel = () => {
         setSelectedFile(null);
-        setFileMetadata({
-            name: '', projectId: null, tags: [], version: 1000, isPublic: true, comment: ''
-        });
+        setFileMetadata(getInitialMetadata());
     };
 
     return (
@@ -80,7 +83,12 @@ export default function UploadSection({ onFileUpload }) {
                     accept={PREVIEWABLE_EXTENSIONS}
                 />
             ) : (
-                <EditForm file={selectedFile} value={fileMetadata} onPropertyChange={handlePropertyChange}>
+                <EditForm
+                    file={selectedFile}
+                    value={fileMetadata}
+                    initialProject={initialProject}
+                    onPropertyChange={handlePropertyChange}
+                >
                     <div className={styles.settingsActions}>
                         <Button variant="secondary" onClick={handleCancel} disabled={isUploading}>
                             {t("common.cancel")}

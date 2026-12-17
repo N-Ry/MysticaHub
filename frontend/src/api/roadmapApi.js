@@ -19,7 +19,7 @@ async function request(projectId, path = "", method = "GET", body) {
 
 export const getRoadmap = (projectId) => request(projectId);
 
-// values: {type, title, description, dueDate, assigneeIds}。position: {x, y}
+// values: {type, title, description, dueDate, assigneeIds, requiredTags, script}。position: {x, y}
 export const addNode = (projectId, values, position) =>
     request(projectId, "/nodes", "POST", {...values, position});
 
@@ -50,6 +50,9 @@ export const reviewTask = (projectId, node, review) =>
     request(projectId, `/nodes/${node.id}/review`, "POST", {...review, submittedAt: node.submittedAt});
 
 export const reopenTask = (projectId, nodeId) => request(projectId, `/nodes/${nodeId}/reopen`, "POST");
+
+/** 加工に失敗したときも成功として返り、その node の script.failed が true になる */
+export const runScript = (projectId, nodeId) => request(projectId, `/nodes/${nodeId}/run`, "POST");
 
 export const addEdge = (projectId, sourceId, targetId) =>
     request(projectId, "/edges", "POST", {sourceId, targetId});

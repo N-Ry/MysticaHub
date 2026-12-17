@@ -1,0 +1,30 @@
+/* 共通の .actions p の色より優先させる */
+p.failed.failed {
+    color: var(--destructive);
+    font-weight: 600;
+}
+
+p.stale.stale {
+    color: var(--warning);
+    font-weight: 600;
+}
+
+.description {
+    margin: 4px 0 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.inputs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.inputs li {
+    padding: 4px 0;
+}
+
+.inputs a {
+    color: var(--primary);
+}

@@ -6,6 +6,7 @@ import com.github.n_ry.backend.project.dto.RoadmapPosition;
 import com.github.n_ry.backend.project.dto.RoadmapResponse;
 import com.github.n_ry.backend.project.dto.RoadmapReviewRequest;
 import com.github.n_ry.backend.project.model.RoadmapNode;
+import com.github.n_ry.backend.project.service.RoadmapScriptRunner;
 import com.github.n_ry.backend.project.service.RoadmapService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,9 +33,11 @@ public class RoadmapController {
     public record EdgeRequest(Long sourceId, Long targetId) {}
 
     private final RoadmapService service;
+    private final RoadmapScriptRunner scriptRunner;
 
-    public RoadmapController(RoadmapService service) {
+    public RoadmapController(RoadmapService service, RoadmapScriptRunner scriptRunner) {
         this.service = service;
+        this.scriptRunner = scriptRunner;
     }
 
     @GetMapping
@@ -138,6 +141,13 @@ public class RoadmapController {
             @PathVariable Long projectId, @PathVariable Long nodeId, @AuthenticationPrincipal SecurityUser user
     ) {
         return service.reopen(projectId, nodeId, user);
+    }
+
+    @PostMapping("/nodes/{nodeId}/run")
+    public RoadmapResponse runScript(
+            @PathVariable Long projectId, @PathVariable Long nodeId, @AuthenticationPrincipal SecurityUser user
+    ) {
+        return scriptRunner.run(projectId, nodeId, user);
     }
 
     @PostMapping("/edges")

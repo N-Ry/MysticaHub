@@ -63,6 +63,19 @@ class StorageServiceTest {
         verifyNoInteractions(discordService);
     }
 
+    @Test
+    void generatedFileIsPublicAndBelongsToProject() throws Exception {
+        when(discordService.upload(any(), any())).thenReturn(new DiscordUploadResponse("url", "1"));
+        FileMetadata saved = service.saveGenerated(
+                "list.txt", "text/plain", new byte[]{1, 2}, 1001, new Project("castle", null), user(1L, "GUEST"));
+
+        verify(discordService).upload("list.txt", new byte[]{1, 2});
+        assertEquals("castle", saved.getProject().getName());
+        assertEquals(1001, saved.getVersion());
+        assertEquals(2, saved.getSize());
+        assertTrue(saved.getIsPublic());
+    }
+
     private static FileMetadataDto metadata(Long projectId) {
         return new FileMetadataDto("a.png", projectId, "", 1000, true, "");
     }

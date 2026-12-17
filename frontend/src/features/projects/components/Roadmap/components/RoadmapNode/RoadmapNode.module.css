@@ -23,6 +23,11 @@
     --accent-background: var(--neutral-background);
 }
 
+.script {
+    --accent: var(--text);
+    --accent-background: var(--background-hover);
+}
+
 .node:hover {
     border-color: var(--accent);
 }
