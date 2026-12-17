@@ -79,6 +79,12 @@ public class MinecraftServerService {
         });
     }
 
+    /** 管理しているプロセスの ID。動いていなければ -1。起動し直したかを見分けるのに使う */
+    public long runningProcessId() {
+        Process process = serverProcess;
+        return process != null && process.isAlive() ? process.pid() : -1;
+    }
+
     private boolean isManagedProcessAlive() {
         Process process = serverProcess;
         return process != null && process.isAlive();

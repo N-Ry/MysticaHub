@@ -24,6 +24,9 @@ const ERROR_KEYS = {
     VERSION_MISMATCH: "worldErrors.versionMismatch",
     INVALID_DATAPACK: "worldErrors.invalidDatapack",
     DATAPACK_NOT_SWITCHED: "worldErrors.datapackNotSwitched",
+    INVALID_PLUGIN: "worldErrors.invalidPlugin",
+    PLUGINS_UNSUPPORTED: "worldErrors.pluginsUnsupported",
+    PLUGIN_IN_USE: "worldErrors.pluginInUse",
 };
 
 /** 裏で進んだ処理の結果（WorldErrorCode）を表示用の文言にする */

@@ -76,6 +76,8 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.POST, "/api/server/datapacks").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.PUT, "/api/server/datapacks/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.DELETE, "/api/server/datapacks/**").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/server/plugins").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.DELETE, "/api/server/plugins/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/changes/merge", "/api/server/changes/*/revert").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/overrides/*/review", "/api/server/overrides/*/apply").hasRole("ADMIN")
 
@@ -88,6 +90,7 @@ public class SecurityConfig {
                                         "/api/server/command",
                                         "/api/server/backups/*/file",
                                         "/api/server/datapacks/*/file",
+                                        "/api/server/plugins/*/file",
                                         "/api/server/exports/*/file",
                                         "/api/server/files/content",
                                         "/api/server/files/download",

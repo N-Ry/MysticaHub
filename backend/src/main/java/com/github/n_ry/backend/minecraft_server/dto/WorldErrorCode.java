@@ -29,5 +29,11 @@ public enum WorldErrorCode {
 
     INVALID_DATAPACK,
     /** サーバーが有効・無効の切り替えを受け付けなかった */
-    DATAPACK_NOT_SWITCHED
+    DATAPACK_NOT_SWITCHED,
+
+    INVALID_PLUGIN,
+    /** Paper 系のサーバーで動いていない */
+    PLUGINS_UNSUPPORTED,
+    /** 稼働中は、終了時にプラグインがデータを書き戻してしまう */
+    PLUGIN_IN_USE
 }
