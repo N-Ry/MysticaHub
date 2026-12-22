@@ -32,6 +32,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class StorageServiceTest {
@@ -185,6 +186,48 @@ class StorageServiceTest {
 
         assertTrue(service.findVersions(10L, user(1L, "GUEST")).canAddVersion());
         assertEquals(2, service.findVersions(10L, user(3L, "ADMIN")).versions().size());
+    }
+
+    // ===== 新しい版の候補 =====
+
+    @Test
+    void candidatesAreFilesThatCanTakeAVersion() {
+        // file（old.png、本人のもの）と、名前が似ているが投稿できない他人のファイル、拡張子が違うファイル
+        FileMetadata others = version(20L, 1000, true, 9L);
+        others.setSeriesId(20L);
+        FileMetadata otherType = version(30L, 1000, true, 1L);
+        otherType.setName("old.txt");
+        otherType.setSeriesId(30L);
+        when(repository.findVisibleByNamePrefix(eq("old"), eq(1L), eq(false), any()))
+                .thenReturn(List.of(otherType, others, file));
+        when(repository.findSeries(20L)).thenReturn(List.of(others));
+
+        List<FileResponse> candidates = service.findVersionCandidates("old_v2.png", null, user(1L, "GUEST"));
+
+        assertEquals(List.of(10L), candidates.stream().map(FileResponse::id).toList());
+    }
+
+    @Test
+    void candidateIsTheLatestVersionEvenIfRenamed() {
+        FileMetadata renamed = version(11L, 1001, true, 1L);
+        renamed.setName("new-name.png");
+        when(repository.findVisibleByNamePrefix(eq("old"), eq(1L), eq(false), any())).thenReturn(List.of(file));
+        when(repository.findSeries(10L)).thenReturn(List.of(renamed, file));
+
+        assertEquals(1001, service.findVersionCandidates("old.png", null, user(1L, "GUEST")).getFirst().version());
+    }
+
+    @Test
+    void candidatesInTheSameProjectComeFirst() {
+        putInProject(9L, 2L);
+        FileMetadata elsewhere = version(20L, 1000, true, 2L);
+        elsewhere.setSeriesId(20L);
+        when(repository.findVisibleByNamePrefix(eq("old"), eq(2L), eq(false), any())).thenReturn(List.of(elsewhere, file));
+        when(repository.findSeries(20L)).thenReturn(List.of(elsewhere));
+
+        assertEquals(List.of(10L, 20L), service.findVersionCandidates("old.png", 5L, user(2L, "GUEST"))
+                .stream().map(FileResponse::id).toList());
+        assertTrue(service.findVersionCandidates(" ", 5L, user(2L, "GUEST")).isEmpty());
     }
 
     // ===== 一覧 =====

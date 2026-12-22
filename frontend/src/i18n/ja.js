@@ -267,6 +267,15 @@ export default {
         configuration: "ファイルの設定",
         fileSettings: "ファイル設定",
         publishSettings: "公開設定",
+        candidates: {
+            title: "既存ファイルの新しいバージョンですか？",
+            message: "「{name}」と似た名前のファイルがあります。新しいバージョンとして保存するか、別のファイルとして保存するかを選択してください。",
+            choose: "保存方法",
+            asVersion: "「{name}」の新しいバージョンとして保存",
+            separate: "別のファイルとして保存",
+            separateHint: "上記のファイルとは関係のない、新しいファイルとして保存します。",
+            submit: "保存",
+        },
     },
     projects: {
         title: "Projects",

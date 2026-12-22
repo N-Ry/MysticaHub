@@ -267,6 +267,15 @@ export default {
         configuration: "File Configuration",
         fileSettings: "File Settings",
         publishSettings: "Publish Settings",
+        candidates: {
+            title: "Is this a new version of an existing file?",
+            message: "There are files with names similar to \"{name}\". Choose whether to save it as a new version or as a separate file.",
+            choose: "How to save",
+            asVersion: "Save as a new version of \"{name}\"",
+            separate: "Save as a separate file",
+            separateHint: "It will be saved as a new file, unrelated to the files above.",
+            submit: "Save",
+        },
     },
     projects: {
         title: "Projects",

@@ -87,6 +87,15 @@ public class StorageController {
         return ResponseEntity.ok(storageService.update(id, request, currentUser));
     }
 
+    @GetMapping("/files/version-candidates")
+    public ResponseEntity<List<FileResponse>> listVersionCandidates(
+            @RequestParam String name,
+            @RequestParam(required = false) Long projectId,
+            @AuthenticationPrincipal SecurityUser currentUser
+    ) {
+        return ResponseEntity.ok(storageService.findVersionCandidates(name, projectId, currentUser));
+    }
+
     @GetMapping("/files/{id}/versions")
     public ResponseEntity<FileVersionsResponse> listVersions(
             @PathVariable Long id,

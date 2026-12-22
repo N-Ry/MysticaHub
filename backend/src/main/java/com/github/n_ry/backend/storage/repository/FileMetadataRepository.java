@@ -34,6 +34,23 @@ public interface FileMetadataRepository extends JpaRepository<FileMetadata, Long
     List<FileMetadata> findBySeriesIdIn(Collection<Long> seriesIds);
 
     /**
+     * 名前が prefix で始まる、閲覧できるファイル（条件は FileAccessPolicy.canView と同じ）。
+     * like と違い、名前に含まれる _ や % もそのままの文字として比べる
+     */
+    @Query("""
+            SELECT f FROM FileMetadata f
+            WHERE locate(:prefix, LOWER(f.name)) = 1
+              AND (:isAdmin = true OR f.isPublic = true OR f.user.id = :userId)
+            ORDER BY f.id DESC
+            """)
+    List<FileMetadata> findVisibleByNamePrefix(
+            @Param("prefix") String prefix,
+            @Param("userId") Long userId,
+            @Param("isAdmin") boolean isAdmin,
+            Pageable pageable
+    );
+
+    /**
      * series_id ができる前のファイルを、これまでと同じく名前（とプロジェクト）が同じものでまとめる。
      * 起動のたびに呼ばれるため、埋まっていない行だけを対象にする
      */

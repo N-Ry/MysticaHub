@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -85,6 +86,8 @@ class StorageVersionsTest {
     void loginIsRequired() throws Exception {
         mvc.perform(get(URL)).andExpect(status().isForbidden());
         post(null).andExpect(status().isForbidden());
+        mvc.perform(get("/api/storage/files/version-candidates").param("name", "pack.zip"))
+                .andExpect(status().isForbidden());
         verifyNoInteractions(files, discord);
     }
 
@@ -98,6 +101,25 @@ class StorageVersionsTest {
             mvc.perform(get(URL).with(user(new SecurityUser(allowed))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.canAddVersion").value(true));
+        }
+    }
+
+    @Test
+    void candidatesOnlyIncludeFilesTheUserCanAddVersionsTo() throws Exception {
+        FileMetadata file = files.findById(10L).orElseThrow();
+        when(files.findVisibleByNamePrefix(any(), any(), anyBoolean(), any())).thenReturn(List.of(file));
+
+        for (User allowed : List.of(member, save(3L, "boss", "ADMIN"))) {
+            mvc.perform(get("/api/storage/files/version-candidates").param("name", "pack_v2.zip")
+                            .with(user(new SecurityUser(allowed))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].id").value(10));
+        }
+        for (User denied : List.of(save(4L, "guest", "GUEST"), save(5L, "mod", "MODERATOR"))) {
+            mvc.perform(get("/api/storage/files/version-candidates").param("name", "pack_v2.zip")
+                            .with(user(new SecurityUser(denied))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(0));
         }
     }
 
