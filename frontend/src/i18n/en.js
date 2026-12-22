@@ -33,6 +33,16 @@ export default {
         collapse: "Collapse",
         storage: "Storage",
         storageUsed: "{size} used",
+        storageParts: {
+            server: "Minecraft server",
+            backups: "Backups",
+            changes: "Changes",
+            other: "Other",
+            measuredAt: "Breakdown as of {time}",
+            unavailable: "Usage unavailable",
+            low: "Disk space is running low",
+            open: "Click to open backups",
+        },
     },
     topbar: {
         search: "Search files...",

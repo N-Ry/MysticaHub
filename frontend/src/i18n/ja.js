@@ -33,6 +33,16 @@ export default {
         collapse: "折りたたむ",
         storage: "ストレージ",
         storageUsed: "{size} 使用中",
+        storageParts: {
+            server: "Minecraft サーバー",
+            backups: "バックアップ",
+            changes: "変更履歴",
+            other: "その他",
+            measuredAt: "内訳は {time} 時点",
+            unavailable: "使用量を取得できません",
+            low: "空き容量が少なくなっています",
+            open: "クリックしてバックアップ一覧を開く",
+        },
     },
     topbar: {
         search: "ファイルを検索...",
