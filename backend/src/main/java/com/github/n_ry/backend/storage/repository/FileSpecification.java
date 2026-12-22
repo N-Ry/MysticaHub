@@ -5,6 +5,7 @@ import com.github.n_ry.backend.storage.dto.FileFilterDto;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.service.FileAccessPolicy;
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -38,24 +39,32 @@ public class FileSpecification {
                 builder.greaterThan(builder.locate(builder.lower(root.get("name")), keyword), 0);
     }
 
-    public Specification<FileMetadata> latestVersionPerSeries(String versionType, SecurityUser currentUser) {
-        if (!"LATEST".equalsIgnoreCase(versionType)) {
-            return null;
-        } else {
-            return (root, query, builder) -> {
-                Subquery<Integer> subquery = query.subquery(Integer.class);
-                Root<FileMetadata> subRoot = subquery.from(FileMetadata.class);
-                subquery.select(builder.max(subRoot.get("version")));
+    /**
+     * 版のまとまりごとに、条件に合う中で最新の版だけを残す。
+     * 最新の版が条件に合わなくても、合う版があればそのまとまりは表示する。
+     * 同じ番号の版が複数あるときは、あとから登録したほうを残す
+     */
+    private Specification<FileMetadata> latestPerSeries(Specification<FileMetadata> conditions) {
+        return (root, query, builder) -> {
+            Subquery<Long> newer = query.subquery(Long.class);
+            Root<FileMetadata> other = newer.from(FileMetadata.class);
+            Expression<Integer> version = builder.coalesce(root.get("version"), 0);
+            Expression<Integer> otherVersion = builder.coalesce(other.get("version"), 0);
 
-                // 閲覧できないファイルが最新版でも、閲覧できる中での最新版を返す
-                subquery.where(
-                        builder.equal(subRoot.get("seriesId"), root.get("seriesId")),
-                        visibleTo(currentUser, subRoot, builder)
-                );
+            newer.select(other.get("id")).where(
+                    builder.equal(other.get("seriesId"), root.get("seriesId")),
+                    conditions.toPredicate(other, query, builder),
+                    builder.or(
+                            builder.greaterThan(otherVersion, version),
+                            builder.and(
+                                    builder.equal(otherVersion, version),
+                                    builder.greaterThan(other.get("id"), root.get("id"))
+                            )
+                    )
+            );
 
-                return builder.equal(root.get("version"), subquery);
-            };
-        }
+            return builder.not(builder.exists(newer));
+        };
     }
 
     public Specification<FileMetadata> tagsContainAll(List<String> tags) {
@@ -91,7 +100,6 @@ public class FileSpecification {
     }
 
     public Specification<FileMetadata> withConditions(String search, FileFilterDto filter, SecurityUser currentUser) {
-        String versionType = (filter != null) ? filter.version() : null;
         List<String> tags = (filter != null) ? filter.getTagList() : null;
 
         Specification<FileMetadata> spec = (root, query, builder) -> visibleTo(currentUser, root, builder);
@@ -99,11 +107,6 @@ public class FileSpecification {
         Specification<FileMetadata> nameSpec = nameContains(search);
         if (nameSpec != null) {
             spec = spec.and(nameSpec);
-        }
-
-        Specification<FileMetadata> latestSpec = latestVersionPerSeries(versionType, currentUser);
-        if (latestSpec != null) {
-            spec = spec.and(latestSpec);
         }
 
         Specification<FileMetadata> tagsSpec = tagsContainAll(tags);
@@ -121,6 +124,11 @@ public class FileSpecification {
             spec = spec.and(projectSpec);
         }
 
-        return spec;
+        return isLatestOnly(filter) ? spec.and(latestPerSeries(spec)) : spec;
+    }
+
+    /** 一覧で版のまとまりごとに 1 行にするか */
+    public static boolean isLatestOnly(FileFilterDto filter) {
+        return filter != null && "LATEST".equalsIgnoreCase(filter.version());
     }
 }

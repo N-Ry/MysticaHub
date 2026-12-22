@@ -7,6 +7,7 @@ import com.github.n_ry.backend.project.model.Project;
 import com.github.n_ry.backend.project.model.ProjectMember;
 import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
+import com.github.n_ry.backend.storage.dto.FileFilterDto;
 import com.github.n_ry.backend.storage.dto.FileMetadataDto;
 import com.github.n_ry.backend.storage.dto.FileResponse;
 import com.github.n_ry.backend.storage.dto.FileUpdateRequest;
@@ -19,6 +20,9 @@ import com.github.n_ry.backend.user.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -181,6 +185,34 @@ class StorageServiceTest {
 
         assertTrue(service.findVersions(10L, user(1L, "GUEST")).canAddVersion());
         assertEquals(2, service.findVersions(10L, user(3L, "ADMIN")).versions().size());
+    }
+
+    // ===== 一覧 =====
+
+    @Test
+    void groupedListCountsVisiblePastVersions() {
+        FileMetadata older = version(5L, 900, true, 1L);
+        FileMetadata hidden = version(6L, 950, false, 9L);
+        FileMetadata sameNumberButOlder = version(7L, 1000, true, 1L);
+        when(repository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(file)));
+        when(repository.findBySeriesIdIn(List.of(10L))).thenReturn(List.of(file, older, hidden, sameNumberButOlder));
+
+        assertEquals(2, search("LATEST", user(2L, "GUEST")).pastVersionCount());
+        assertEquals(3, search("LATEST", user(3L, "ADMIN")).pastVersionCount());
+        assertNull(search(null, user(2L, "GUEST")).pastVersionCount());
+    }
+
+    private FileResponse search(String version, SecurityUser user) {
+        return service.searchFiles("id", "DESC", "", new FileFilterDto(null, null, version, null), 0, 10, user)
+                .getContent().getFirst();
+    }
+
+    private static FileMetadata version(Long id, int version, boolean isPublic, Long uploaderId) {
+        FileMetadata file = FileMetadata.builder().name("old.png").user(user(uploaderId, "GUEST").getUser())
+                .version(version).isPublic(isPublic).seriesId(10L).build();
+        file.setId(id);
+        return file;
     }
 
     /** ファイルを、立ち上げユーザーが ownerId で memberId が参加しているプロジェクトに入れる */

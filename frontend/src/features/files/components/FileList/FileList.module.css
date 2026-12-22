@@ -90,3 +90,61 @@
     border: none;
     font-size: 11px;
 }
+
+.pastToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 6px 0 0 44px;
+    padding: 2px 6px;
+    color: var(--primary);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.pastToggle:hover {
+    background: var(--primary-light);
+}
+
+.pastRow td {
+    background: var(--background-hover);
+    font-size: 13px;
+}
+
+/* ファイル名は、上の行のファイル名の位置にそろえる */
+.pastRow td.pastName {
+    padding-left: 52px;
+}
+
+.pastName a {
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.pastMessage {
+    padding: 12px 16px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.pastDownload {
+    padding: 4px 8px;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.pastDownload:hover:not(:disabled) {
+    color: var(--primary);
+    background: var(--primary-light);
+}
+
+.pastDownload:disabled {
+    opacity: 0.5;
+    cursor: default;
+}

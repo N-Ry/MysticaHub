@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -29,6 +30,8 @@ public interface FileMetadataRepository extends JpaRepository<FileMetadata, Long
             order by f.version desc nulls last, f.id desc
             """)
     List<FileMetadata> findSeries(@Param("seriesId") Long seriesId);
+
+    List<FileMetadata> findBySeriesIdIn(Collection<Long> seriesIds);
 
     /**
      * series_id ができる前のファイルを、これまでと同じく名前（とプロジェクト）が同じものでまとめる。

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { Link, useNavigate } from "react-router-dom";
-import { deleteFile, downloadFile, getFiles } from '../../../../api/fileApi.js';
+import { deleteFile, downloadFile, getFiles, getFileVersions } from '../../../../api/fileApi.js';
 import {getProjects} from "../../../../api/projectApi.js";
 import TagFilter from "../TagFilter/TagFilter.jsx";
 import UploaderFilter from "../UploaderFilter/UploaderFilter.jsx";
@@ -20,7 +20,7 @@ import {formatVersion, saveBlob} from "../../../../utils/fileManager.js";
 import {useI18n} from "../../../../i18n/index.js";
 
 const PAGE_SIZE = 10;
-const NO_CONDITIONS = {page: 1, keyword: "", tags: [], version: "", sortBy: "id", sortDirection: "ASC"};
+const NO_CONDITIONS = {page: 1, keyword: "", tags: [], sortBy: "id", sortDirection: "ASC"};
 
 const COLUMNS = [
     {key: "name", labelKey: "files.column.file", className: styles.colFile},
@@ -48,6 +48,8 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [downloadingId, setDownloadingId] = useState(null);
+    // 過去の版を開いている行。ファイルの ID ごとに、読み込んだ過去の版（読み込み中は null）
+    const [pastVersions, setPastVersions] = useState({});
 
     // 投稿者とプロジェクトは URL で決まり、ブラウザーの「戻る」でも変わるため、ここで最初のページに戻す
     if (urlFilters !== listedUrlFilters) {
@@ -62,11 +64,13 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
         async function load() {
             setIsLoadingList(true);
             try {
-                const {page, keyword, tags, version, sortBy, sortDirection} = query;
-                const data = await getFiles(page, PAGE_SIZE, keyword, {tags, version, uploader, projectId}, sortBy, sortDirection);
+                const {page, keyword, tags, sortBy, sortDirection} = query;
+                // 同じファイルの版は、最新の版の 1 行にまとめる
+                const data = await getFiles(page, PAGE_SIZE, keyword, {tags, version: "LATEST", uploader, projectId}, sortBy, sortDirection);
                 if (ignore) return;
 
                 setFiles(data.content || []);
+                setPastVersions({});
                 setTotalPages(data.totalPages || 0);
                 setTotalFiles(data.totalElements || 0);
             } catch (error) {
@@ -115,6 +119,24 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
         }
     };
 
+    const togglePastVersions = async (file) => {
+        if (file.id in pastVersions) {
+            setPastVersions((current) => withoutKey(current, file.id));
+            return;
+        }
+
+        setPastVersions((current) => ({...current, [file.id]: null}));
+        try {
+            const {versions} = await getFileVersions(file.id);
+            // 版の一覧は新しい順のため、この行より後ろが過去の版
+            const past = versions.slice(versions.findIndex(({id}) => id === file.id) + 1);
+            setPastVersions((current) => file.id in current ? {...current, [file.id]: past} : current);
+        } catch (error) {
+            showError(getFriendlyErrorMessage(error));
+            setPastVersions((current) => withoutKey(current, file.id));
+        }
+    };
+
     const handleDeleteCancel = () => {
         // 削除の実行中は閉じない
         if (!isDeleting) setDeleteTarget(null);
@@ -150,7 +172,7 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
         return <i className={`bi ${query.sortDirection === 'ASC' ? "bi-chevron-up" : "bi-chevron-down"} ms-1`}></i>;
     };
 
-    const isFiltered = query.tags.length > 0 || query.version !== "" || uploader !== "" || projectId !== "";
+    const isFiltered = query.tags.length > 0 || uploader !== "" || projectId !== "";
     const projectName = projects.find(({id}) => String(id) === projectId)?.name;
 
     return (
@@ -158,7 +180,7 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
             <FilterBar
                 placeholder={t("files.search")}
                 onSearch={(keyword) => changeQuery({keyword})}
-                filters={{uploader, projectId, tags: query.tags, version: query.version}}
+                filters={{uploader, projectId, tags: query.tags}}
                 onApply={({uploader: username, projectId: project, ...changes}) => {
                     changeQuery(changes);
                     if (username !== uploader || project !== projectId) onUrlFiltersChange({uploader: username, project});
@@ -174,18 +196,11 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
                             options={projects.map(({id, name}) => ({value: String(id), label: name}))}
                         />
                         <TagFilter value={draft.tags} onChange={(tags) => change({tags})}/>
-                        <FilterField
-                            label={t("files.field.version")}
-                            allLabel={t("files.allVersions")}
-                            value={draft.version}
-                            onChange={(version) => change({version})}
-                            options={[{value: "LATEST", label: t("files.field.latestOnly")}]}
-                        />
                     </>
                 )}
                 isFiltered={isFiltered}
                 onClear={() => {
-                    changeQuery({keyword: "", tags: [], version: ""});
+                    changeQuery({keyword: "", tags: []});
                     if (uploader || projectId) onUrlFiltersChange({uploader: "", project: ""});
                 }}
                 count={t("common.fileCount", {count: totalFiles})}
@@ -237,11 +252,23 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
                     </tr>
                 ) : (
                     files.map((file) => (
-                        <tr key={file.id} className={styles.row} onClick={(event) => handleRowClick(event, file.id)}>
+                        <Fragment key={file.id}>
+                        <tr className={styles.row} onClick={(event) => handleRowClick(event, file.id)}>
                             <td className={styles.tableData}>
                                 <Link to={`/files/${file.id}`} className={styles.fileLink} title={t("files.openDetail")}>
                                     <FileInfo file={file} />
                                 </Link>
+                                {file.pastVersionCount > 0 && (
+                                    <button
+                                        type="button"
+                                        className={styles.pastToggle}
+                                        aria-expanded={file.id in pastVersions}
+                                        onClick={() => togglePastVersions(file)}
+                                    >
+                                        <i className={`bi ${file.id in pastVersions ? "bi-chevron-down" : "bi-chevron-right"}`}></i>
+                                        {t("files.pastVersions", {count: file.pastVersionCount})}
+                                    </button>
+                                )}
                             </td>
                             <td className={styles.tableData}>{file.projectName || t("common.notSet")}</td>
                             <td className={styles.tableData}>
@@ -280,6 +307,15 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
                                 </ItemDropdownMenu>
                             </td>
                         </tr>
+                        {file.id in pastVersions && (
+                            <PastVersionRows
+                                versions={pastVersions[file.id]}
+                                columnCount={COLUMNS.length + 1}
+                                downloadingId={downloadingId}
+                                onDownload={handleDownload}
+                            />
+                        )}
+                        </Fragment>
                     ))
                 )}
                 </tbody>
@@ -302,4 +338,46 @@ export default function FileList({ refreshKey, uploader, projectId, onUrlFilters
             </ExclamationModal>
         </div>
     );
+}
+
+/** 一覧の行の下に開く、過去の版の行。versions が null の間は読み込み中 */
+function PastVersionRows({versions, columnCount, downloadingId, onDownload}) {
+    const {t, locale} = useI18n();
+
+    if (versions === null) {
+        return (
+            <tr className={styles.pastRow}>
+                <td colSpan={columnCount} className={styles.pastMessage} role="status">{t("common.loading")}</td>
+            </tr>
+        );
+    }
+
+    return versions.map((version) => (
+        <tr key={version.id} className={styles.pastRow}>
+            <td className={`${styles.tableData} ${styles.pastName}`}>
+                <Link to={`/files/${version.id}`} title={t("files.openDetail")}>{version.name}</Link>
+            </td>
+            <td className={styles.tableData}></td>
+            <td className={styles.tableData}></td>
+            <td className={styles.tableData}>{formatVersion(version.version)}</td>
+            <td className={styles.tableData}>{new Date(version.uploadedAt).toLocaleString(locale)}</td>
+            <td className={styles.tableData}><UserInfo user={version.user}/></td>
+            <td className={styles.actionCell}>
+                <button
+                    type="button"
+                    className={styles.pastDownload}
+                    aria-label={t("common.download")}
+                    title={t("common.download")}
+                    onClick={() => onDownload(version)}
+                    disabled={downloadingId !== null}
+                >
+                    <i className="bi bi-download"></i>
+                </button>
+            </td>
+        </tr>
+    ));
+}
+
+function withoutKey(object, key) {
+    return Object.fromEntries(Object.entries(object).filter(([current]) => current !== String(key)));
 }
