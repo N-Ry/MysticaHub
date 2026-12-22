@@ -105,54 +105,70 @@ public class PluginService {
         return new PluginOverview(true, started != null, plugins, removals, canDownload, canManage);
     }
 
-    /**
-     * 同じプラグインの別のファイル（古いバージョンなど）は置き換える。
-     * 両方が残ると、サーバーが同じ名前のプラグインとして読み込みに失敗する。
-     */
     public void add(MultipartFile file) throws IOException {
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
-        // 名前だけを受け付け、ほかの場所を指せないようにする
-        if (!name.toLowerCase(Locale.ROOT).endsWith(".jar") || !SAFE_FILE.matcher(name).matches()) {
-            throw invalid();
-        }
+        requireJarName(name);
         requireSupported();
+        WorldTaskRunner.requireSpace(worldLocator.dataDir(), file.getSize());
 
-        Path dataDir = worldLocator.dataDir();
-        WorldTaskRunner.requireSpace(dataDir, file.getSize());
-        // 書きかけのものをサーバーに読まれないよう、確かめてから置く
-        Path part = Files.createTempFile(dataDir, ".plugin", ".part");
+        Path part = createPart();
         try {
             file.transferTo(part);
+            addAll(Map.of(name, part));
+        } finally {
+            Files.deleteIfExists(part);
+        }
+    }
+
+    /** 書きかけのものをサーバーに読まれないよう、確かめるまではデータフォルダの直下に隠しておく */
+    Path createPart() throws IOException {
+        return Files.createTempFile(worldLocator.dataDir(), ".plugin", ".part");
+    }
+
+    /**
+     * 一時ファイルとして用意した jar を、すべて確かめてからまとめて置く。一時ファイルは呼び出し側が消す。
+     * 同じプラグインの別のファイル（古いバージョンなど）は置き換える。
+     * 両方が残ると、サーバーが同じ名前のプラグインとして読み込みに失敗する。
+     *
+     * @param parts 置くときのファイル名と、その一時ファイル
+     */
+    void addAll(Map<String, Path> parts) throws IOException {
+        requireSupported();
+        Set<String> names = new HashSet<>();
+        for (Map.Entry<String, Path> entry : parts.entrySet()) {
+            requireJarName(entry.getKey());
             Description description;
-            try (ZipFile zip = WorldArchive.open(part)) {
+            try (ZipFile zip = WorldArchive.open(entry.getValue())) {
                 WorldArchive.verify(zip);
                 description = describe(zip);
             } catch (ZipException e) {
                 throw invalid();
             }
-            if (description == null) throw invalid();
-
-            runner.runExclusively(() -> {
-                rememberLoaded(state());
-                Path dir = Files.createDirectories(pluginsDir());
-                Path target = dir.resolve(name);
-                if (Files.isDirectory(target)) throw invalid();
-
-                List<Path> older = new ArrayList<>();
-                for (Path jar : jars()) {
-                    if (jar.getFileName().toString().equals(name)) continue;
-                    Description other = read(jar);
-                    if (other != null && other.name().equalsIgnoreCase(description.name())) older.add(jar);
-                }
-
-                // 稼働中のサーバーが開いている jar を書き換えないよう、名前の付け替えで置く
-                Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
-                for (Path jar : older) Files.deleteIfExists(jar);
-                return null;
-            });
-        } finally {
-            Files.deleteIfExists(part);
+            // 同じプラグインを一度に 2 つ置くと、どちらが残るか決まらない
+            if (description == null || !names.add(description.name().toLowerCase(Locale.ROOT))) throw invalid();
         }
+
+        runner.runExclusively(() -> {
+            rememberLoaded(state());
+            Path dir = Files.createDirectories(pluginsDir());
+            for (String name : parts.keySet()) {
+                if (Files.isDirectory(dir.resolve(name))) throw invalid();
+            }
+
+            List<Path> older = new ArrayList<>();
+            for (Path jar : jars()) {
+                if (parts.containsKey(jar.getFileName().toString())) continue;
+                Description other = read(jar);
+                if (other != null && names.contains(other.name().toLowerCase(Locale.ROOT))) older.add(jar);
+            }
+
+            // 稼働中のサーバーが開いている jar を書き換えないよう、名前の付け替えで置く
+            for (Map.Entry<String, Path> entry : parts.entrySet()) {
+                Files.move(entry.getValue(), dir.resolve(entry.getKey()), StandardCopyOption.REPLACE_EXISTING);
+            }
+            for (Path jar : older) Files.deleteIfExists(jar);
+            return null;
+        });
     }
 
     /** @param withData plugins/プラグイン名 のフォルダ（設定やデータ）も消す。稼働中は書き戻されるため停止中のみ */
@@ -183,6 +199,16 @@ public class PluginService {
         return jars().stream()
                 .filter(path -> path.getFileName().toString().equals(file))
                 .findFirst().orElseThrow(() -> new NoSuchFileException(file));
+    }
+
+    /** 入っているプラグインの名前。読み取れない jar は含まない */
+    Set<String> installedNames() throws IOException {
+        Set<String> names = new HashSet<>();
+        for (Path jar : jars()) {
+            Description description = read(jar);
+            if (description != null) names.add(description.name());
+        }
+        return names;
     }
 
     private Path pluginsDir() {
@@ -225,7 +251,7 @@ public class PluginService {
     }
 
     /** サーバーが読み込む、直下の jar だけを名前の順に返す */
-    private List<Path> jars() throws IOException {
+    List<Path> jars() throws IOException {
         Path dir = pluginsDir();
         if (!Files.isDirectory(dir)) return List.of();
 
@@ -309,6 +335,11 @@ public class PluginService {
         if (!isSupported()) {
             throw new WorldTaskException(WorldErrorCode.PLUGINS_UNSUPPORTED, "Paper 系のサーバーではないため、プラグインを使えません");
         }
+    }
+
+    /** 名前だけを受け付け、ほかの場所を指せないようにする */
+    private static void requireJarName(String name) {
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".jar") || !SAFE_FILE.matcher(name).matches()) throw invalid();
     }
 
     private static WorldTaskException invalid() {

@@ -11,6 +11,7 @@ import {requireSize} from "../../../../utils/datapack.js";
 import {getWorldErrorMessage} from "../../../../utils/worldErrors.js";
 import tableStyles from "../BackupPanel/BackupPanel.module.css";
 import pickerStyles from "../ChangesPanel/ChangesPanel.module.css";
+import PluginCatalog from "../PluginCatalog/PluginCatalog.jsx";
 import styles from "./PluginPanel.module.css";
 
 /** プラグインの一覧と、追加・ダウンロード・削除。反映はサーバーの再起動後 */
@@ -23,6 +24,7 @@ export default function PluginPanel({status, operation}) {
     const [withData, setWithData] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
+    const [isCatalogOpen, setIsCatalogOpen] = useState(false);
 
     // 起動・停止で「再起動待ち」が変わるため、status の変化に合わせて取り直す
     useEffect(() => {
@@ -177,6 +179,13 @@ export default function PluginPanel({status, operation}) {
             padded={false}
             actions={
                 <>
+                    {/* 探すのは Moderator から。入れられるのは Admin だけ */}
+                    {overview?.canDownload && overview.supported && (
+                        <Button variant="secondary" size="sm" onClick={() => setIsCatalogOpen(true)}>
+                            <i className="bi bi-box-seam"></i>
+                            {t("pluginCatalog.open")}
+                        </Button>
+                    )}
                     {overview?.canManage && overview.supported && (
                         <label className={pickerStyles.picker} title={t("plugins.uploadHint")}>
                             <input type="file" accept=".jar" onChange={handleUpload} disabled={isBusy}/>
@@ -203,6 +212,14 @@ export default function PluginPanel({status, operation}) {
             )}
 
             {renderBody()}
+
+            <PluginCatalog
+                isOpen={isCatalogOpen}
+                onClose={() => setIsCatalogOpen(false)}
+                canInstall={overview?.canManage ?? false}
+                isBusy={isBusy}
+                onInstalled={reload}
+            />
 
             <ExclamationModal
                 title={t("plugins.deleteTitle")}

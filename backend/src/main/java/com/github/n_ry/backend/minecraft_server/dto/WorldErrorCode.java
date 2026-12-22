@@ -35,5 +35,11 @@ public enum WorldErrorCode {
     /** Paper 系のサーバーで動いていない */
     PLUGINS_UNSUPPORTED,
     /** 稼働中は、終了時にプラグインがデータを書き戻してしまう */
-    PLUGIN_IN_USE
+    PLUGIN_IN_USE,
+    /** Modrinth に接続できない、または想定外の応答が返った */
+    CATALOG_UNAVAILABLE,
+    /** このサーバーの Minecraft の版と Paper で使えるものが無い */
+    NO_COMPATIBLE_VERSION,
+    /** ダウンロードしたファイルが、Modrinth の示す大きさやハッシュと合わない */
+    DOWNLOAD_MISMATCH
 }

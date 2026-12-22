@@ -3,10 +3,12 @@ package com.github.n_ry.backend.minecraft_server.controller;
 import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.config.SecurityConfig;
+import com.github.n_ry.backend.minecraft_server.dto.PluginCatalog;
 import com.github.n_ry.backend.minecraft_server.dto.PluginOverview;
 import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
 import com.github.n_ry.backend.minecraft_server.service.DatapackService;
 import com.github.n_ry.backend.minecraft_server.service.MinecraftFileService;
+import com.github.n_ry.backend.minecraft_server.service.PluginCatalogService;
 import com.github.n_ry.backend.minecraft_server.service.PluginService;
 import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
 import com.github.n_ry.backend.minecraft_server.service.WorldExportService;
@@ -41,7 +43,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class, WorldExportController.class, PluginController.class})
+@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class, WorldExportController.class, PluginController.class, PluginCatalogController.class})
 @Import({SecurityConfig.class, RoleChecker.class})
 class ServerPermissionTest {
     private static final String BACKUP = "/api/server/backups/20260101T000000000Z_MANUAL.zip";
@@ -60,6 +62,8 @@ class ServerPermissionTest {
     private MinecraftFileService fileService;
     @MockitoBean
     private PluginService pluginService;
+    @MockitoBean
+    private PluginCatalogService catalogService;
     @MockitoBean
     private UserDetailsService userDetailsService;
 
@@ -172,6 +176,30 @@ class ServerPermissionTest {
         mvc.perform(delete(plugins + "/a.jar").param("withData", "true").with(role("ADMIN"))).andExpect(status().isNoContent());
         verify(pluginService).add(any());
         verify(pluginService).delete("a.jar", true);
+    }
+
+    @Test
+    void moderatorsSearchModrinthButOnlyAdminsInstall() throws Exception {
+        String catalog = "/api/server/plugins/catalog";
+        String install = "{\"versionIds\":[\"abc\"]}";
+        when(catalogService.search("shop", 0)).thenReturn(new PluginCatalog.SearchResult("26.4", 0, 20, List.of()));
+
+        mvc.perform(get(catalog + "/search").param("query", "shop")).andExpect(status().is4xxClientError());
+        mvc.perform(post(catalog + "/install").contentType(MediaType.APPLICATION_JSON).content(install))
+                .andExpect(status().is4xxClientError());
+        for (String path : List.of("/search", "/projects/p/versions", "/versions/v/plan")) {
+            mvc.perform(get(catalog + path).with(role("GUEST"))).andExpect(status().isForbidden());
+        }
+        mvc.perform(post(catalog + "/install").with(role("MODERATOR"))
+                .contentType(MediaType.APPLICATION_JSON).content(install)).andExpect(status().isForbidden());
+
+        mvc.perform(get(catalog + "/search").param("query", "shop").with(role("MODERATOR")))
+                .andExpect(jsonPath("$.gameVersion").value("26.4"));
+        mvc.perform(get(catalog + "/projects/p/versions").with(role("MODERATOR"))).andExpect(status().isOk());
+        mvc.perform(get(catalog + "/versions/v/plan").with(role("MODERATOR"))).andExpect(status().isOk());
+        mvc.perform(post(catalog + "/install").with(role("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content(install)).andExpect(status().isNoContent());
+        verify(catalogService).install(List.of("abc"));
     }
 
     @Test
