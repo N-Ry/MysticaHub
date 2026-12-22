@@ -1,0 +1,77 @@
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.message {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.legend {
+    float: none;
+    margin: 0 0 4px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: border-color var(--transition);
+}
+
+.option:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+
+.option input {
+    margin-top: 3px;
+    accent-color: var(--primary);
+}
+
+.optionBody {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.optionTitle {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.optionMeta {
+    color: var(--text-secondary);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.hint {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+}

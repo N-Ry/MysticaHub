@@ -201,3 +201,21 @@ export const addFileVersion = async (id, file, {name, version, comment}) => {
 
     return response.json();
 };
+
+/** 新しくアップロードするファイルが、既存のファイルの新しい版かもしれないときの候補（新しい版を投稿できるものだけ） */
+export const getVersionCandidates = async (name, projectId) => {
+    const params = new URLSearchParams({name});
+    if (projectId) {
+        params.append("projectId", projectId);
+    }
+
+    const response = await fetch(`/api/storage/files/version-candidates?${params.toString()}`, {
+        credentials: "include",
+    });
+
+    if (!response.ok) {
+        throw createHttpError(response, "Failed to fetch version candidates.");
+    }
+
+    return response.json();
+};

@@ -31,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,6 +45,8 @@ public class StorageService {
     private final FileMetadataRepository fileRepository;
     private final ProjectRepository projectRepository;
     private final ProjectMemberRepository memberRepository;
+    private static final int CANDIDATE_SEARCH_LIMIT = 200;
+    private static final int MAX_CANDIDATES = 3;
 
     public StorageService(
             DiscordService discordService,
@@ -83,6 +86,42 @@ public class StorageService {
                 .build();
 
         return startSeries(fileRepository.save(fileMetadata));
+    }
+
+    /**
+     * 新しくアップロードするファイルが、既存のファイルの新しい版かもしれないときの候補。
+     * 拡張子が同じで、末尾の番号などを除いた名前が同じファイルのうち、新しい版を投稿できるものを、
+     * 同じプロジェクトのものから順に返す。候補ごとに、閲覧できる中で最新の版を返す
+     */
+    @Transactional(readOnly = true)
+    public List<FileResponse> findVersionCandidates(String name, Long projectId, SecurityUser currentUser) {
+        if (name == null || name.isBlank()) {
+            return List.of();
+        }
+
+        Map<Long, FileMetadata> matchBySeries = new LinkedHashMap<>();
+        fileRepository.findVisibleByNamePrefix(
+                        FileNames.baseName(name),
+                        currentUser.getUser().getId(),
+                        FileAccessPolicy.isAdmin(currentUser),
+                        PageRequest.of(0, CANDIDATE_SEARCH_LIMIT)
+                ).stream()
+                .filter(file -> FileNames.looksLikeSameFile(name, file.getName()))
+                .forEach(file -> matchBySeries.putIfAbsent(file.resolveSeriesId(), file));
+
+        // 名前を変えた新しい版もあるため、最新の版は版のまとまりから選び直す
+        return matchBySeries.values().stream()
+                .map(file -> findVisibleSeries(file, currentUser).getFirst())
+                .filter(file -> canAddVersion(file, file.getProject(), currentUser))
+                .sorted(Comparator.comparing((FileMetadata file) -> !isInProject(file, projectId))
+                        .thenComparing(PAST_FIRST.reversed()))
+                .limit(MAX_CANDIDATES)
+                .map(file -> FileResponse.from(file, currentUser))
+                .toList();
+    }
+
+    private static boolean isInProject(FileMetadata file, Long projectId) {
+        return projectId != null && file.getProject() != null && projectId.equals(file.getProject().getId());
     }
 
     /** 同じファイルの版を、新しい版から返す */
