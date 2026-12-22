@@ -6,6 +6,7 @@ import com.github.n_ry.backend.minecraft_server.service.ModrinthClient.Version;
 import com.github.n_ry.backend.minecraft_server.service.ModrinthClient.VersionFile;
 import com.github.n_ry.backend.world_change.service.WorldSnapshot;
 import com.github.n_ry.backend.world_override.dto.WorldVersion;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -15,10 +16,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -28,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -49,15 +55,33 @@ public class PluginCatalogService {
     /** 手動のアップロードと同じ上限 */
     static final long MAX_FILE_BYTES = 100L * 1024 * 1024;
     private static final String ICON_HOST = "cdn.modrinth.com";
+    /** 押すたびに Modrinth へ問い合わせないよう、jar が変わらない間は結果を使い回す */
+    static final Duration UPDATE_CACHE_TTL = Duration.ofHours(1);
+    private static final List<String> STABLE = List.of("release");
+    private static final List<String> ANY_TYPE = List.of("release", "beta", "alpha");
 
     private final ModrinthClient modrinth;
     private final PluginService plugins;
     private final WorldLocator worldLocator;
+    private final Clock clock;
 
+    /** jar の「名前:大きさ:更新日時」ごとの sha1。大きな jar を毎回読み直さないため */
+    private final Map<String, String> sha1Cache = new ConcurrentHashMap<>();
+    private CachedUpdates cachedUpdates;
+
+    private record CachedUpdates(Map<String, String> hashes, String gameVersion, Instant checkedAt,
+                                 PluginCatalog.UpdateCheck result) {}
+
+    @Autowired
     public PluginCatalogService(ModrinthClient modrinth, PluginService plugins, WorldLocator worldLocator) {
+        this(modrinth, plugins, worldLocator, Clock.systemUTC());
+    }
+
+    PluginCatalogService(ModrinthClient modrinth, PluginService plugins, WorldLocator worldLocator, Clock clock) {
         this.modrinth = modrinth;
         this.plugins = plugins;
         this.worldLocator = worldLocator;
+        this.clock = clock;
     }
 
     public PluginCatalog.SearchResult search(String query, int page) throws IOException {
@@ -121,13 +145,28 @@ public class PluginCatalogService {
      * 途中で失敗したときは、何も置かない
      */
     public void install(Collection<String> versionIds) throws IOException {
+        Map<String, Path> parts = stage(versionIds, serverVersion());
+        try {
+            plugins.addAll(parts);
+        } finally {
+            deleteParts(parts);
+        }
+    }
+
+    /**
+     * 選んだバージョンをすべてダウンロードして確かめ、一時ファイルとして用意する。置くのは呼び出し側で、
+     * 置き終えたら（失敗しても）{@link #deleteParts} で片付ける。ここで失敗したときは、ここで片付ける
+     *
+     * @param gameVersion 使えるかを確かめる Minecraft の版。null なら確かめない
+     * @return 置くときのファイル名と、その一時ファイル
+     */
+    Map<String, Path> stage(Collection<String> versionIds, String gameVersion) throws IOException {
         Set<String> ids = new LinkedHashSet<>(versionIds == null ? List.of() : versionIds);
         if (ids.isEmpty() || ids.size() > MAX_DEPENDENCIES + 1) throw noCompatibleVersion();
         if (!plugins.isSupported()) {
             throw new WorldTaskException(WorldErrorCode.PLUGINS_UNSUPPORTED, "Paper 系のサーバーではないため、プラグインを使えません");
         }
 
-        String gameVersion = serverVersion();
         List<VersionFile> files = new ArrayList<>();
         for (String id : ids) {
             files.add(jarOf(requireCompatible(modrinth.version(id), gameVersion)));
@@ -151,10 +190,118 @@ public class PluginCatalogService {
                 parts.put(file.filename(), part);
                 modrinth.download(file, part, MAX_FILE_BYTES);
             }
-            plugins.addAll(parts);
-        } finally {
-            for (Path part : parts.values()) Files.deleteIfExists(part);
+            return parts;
+        } catch (IOException | RuntimeException e) {
+            deleteParts(parts);
+            throw e;
         }
+    }
+
+    static void deleteParts(Map<String, Path> parts) throws IOException {
+        for (Path part : parts.values()) Files.deleteIfExists(part);
+    }
+
+    /**
+     * 入っているプラグインが、別の Minecraft の版で使えるかを調べる（バージョンを切り替える前）。
+     * Modrinth から入れたものは、その版で使える最新のバージョンも示す
+     */
+    public List<PluginCatalog.Compatibility> compatibility(String gameVersion) throws IOException {
+        Map<String, String> hashes = hashes();
+        Map<String, Version> current = modrinth.versionsBySha1(hashes.values());
+        List<String> stable = new ArrayList<>();
+        List<String> unstable = new ArrayList<>();
+        current.forEach((hash, version) -> ("release".equals(version.versionType()) ? stable : unstable).add(hash));
+        Map<String, Version> latest = new HashMap<>(modrinth.latestVersionsBySha1(stable, LOADERS, gameVersion, STABLE));
+        latest.putAll(modrinth.latestVersionsBySha1(unstable, LOADERS, gameVersion, ANY_TYPE));
+
+        Set<String> projectIds = current.values().stream().map(Version::projectId).filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, ModrinthClient.Project> projects = modrinth.projects(projectIds).stream()
+                .collect(Collectors.toMap(ModrinthClient.Project::id, Function.identity(), (a, b) -> a));
+
+        List<PluginCatalog.Compatibility> result = new ArrayList<>();
+        for (Path jar : plugins.jars()) {
+            String file = jar.getFileName().toString();
+            String hash = hashes.get(file);
+            Version version = hash == null ? null : current.get(hash);
+            String name = plugins.nameOf(jar);
+            if (version == null || version.projectId() == null) {
+                result.add(new PluginCatalog.Compatibility(file, name, null, null, null,
+                        PluginCatalog.Compatibility.Status.UNKNOWN));
+                continue;
+            }
+            Version target = latest.get(hash);
+            boolean usable = target != null && Objects.equals(target.projectId(), version.projectId())
+                    && isCompatible(target, gameVersion);
+            PluginCatalog.Compatibility.Status status = !usable ? PluginCatalog.Compatibility.Status.NONE
+                    : Objects.equals(target.id(), version.id()) ? PluginCatalog.Compatibility.Status.COMPATIBLE
+                    : PluginCatalog.Compatibility.Status.UPDATE;
+            result.add(new PluginCatalog.Compatibility(file, name,
+                    toProject(projects.get(version.projectId()), version.projectId()), version.versionNumber(),
+                    status == PluginCatalog.Compatibility.Status.UPDATE ? toVersion(target) : null, status));
+        }
+        return result;
+    }
+
+    /**
+     * Modrinth から入れた jar（ファイルが Modrinth のものと一致するもの）の更新を探す。
+     * 安定版を使っているものには安定版だけを、ベータ版などを使っているものにはそれも含めて示す
+     */
+    public synchronized PluginCatalog.UpdateCheck updates() throws IOException {
+        String gameVersion = serverVersion();
+        Map<String, String> hashes = hashes();
+        CachedUpdates cached = cachedUpdates;
+        if (cached != null && cached.hashes().equals(hashes) && Objects.equals(cached.gameVersion(), gameVersion)
+                && cached.checkedAt().plus(UPDATE_CACHE_TTL).isAfter(clock.instant())) {
+            return cached.result();
+        }
+
+        Map<String, Version> current = modrinth.versionsBySha1(hashes.values());
+        List<String> stable = new ArrayList<>();
+        List<String> unstable = new ArrayList<>();
+        current.forEach((hash, version) -> ("release".equals(version.versionType()) ? stable : unstable).add(hash));
+        Map<String, Version> latest = new HashMap<>(modrinth.latestVersionsBySha1(stable, LOADERS, gameVersion, STABLE));
+        latest.putAll(modrinth.latestVersionsBySha1(unstable, LOADERS, gameVersion, ANY_TYPE));
+
+        Set<String> projectIds = current.values().stream().map(Version::projectId).filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, ModrinthClient.Project> projects = modrinth.projects(projectIds).stream()
+                .collect(Collectors.toMap(ModrinthClient.Project::id, Function.identity(), (a, b) -> a));
+
+        List<PluginCatalog.Update> updates = new ArrayList<>();
+        hashes.forEach((file, hash) -> {
+            Version version = current.get(hash);
+            if (version == null || version.projectId() == null) return;
+            Version newer = latest.get(hash);
+            boolean hasUpdate = newer != null && !Objects.equals(newer.id(), version.id())
+                    && Objects.equals(newer.projectId(), version.projectId()) && isCompatible(newer, gameVersion);
+            updates.add(new PluginCatalog.Update(file, toProject(projects.get(version.projectId()), version.projectId()),
+                    version.versionNumber(), hasUpdate ? toVersion(newer) : null));
+        });
+
+        PluginCatalog.UpdateCheck result = new PluginCatalog.UpdateCheck(gameVersion, List.copyOf(updates));
+        cachedUpdates = new CachedUpdates(hashes, gameVersion, clock.instant(), result);
+        return result;
+    }
+
+    /** @return jar の名前ごとの sha1（名前の順） */
+    private Map<String, String> hashes() throws IOException {
+        Map<String, String> hashes = new LinkedHashMap<>();
+        Set<String> keys = new HashSet<>();
+        for (Path jar : plugins.jars()) {
+            String file = jar.getFileName().toString();
+            String key = file + ":" + Files.size(jar) + ":" + Files.getLastModifiedTime(jar).toMillis();
+            keys.add(key);
+            String hash = sha1Cache.get(key);
+            if (hash == null) {
+                hash = sha1(jar);
+                sha1Cache.put(key, hash);
+            }
+            hashes.put(file, hash);
+        }
+        // 消えた jar の分は捨てる
+        sha1Cache.keySet().retainAll(keys);
+        return hashes;
     }
 
     /**
@@ -219,9 +366,7 @@ public class PluginCatalogService {
 
     /** jar の sha1 を Modrinth に照らし、Modrinth から入れたものを見分ける */
     private Set<String> installedProjects() throws IOException {
-        List<String> hashes = new ArrayList<>();
-        for (Path jar : plugins.jars()) hashes.add(sha1(jar));
-        return modrinth.versionsBySha1(hashes).values().stream()
+        return modrinth.versionsBySha1(hashes().values()).values().stream()
                 .map(Version::projectId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());

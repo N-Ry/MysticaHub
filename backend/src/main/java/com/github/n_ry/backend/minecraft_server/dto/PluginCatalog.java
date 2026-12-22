@@ -34,5 +34,41 @@ public interface PluginCatalog {
      */
     record Dependency(Project project, Version version, boolean installed) {}
 
+    /**
+     * 入っているプラグインのうち、Modrinth から入れたものの更新の有無
+     *
+     * @param gameVersion 更新を探すときに使ったサーバーの Minecraft の版。分からなければ null
+     */
+    record UpdateCheck(String gameVersion, List<Update> plugins) {}
+
+    /**
+     * @param file           plugins フォルダの jar の名前
+     * @param currentVersion 今の jar の、Modrinth でのバージョン番号
+     * @param latest         新しいバージョン。今のものが最新なら null
+     */
+    record Update(String file, Project project, String currentVersion, Version latest) {}
+
+    /**
+     * 入っているプラグインが、切り替え先の Minecraft の版で使えるか
+     *
+     * @param name           plugin.yml の名前。読めなければ null
+     * @param project        Modrinth のプロジェクト。Modrinth から入れたものでなければ null
+     * @param currentVersion 今の jar の、Modrinth でのバージョン番号
+     * @param update         一緒に入れられる新しいバージョン（status が UPDATE のときだけ）
+     */
+    record Compatibility(String file, String name, Project project, String currentVersion, Version update,
+                         Status status) {
+        public enum Status {
+            /** 新しいバージョンに入れ替えれば使える */
+            UPDATE,
+            /** 今のバージョンのまま使える */
+            COMPATIBLE,
+            /** Modrinth に、切り替え先で使えるバージョンが無い */
+            NONE,
+            /** Modrinth から入れたものではなく、分からない */
+            UNKNOWN
+        }
+    }
+
     record InstallRequest(List<String> versionIds) {}
 }

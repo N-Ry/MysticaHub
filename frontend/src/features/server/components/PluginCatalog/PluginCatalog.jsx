@@ -17,23 +17,24 @@ const projectUrl = (project) => `https://modrinth.com/plugin/${encodeURIComponen
 
 /**
  * Modrinth でプラグインを探して入れる。探す → バージョンを選ぶ → 依存を確かめて入れる、の順に進む。
- * 入れられるのは canInstall のとき（Admin）だけ。それ以外は確かめるところまで
+ * 入れられるのは canInstall のとき（Admin）だけ。それ以外は確かめるところまで。
+ * initialVersion を渡すと、そのバージョンの確認から始める（更新するとき）。戻ると閉じる
  */
-export default function PluginCatalog({isOpen, onClose, canInstall, isBusy, onInstalled}) {
+export default function PluginCatalog({isOpen, onClose, canInstall, isBusy, onInstalled, initialVersion = null}) {
     const {t} = useI18n();
     const {showError} = useError();
     const {showSuccess} = useSuccess();
     const [project, setProject] = useState(null); // バージョンを選んでいるプロジェクト
-    const [version, setVersion] = useState(null); // 入れる前に確かめているバージョン
-    // PlanStep の読み込みが毎回やり直されないよう、同じ関数を渡し続ける
-    const backToVersions = useCallback(() => setVersion(null), []);
+    const [version, setVersion] = useState(initialVersion); // 入れる前に確かめているバージョン
 
     // 閉じたら最初の画面に戻す
-    const handleClose = () => {
+    const handleClose = useCallback(() => {
         setProject(null);
         setVersion(null);
         onClose();
-    };
+    }, [onClose]);
+    // PlanStep の読み込みが毎回やり直されないよう、同じ関数を渡し続ける
+    const backToVersions = useCallback(() => setVersion(null), []);
 
     const handleInstall = async (versionIds, name) => {
         try {
@@ -53,7 +54,7 @@ export default function PluginCatalog({isOpen, onClose, canInstall, isBusy, onIn
                     version={version}
                     canInstall={canInstall}
                     isBusy={isBusy}
-                    onBack={backToVersions}
+                    onBack={initialVersion ? handleClose : backToVersions}
                     onInstall={handleInstall}
                 />
             );

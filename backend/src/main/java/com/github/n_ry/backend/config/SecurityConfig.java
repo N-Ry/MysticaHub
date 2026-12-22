@@ -78,6 +78,8 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.DELETE, "/api/server/datapacks/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/plugins").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/plugins/catalog/install").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/server/version/**").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.DELETE, "/api/server/version/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.DELETE, "/api/server/plugins/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/changes/merge", "/api/server/changes/*/revert").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/server/overrides/*/review", "/api/server/overrides/*/apply").hasRole("ADMIN")
@@ -86,6 +88,7 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.POST, "/api/server/backups", "/api/server/exports").hasRole("MODERATOR")
                                 .requestMatchers(HttpMethod.POST, "/api/server/changes/*/review", "/api/server/changes/*/check").hasRole("MODERATOR")
                                 .requestMatchers("/api/server/plugins/catalog/**").hasRole("MODERATOR")
+                                .requestMatchers("/api/server/version/plan").hasRole("MODERATOR")
                                 .requestMatchers(
                                         "/api/server/start",
                                         "/api/server/stop",

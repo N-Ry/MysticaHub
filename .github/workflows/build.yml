@@ -32,7 +32,7 @@ jobs:
       GEMINI_KEY: dummy
       DISCORD_TOKEN: dummy
       DISCORD_CHANNEL: "0"
-      MINECRAFT_SERVER_PATH: server.jar
+      MINECRAFT_SERVERS_PATH: minecraft-servers
       MINECRAFT_DATA_PATH: minecraft-data
     steps:
       - uses: actions/checkout@v7

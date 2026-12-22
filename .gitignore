@@ -35,6 +35,8 @@ Thumbs.db
 
 # Minecraft server JAR
 backend/minecraft/server.jar
+minecraft-servers/
+backend/minecraft-servers/
 
 # Minecraft runtime/world data
 minecraft-data/

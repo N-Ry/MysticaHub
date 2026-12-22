@@ -79,7 +79,9 @@ class MinecraftServerServiceTest {
         Path file = temp.resolve("Fake.java");
         Files.writeString(file, FAKE_SERVER);
 
-        MinecraftServerService server = new MinecraftServerService(mock(MinecraftLogHandler.class), events) {
+        ServerJarStore jars = mock(ServerJarStore.class);
+        when(jars.dir()).thenReturn(temp.resolve("servers"));
+        MinecraftServerService server = new MinecraftServerService(mock(MinecraftLogHandler.class), events, jars) {
             @Override
             List<String> startCommand() {
                 List<String> command = new ArrayList<>(List.of(

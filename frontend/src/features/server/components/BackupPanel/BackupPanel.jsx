@@ -16,6 +16,7 @@ const TYPE_VIEW = {
     AUTO: {labelKey: "backup.types.auto", variant: "neutral"},
     BEFORE_RESTORE: {labelKey: "backup.types.beforeRestore", variant: "warning"},
     BEFORE_OVERRIDE: {labelKey: "backup.types.beforeOverride", variant: "danger"},
+    BEFORE_VERSION_CHANGE: {labelKey: "backup.types.beforeVersionChange", variant: "danger"},
 };
 
 const OPERATION_VIEW = {

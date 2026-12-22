@@ -42,7 +42,7 @@ services:
       GEMINI_KEY: ${GEMINI_KEY}
       DISCORD_TOKEN: ${DISCORD_TOKEN}
       DISCORD_CHANNEL: ${DISCORD_CHANNEL}
-      MINECRAFT_SERVER_PATH: /app/minecraft/server.jar
+      MINECRAFT_SERVERS_PATH: /app/minecraft/servers
       MINECRAFT_DATA_PATH: /app/minecraft/data
       MINECRAFT_BACKUP_PATH: /app/minecraft/backups
       MINECRAFT_CHANGES_PATH: /app/minecraft/changes
@@ -64,10 +64,5 @@ services:
       - ./minecraft-data:/app/minecraft/data
       - ./minecraft-backups:/app/minecraft/backups
       - ./minecraft-changes:/app/minecraft/changes
-      # Minecraft 本体（Leaf）。イメージには入れず、サーバーに置いたものを使う
-      - type: bind
-        source: ./server.jar
-        target: /app/minecraft/server.jar
-        read_only: true
-        bind:
-          create_host_path: false
+      # Minecraft の本体（Leaf）。イメージには入れず、サイトから切り替える
+      - ./minecraft-servers:/app/minecraft/servers

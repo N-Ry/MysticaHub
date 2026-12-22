@@ -47,6 +47,11 @@ export async function fetchInstallPlan(versionId) {
     return (await request(`/catalog/versions/${encodeURIComponent(versionId)}/plan`)).json();
 }
 
+/** Modrinth から入れたプラグインの更新を探す。jar が変わらなければ、しばらくは前の結果が返る */
+export async function checkPluginUpdates() {
+    return (await request("/catalog/updates")).json();
+}
+
 /** @param versionIds まとめて入れるバージョン。どれかが失敗したら何も入らない */
 export async function installFromCatalog(versionIds) {
     await request("/catalog/install", {

@@ -40,7 +40,7 @@ public class WorldBackupService {
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter
             .ofPattern("uuuuMMdd'T'HHmmssSSSX")
             .withZone(ZoneOffset.UTC);
-    private static final Pattern FILE_NAME = Pattern.compile("(\\d{8}T\\d{9}Z)_(MANUAL|AUTO|BEFORE_RESTORE|BEFORE_OVERRIDE)\\.zip");
+    private static final Pattern FILE_NAME = Pattern.compile("(\\d{8}T\\d{9}Z)_(MANUAL|AUTO|BEFORE_RESTORE|BEFORE_OVERRIDE|BEFORE_VERSION_CHANGE)\\.zip");
     private static final String PARTIAL_SUFFIX = ".part";
 
     // 復元の作業用。入れ替えを改名だけで済ませるため、ワールドと同じ場所に置く
@@ -154,6 +154,16 @@ public class WorldBackupService {
         return name;
     }
 
+    /** WorldTaskRunner.start の中で、続けてバックアップを取る。サーバーが動いていれば保存を止めて書き出す */
+    public String backupWithinTask(Type type) throws Exception {
+        return createBackup(type);
+    }
+
+    /** WorldTaskRunner.start の中で、続けて復元する。今のワールドは BEFORE_RESTORE として残る */
+    public void restoreWithinTask(String name) throws Exception {
+        restore(getFile(name));
+    }
+
     private void restore(Path file) throws Exception {
         replaceWorld("ワールドを復元する", Type.BEFORE_RESTORE, target -> unzip(file, target));
         runner.log("ワールドを復元しました。");
@@ -243,7 +253,7 @@ public class WorldBackupService {
 
     /** 書き終えたファイルだけを一覧に出すため、最後に正式な名前へ変える */
     private String publish(Type type) throws IOException {
-        if (type == Type.BEFORE_OVERRIDE) {
+        if (type == Type.BEFORE_OVERRIDE || type == Type.BEFORE_VERSION_CHANGE) {
             // 元に戻す唯一の手段になるため、読めることまで確かめる
             try (ZipFile zip = WorldArchive.open(partialFile(type))) {
                 WorldArchive.verify(zip);

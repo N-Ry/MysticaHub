@@ -1,5 +1,5 @@
-import {useEffect, useState} from "react";
-import {addPlugin, deletePlugin, fetchPlugins, getPluginFileUrl} from "../../../../api/pluginApi.js";
+import {useCallback, useEffect, useState} from "react";
+import {addPlugin, checkPluginUpdates, deletePlugin, fetchPlugins, getPluginFileUrl} from "../../../../api/pluginApi.js";
 import Badge from "../../../../components/common/Badge/Badge.jsx";
 import {Button, LinkButton} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
@@ -25,6 +25,9 @@ export default function PluginPanel({status, operation}) {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
     const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+    const [updates, setUpdates] = useState(null); // jar の名前ごとの、Modrinth での更新の有無（確認するまで null）
+    const [isChecking, setIsChecking] = useState(false);
+    const [updateTarget, setUpdateTarget] = useState(null); // 更新先のバージョン
 
     // 起動・停止で「再起動待ち」が変わるため、status の変化に合わせて取り直す
     useEffect(() => {
@@ -47,6 +50,30 @@ export default function PluginPanel({status, operation}) {
     }, [status, operation, reloadKey, showError]);
 
     const reload = () => setReloadKey((key) => key + 1);
+
+    const closeCatalog = useCallback(() => {
+        setIsCatalogOpen(false);
+        setUpdateTarget(null);
+    }, []);
+
+    const handleInstalled = () => {
+        setUpdates(null); // 入れ替わった jar の結果は使えないため、確認し直してもらう
+        reload();
+    };
+
+    const handleCheckUpdates = async () => {
+        setIsChecking(true);
+        try {
+            const data = await checkPluginUpdates();
+            setUpdates(Object.fromEntries(data.plugins.map((update) => [update.file, update])));
+            const count = data.plugins.filter(({latest}) => latest).length;
+            showSuccess(count > 0 ? t("plugins.updatesFound", {count}) : t("plugins.upToDate"));
+        } catch (error) {
+            showError(getWorldErrorMessage(error));
+        } finally {
+            setIsChecking(false);
+        }
+    };
 
     const run = async (action, message) => {
         setIsSubmitting(true);
@@ -117,12 +144,25 @@ export default function PluginPanel({status, operation}) {
                     <tbody>
                     {plugins.map((plugin) => {
                         const state = stateOf(plugin);
+                        const update = updates?.[plugin.file];
 
                         return (
                             <tr key={plugin.file}>
                                 <td>
                                     <div className={styles.name} title={plugin.description ?? undefined}>
                                         {plugin.name ?? plugin.file}
+                                        {update && (
+                                            <a
+                                                className={styles.external}
+                                                href={`https://modrinth.com/plugin/${encodeURIComponent(update.project.slug ?? update.project.id)}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                aria-label={t("pluginCatalog.openModrinth", {name: update.project.title})}
+                                                title={t("pluginCatalog.openModrinth", {name: update.project.title})}
+                                            >
+                                                <i className="bi bi-box-arrow-up-right"></i>
+                                            </a>
+                                        )}
                                     </div>
                                     {plugin.name !== null && <div className={styles.file}>{plugin.file}</div>}
                                 </td>
@@ -135,10 +175,30 @@ export default function PluginPanel({status, operation}) {
                                                 {t("plugins.missingDepends", {names: plugin.missingDepends.join(", ")})}
                                             </Badge>
                                         )}
+                                        {update?.latest && (
+                                            <Badge variant="warning">
+                                                {t("plugins.updateAvailable", {
+                                                    current: update.currentVersion,
+                                                    latest: update.latest.versionNumber,
+                                                })}
+                                            </Badge>
+                                        )}
+                                        {update && !update.latest && <Badge variant="neutral">{t("plugins.latest")}</Badge>}
                                     </div>
                                 </td>
                                 <td>
                                     <div className={tableStyles.actions}>
+                                        {overview.canManage && update?.latest && (
+                                            <Button
+                                                variant="secondary"
+                                                size="sm"
+                                                disabled={isBusy}
+                                                onClick={() => setUpdateTarget(update.latest)}
+                                            >
+                                                <i className="bi bi-arrow-up-circle"></i>
+                                                {t("plugins.update")}
+                                            </Button>
+                                        )}
                                         {overview.canDownload && (
                                             <LinkButton
                                                 variant="secondary"
@@ -186,6 +246,12 @@ export default function PluginPanel({status, operation}) {
                             {t("pluginCatalog.open")}
                         </Button>
                     )}
+                    {overview?.canDownload && overview.supported && plugins.length > 0 && (
+                        <Button variant="secondary" size="sm" disabled={isChecking} onClick={handleCheckUpdates}>
+                            <i className="bi bi-cloud-check"></i>
+                            {isChecking ? t("plugins.checkingUpdates") : t("plugins.checkUpdates")}
+                        </Button>
+                    )}
                     {overview?.canManage && overview.supported && (
                         <label className={pickerStyles.picker} title={t("plugins.uploadHint")}>
                             <input type="file" accept=".jar" onChange={handleUpload} disabled={isBusy}/>
@@ -214,11 +280,13 @@ export default function PluginPanel({status, operation}) {
             {renderBody()}
 
             <PluginCatalog
-                isOpen={isCatalogOpen}
-                onClose={() => setIsCatalogOpen(false)}
+                key={updateTarget?.id ?? "search"}
+                isOpen={isCatalogOpen || updateTarget !== null}
+                onClose={closeCatalog}
                 canInstall={overview?.canManage ?? false}
                 isBusy={isBusy}
-                onInstalled={reload}
+                onInstalled={handleInstalled}
+                initialVersion={updateTarget}
             />
 
             <ExclamationModal

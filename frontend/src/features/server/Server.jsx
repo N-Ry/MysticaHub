@@ -11,6 +11,7 @@ import OverridePanel from "./components/OverridePanel/OverridePanel.jsx";
 import BackupPanel from "./components/BackupPanel/BackupPanel.jsx";
 import DatapackPanel from "./components/DatapackPanel/DatapackPanel.jsx";
 import PluginPanel from "./components/PluginPanel/PluginPanel.jsx";
+import VersionPanel from "./components/VersionPanel/VersionPanel.jsx";
 import FileManager from "./components/FileManager/FileManager.jsx";
 import WorldMapModal from "./components/WorldMapModal/WorldMapModal.jsx";
 import styles from "./Server.module.css";
@@ -20,6 +21,7 @@ const TABS = [
     {id: "world", icon: "bi-globe-asia-australia"},
     {id: "datapacks", icon: "bi-box-seam"},
     {id: "plugins", icon: "bi-plug"},
+    {id: "version", icon: "bi-layers"},
     {id: "backups", icon: "bi-archive"},
     {id: "files", icon: "bi-folder2"},
 ];
@@ -89,6 +91,9 @@ export default function Server() {
                     </section>
                     <section hidden={activeTab !== "plugins"}>
                         <PluginPanel {...server}/>
+                    </section>
+                    <section hidden={activeTab !== "version"}>
+                        <VersionPanel {...task}/>
                     </section>
                     <section hidden={activeTab !== "backups"}>
                         <BackupPanel {...task}/>

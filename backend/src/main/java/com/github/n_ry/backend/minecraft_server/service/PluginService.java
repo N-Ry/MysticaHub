@@ -133,6 +133,21 @@ public class PluginService {
      * @param parts 置くときのファイル名と、その一時ファイル
      */
     void addAll(Map<String, Path> parts) throws IOException {
+        // 同じプラグインを一度に 2 つ置くと、どちらが残るか決まらないため、名前が重なるものは断る
+        Set<String> names = verify(parts);
+        runner.runExclusively(() -> {
+            place(parts, names);
+            return null;
+        });
+    }
+
+    /** WorldTaskRunner.start の中で、続けて置く（すでに他の処理を止めているため、待たない） */
+    void addAllWithinTask(Map<String, Path> parts) throws IOException {
+        place(parts, verify(parts));
+    }
+
+    /** @return 置くプラグインの名前（小文字） */
+    private Set<String> verify(Map<String, Path> parts) throws IOException {
         requireSupported();
         Set<String> names = new HashSet<>();
         for (Map.Entry<String, Path> entry : parts.entrySet()) {
@@ -144,31 +159,49 @@ public class PluginService {
             } catch (ZipException e) {
                 throw invalid();
             }
-            // 同じプラグインを一度に 2 つ置くと、どちらが残るか決まらない
             if (description == null || !names.add(description.name().toLowerCase(Locale.ROOT))) throw invalid();
         }
+        return names;
+    }
 
-        runner.runExclusively(() -> {
-            rememberLoaded(state());
-            Path dir = Files.createDirectories(pluginsDir());
-            for (String name : parts.keySet()) {
-                if (Files.isDirectory(dir.resolve(name))) throw invalid();
-            }
+    private void place(Map<String, Path> parts, Set<String> names) throws IOException {
+        rememberLoaded(state());
+        Path dir = Files.createDirectories(pluginsDir());
+        for (String name : parts.keySet()) {
+            if (Files.isDirectory(dir.resolve(name))) throw invalid();
+        }
 
-            List<Path> older = new ArrayList<>();
-            for (Path jar : jars()) {
-                if (parts.containsKey(jar.getFileName().toString())) continue;
-                Description other = read(jar);
-                if (other != null && names.contains(other.name().toLowerCase(Locale.ROOT))) older.add(jar);
-            }
+        List<Path> older = new ArrayList<>();
+        for (Path jar : jars()) {
+            if (parts.containsKey(jar.getFileName().toString())) continue;
+            Description other = read(jar);
+            if (other != null && names.contains(other.name().toLowerCase(Locale.ROOT))) older.add(jar);
+        }
 
-            // 稼働中のサーバーが開いている jar を書き換えないよう、名前の付け替えで置く
-            for (Map.Entry<String, Path> entry : parts.entrySet()) {
-                Files.move(entry.getValue(), dir.resolve(entry.getKey()), StandardCopyOption.REPLACE_EXISTING);
-            }
-            for (Path jar : older) Files.deleteIfExists(jar);
-            return null;
-        });
+        // 稼働中のサーバーが開いている jar を書き換えないよう、名前の付け替えで置く
+        for (Map.Entry<String, Path> entry : parts.entrySet()) {
+            Files.move(entry.getValue(), dir.resolve(entry.getKey()), StandardCopyOption.REPLACE_EXISTING);
+        }
+        for (Path jar : older) Files.deleteIfExists(jar);
+    }
+
+    /**
+     * WorldTaskRunner.start の中で、直下の jar を sources とそっくり入れ替える（前のバージョンに戻すとき）。
+     * 設定やデータのフォルダには触らない
+     */
+    void replaceJarsWithinTask(List<Path> sources) throws IOException {
+        Path dir = Files.createDirectories(pluginsDir());
+        rememberLoaded(state());
+        for (Path jar : jars()) Files.delete(jar);
+        for (Path source : sources) {
+            Files.copy(source, dir.resolve(source.getFileName().toString()), StandardCopyOption.COPY_ATTRIBUTES);
+        }
+    }
+
+    /** plugin.yml の名前。読めなければ null */
+    String nameOf(Path jar) {
+        Description description = read(jar);
+        return description == null ? null : description.name();
     }
 
     /** @param withData plugins/プラグイン名 のフォルダ（設定やデータ）も消す。稼働中は書き戻されるため停止中のみ */
