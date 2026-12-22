@@ -6,6 +6,8 @@ import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
 import com.github.n_ry.backend.minecraft_server.dto.WorldBackup.Type;
 import com.github.n_ry.backend.notification.model.NotificationType;
 import com.github.n_ry.backend.notification.service.NotificationEvent;
+import com.github.n_ry.backend.world_change.service.WorldSnapshot;
+import com.github.n_ry.backend.world_override.dto.WorldVersion;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -25,11 +28,14 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipException;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /** ワールドのバックアップと復元。データパックは別に管理するため含めない。一覧はファイル名から組み立て、DB は使わない */
@@ -48,6 +54,7 @@ public class WorldBackupService {
     private static final String OUTGOING_DIR = ".restore-old";
 
     private static final int KEEP_BEFORE_RESTORE = 3;
+    private static final int MAX_LEVEL_DAT_BYTES = 8 * 1024 * 1024;
 
     private final WorldTaskRunner runner;
     private final MinecraftServerService server;
@@ -55,6 +62,8 @@ public class WorldBackupService {
     private final ApplicationEventPublisher events;
     private final Path backupDir;
     private final int keepAuto;
+    /** バックアップごとの Minecraft のバージョン。ファイルは書き終えた後に変わらないため、名前で覚える */
+    private final Map<String, Optional<WorldVersion>> versions = new ConcurrentHashMap<>();
 
     public WorldBackupService(
             WorldTaskRunner runner,
@@ -76,12 +85,16 @@ public class WorldBackupService {
     public List<WorldBackup> list() throws IOException {
         if (!Files.isDirectory(backupDir)) return List.of();
 
+        List<WorldBackup> backups;
         try (Stream<Path> files = Files.list(backupDir)) {
-            return files.map(this::toBackup)
+            backups = files.map(this::toBackup)
                     .flatMap(Optional::stream)
                     .sorted(Comparator.comparing(WorldBackup::createdAt).reversed())
                     .toList();
         }
+        // 消えたバックアップの分は捨てる
+        versions.keySet().retainAll(backups.stream().map(WorldBackup::name).toList());
+        return backups;
     }
 
     public void startBackup(Type type) {
@@ -314,6 +327,25 @@ public class WorldBackupService {
         if (!matcher.matches()) return Optional.empty();
 
         Instant createdAt = TIMESTAMP.parse(matcher.group(1), Instant::from);
-        return Optional.of(new WorldBackup(name, Type.valueOf(matcher.group(2)), createdAt, file.toFile().length()));
+        WorldVersion version = versions.computeIfAbsent(name, key -> readVersion(file)).orElse(null);
+        return Optional.of(new WorldBackup(name, Type.valueOf(matcher.group(2)), createdAt, file.toFile().length(),
+                version == null ? null : version.name(), version == null ? null : version.dataVersion()));
+    }
+
+    /** バックアップの中の level.dat から読む。読めなくても一覧には出せるようにする */
+    private static Optional<WorldVersion> readVersion(Path file) {
+        try (ZipFile zip = WorldArchive.open(file)) {
+            ZipEntry entry = zip.getEntry("level.dat");
+            if (entry == null || entry.isDirectory()) return Optional.empty();
+            byte[] bytes;
+            try (InputStream in = zip.getInputStream(entry)) {
+                bytes = in.readNBytes(MAX_LEVEL_DAT_BYTES + 1);
+            }
+            if (bytes.length > MAX_LEVEL_DAT_BYTES) return Optional.empty();
+            return Optional.of(WorldVersion.of(WorldSnapshot.levelData(bytes)));
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("バックアップのバージョンを読めませんでした: {}", file.getFileName());
+            return Optional.empty();
+        }
     }
 }

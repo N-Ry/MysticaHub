@@ -9,6 +9,7 @@ import com.github.n_ry.backend.minecraft_server.dto.WorldOperation;
 import com.github.n_ry.backend.minecraft_server.service.DatapackService;
 import com.github.n_ry.backend.minecraft_server.service.MinecraftFileService;
 import com.github.n_ry.backend.minecraft_server.service.PluginCatalogService;
+import com.github.n_ry.backend.minecraft_server.service.ServerJarStore;
 import com.github.n_ry.backend.minecraft_server.service.PluginService;
 import com.github.n_ry.backend.minecraft_server.service.ServerVersionService;
 import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
@@ -67,6 +68,9 @@ class ServerPermissionTest {
     private PluginCatalogService catalogService;
     @MockitoBean
     private ServerVersionService versionService;
+
+    @MockitoBean
+    private ServerJarStore jars;
     @MockitoBean
     private UserDetailsService userDetailsService;
 

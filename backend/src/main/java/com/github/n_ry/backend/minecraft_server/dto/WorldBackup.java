@@ -2,7 +2,12 @@ package com.github.n_ry.backend.minecraft_server.dto;
 
 import java.time.Instant;
 
-public record WorldBackup(String name, Type type, Instant createdAt, long size) {
+/**
+ * @param minecraftVersion バックアップしたワールドを最後に保存した Minecraft のバージョン。読めなければ null
+ * @param dataVersion      そのデータの版（新しいほど大きい）。読めなければ null
+ */
+public record WorldBackup(String name, Type type, Instant createdAt, long size, String minecraftVersion,
+                          Integer dataVersion) {
     public enum Type {
         MANUAL,
         AUTO,

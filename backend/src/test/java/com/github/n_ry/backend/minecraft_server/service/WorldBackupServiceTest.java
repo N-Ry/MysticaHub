@@ -12,12 +12,15 @@ import com.github.n_ry.backend.notification.service.NotificationEvent;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipFile;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -69,6 +72,19 @@ class WorldBackupServiceTest {
         assertNoLeftovers();
         verify(server, never()).startProcess();
         verify(server, never()).pauseSaving();
+    }
+
+    @Test
+    void recordsMinecraftVersionOfEachBackup() throws Exception {
+        backup(Type.MANUAL); // level.dat が読めないワールド
+        Files.write(world.resolve("level.dat"), levelDat(4790, "26.1.2"));
+        backup(Type.MANUAL);
+
+        List<WorldBackup> list = service.list();
+        assertEquals("26.1.2", list.get(0).minecraftVersion());
+        assertEquals(4790, list.get(0).dataVersion());
+        assertNull(list.get(1).minecraftVersion());
+        assertNull(list.get(1).dataVersion());
     }
 
     @Test
@@ -277,6 +293,26 @@ class WorldBackupServiceTest {
             Thread.sleep(5);
         }
         Thread.sleep(20); // endMaintenance まで待つ
+    }
+
+    private static byte[] levelDat(int dataVersion, String name) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes))) {
+            out.writeByte(10);
+            out.writeUTF("");
+            out.writeByte(10);
+            out.writeUTF("Data");
+            out.writeByte(3);
+            out.writeUTF("DataVersion");
+            out.writeInt(dataVersion);
+            out.writeByte(10);
+            out.writeUTF("Version");
+            out.writeByte(8);
+            out.writeUTF("Name");
+            out.writeUTF(name);
+            out.write(new byte[3]);
+        }
+        return bytes.toByteArray();
     }
 
     private void writeWorld(String content) throws IOException {

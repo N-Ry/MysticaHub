@@ -4,6 +4,7 @@ import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.minecraft_server.dto.BackupOverview;
 import com.github.n_ry.backend.minecraft_server.dto.WorldBackup;
+import com.github.n_ry.backend.minecraft_server.service.ServerJarStore;
 import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
 import org.springframework.core.io.FileSystemResource;
@@ -24,17 +25,21 @@ public class WorldBackupController {
     private final WorldBackupService backupService;
     private final WorldTaskRunner runner;
     private final RoleChecker roles;
+    private final ServerJarStore jars;
 
-    public WorldBackupController(WorldBackupService backupService, WorldTaskRunner runner, RoleChecker roles) {
+    public WorldBackupController(WorldBackupService backupService, WorldTaskRunner runner, RoleChecker roles,
+                                 ServerJarStore jars) {
         this.backupService = backupService;
         this.runner = runner;
         this.roles = roles;
+        this.jars = jars;
     }
 
     @GetMapping
     public BackupOverview getBackups(@AuthenticationPrincipal SecurityUser currentUser) throws IOException {
         return new BackupOverview(
                 backupService.list(),
+                jars.currentWorldVersion(),
                 runner.getOperation(),
                 runner.getLastResult(),
                 roles.hasRole(currentUser, "MODERATOR"),
