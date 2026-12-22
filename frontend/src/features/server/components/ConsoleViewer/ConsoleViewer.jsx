@@ -5,6 +5,7 @@ import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {useSuccess} from "../../../../context/SuccessContext.jsx";
 import {useI18n} from "../../../../i18n/index.js";
+import {Modal} from "../../../../components/common/Modal/Modals.jsx";
 
 export default function ConsoleViewer({ status }) {
     const {t} = useI18n();
@@ -13,6 +14,7 @@ export default function ConsoleViewer({ status }) {
     const [logs, setLogs] = useState([]);
     const [command, setCommand] = useState('');
     const [isConnected, setIsConnected] = useState(false); // 接続状態の管理
+    const [isExpanded, setIsExpanded] = useState(false);
     const wsRef = useRef(null);
     const logAreaRef = useRef(null);
 
@@ -103,20 +105,34 @@ export default function ConsoleViewer({ status }) {
         // ページ全体は動かさず、ログの中だけを一番下へ送る
         const area = logAreaRef.current;
         if (area) area.scrollTop = area.scrollHeight;
-    }, [logs]);
+    }, [logs, isExpanded]);
 
-    return (
+    // 接続とログはこのコンポーネントが持つため、拡大しても表示先が変わるだけで切断されない
+    const consoleBody = (
         <div className={styles.consoleContainer}>
             {/* Header */}
             <div className={styles.consoleHeader}>
                 <span className={isConnected ? styles.connectedText : styles.disconnectedText}>
                     {isConnected ? t("console.connected") : t("console.disconnected")}
                 </span>
-                {!isConnected && (
-                    <button className={styles.reconnectBtn} onClick={connectWebSocket} type="button">
-                        {t("console.reconnect")}
-                    </button>
-                )}
+                <div className={styles.headerActions}>
+                    {!isConnected && (
+                        <button className={styles.reconnectBtn} onClick={connectWebSocket} type="button">
+                            {t("console.reconnect")}
+                        </button>
+                    )}
+                    {!isExpanded && (
+                        <button
+                            className={styles.expandBtn}
+                            onClick={() => setIsExpanded(true)}
+                            type="button"
+                            aria-label={t("console.expand")}
+                            title={t("console.expand")}
+                        >
+                            <i className="bi bi-arrows-fullscreen"></i>
+                        </button>
+                    )}
+                </div>
             </div>
 
             {/* Log */}
@@ -148,5 +164,28 @@ export default function ConsoleViewer({ status }) {
                 </button>
             </form>
         </div>
+    );
+
+    if (!isExpanded) return consoleBody;
+
+    return (
+        <>
+            <div className={styles.expandedPlaceholder}>
+                <span>{t("console.expanded")}</span>
+                <button className={styles.reconnectBtn} onClick={() => setIsExpanded(false)} type="button">
+                    {t("console.collapse")}
+                </button>
+            </div>
+            <Modal
+                isOpen
+                size="full"
+                padded={false}
+                title={t("server.console")}
+                icon="bi-terminal"
+                onClose={() => setIsExpanded(false)}
+            >
+                {consoleBody}
+            </Modal>
+        </>
     );
 }

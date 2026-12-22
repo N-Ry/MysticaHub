@@ -944,6 +944,9 @@ export default {
         reconnect: "再接続",
         placeholder: "コマンドを入力...",
         send: "送信",
+        expand: "拡大表示",
+        expanded: "拡大表示しています",
+        collapse: "元に戻す",
     },
     worldDownload: {
         title: "ワールドのダウンロード",

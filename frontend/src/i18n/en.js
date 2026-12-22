@@ -944,6 +944,9 @@ export default {
         reconnect: "Reconnect",
         placeholder: "Enter command...",
         send: "Send",
+        expand: "Expand",
+        expanded: "Shown in a larger window",
+        collapse: "Restore",
     },
     worldDownload: {
         title: "Download World",
