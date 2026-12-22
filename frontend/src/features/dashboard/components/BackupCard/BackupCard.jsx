@@ -16,6 +16,7 @@ const TYPE_LABEL_KEY = {
     AUTO: "backup.types.auto",
     BEFORE_RESTORE: "backup.types.beforeRestore",
     BEFORE_OVERRIDE: "backup.types.beforeOverride",
+    BEFORE_VERSION_CHANGE: "backup.types.beforeVersionChange",
 };
 
 export default function BackupCard({server, onServerChange}) {

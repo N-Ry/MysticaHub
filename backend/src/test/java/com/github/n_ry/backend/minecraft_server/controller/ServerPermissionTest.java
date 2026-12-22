@@ -10,6 +10,7 @@ import com.github.n_ry.backend.minecraft_server.service.DatapackService;
 import com.github.n_ry.backend.minecraft_server.service.MinecraftFileService;
 import com.github.n_ry.backend.minecraft_server.service.PluginCatalogService;
 import com.github.n_ry.backend.minecraft_server.service.PluginService;
+import com.github.n_ry.backend.minecraft_server.service.ServerVersionService;
 import com.github.n_ry.backend.minecraft_server.service.WorldBackupService;
 import com.github.n_ry.backend.minecraft_server.service.WorldExportService;
 import com.github.n_ry.backend.minecraft_server.service.WorldTaskRunner;
@@ -43,7 +44,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class, WorldExportController.class, PluginController.class, PluginCatalogController.class})
+@WebMvcTest({WorldBackupController.class, MinecraftFileController.class, DatapackController.class, WorldExportController.class, PluginController.class, PluginCatalogController.class, ServerVersionController.class})
 @Import({SecurityConfig.class, RoleChecker.class})
 class ServerPermissionTest {
     private static final String BACKUP = "/api/server/backups/20260101T000000000Z_MANUAL.zip";
@@ -64,6 +65,8 @@ class ServerPermissionTest {
     private PluginService pluginService;
     @MockitoBean
     private PluginCatalogService catalogService;
+    @MockitoBean
+    private ServerVersionService versionService;
     @MockitoBean
     private UserDetailsService userDetailsService;
 
@@ -187,7 +190,7 @@ class ServerPermissionTest {
         mvc.perform(get(catalog + "/search").param("query", "shop")).andExpect(status().is4xxClientError());
         mvc.perform(post(catalog + "/install").contentType(MediaType.APPLICATION_JSON).content(install))
                 .andExpect(status().is4xxClientError());
-        for (String path : List.of("/search", "/projects/p/versions", "/versions/v/plan")) {
+        for (String path : List.of("/search", "/projects/p/versions", "/versions/v/plan", "/updates")) {
             mvc.perform(get(catalog + path).with(role("GUEST"))).andExpect(status().isForbidden());
         }
         mvc.perform(post(catalog + "/install").with(role("MODERATOR"))
@@ -197,9 +200,38 @@ class ServerPermissionTest {
                 .andExpect(jsonPath("$.gameVersion").value("26.4"));
         mvc.perform(get(catalog + "/projects/p/versions").with(role("MODERATOR"))).andExpect(status().isOk());
         mvc.perform(get(catalog + "/versions/v/plan").with(role("MODERATOR"))).andExpect(status().isOk());
+        mvc.perform(get(catalog + "/updates").with(role("MODERATOR"))).andExpect(status().isOk());
         mvc.perform(post(catalog + "/install").with(role("ADMIN"))
                 .contentType(MediaType.APPLICATION_JSON).content(install)).andExpect(status().isNoContent());
         verify(catalogService).install(List.of("abc"));
+    }
+
+    @Test
+    void moderatorsCheckVersionsButOnlyAdminsSwitch() throws Exception {
+        String version = "/api/server/version";
+        String body = "{\"version\":\"26.3\",\"pluginVersionIds\":[\"abc\"]}";
+
+        mvc.perform(get(version)).andExpect(status().is4xxClientError());
+        mvc.perform(post(version + "/switch").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get(version).with(role("GUEST"))).andExpect(status().isOk());
+        mvc.perform(get(version + "/plan").param("version", "26.3").with(role("GUEST"))).andExpect(status().isForbidden());
+        for (String role : List.of("GUEST", "MODERATOR")) {
+            mvc.perform(post(version + "/switch").with(role(role)).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post(version + "/rollback").with(role(role))).andExpect(status().isForbidden());
+            mvc.perform(delete(version + "/jars/a.jar").with(role(role))).andExpect(status().isForbidden());
+        }
+
+        mvc.perform(get(version + "/plan").param("version", "26.3").with(role("MODERATOR"))).andExpect(status().isOk());
+        mvc.perform(post(version + "/switch").with(role("ADMIN")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isAccepted());
+        mvc.perform(post(version + "/rollback").with(role("ADMIN"))).andExpect(status().isAccepted());
+        mvc.perform(delete(version + "/jars/a.jar").with(role("ADMIN"))).andExpect(status().isNoContent());
+        verify(versionService).overview(false);
+        verify(versionService).startSwitch("26.3", List.of("abc"));
+        verify(versionService).startRollback();
+        verify(versionService).deleteJar("a.jar");
     }
 
     @Test

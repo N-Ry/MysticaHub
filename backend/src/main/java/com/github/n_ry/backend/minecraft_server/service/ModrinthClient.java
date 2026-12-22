@@ -27,6 +27,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -61,7 +62,7 @@ public class ModrinthClient {
             .build();
 
     public ModrinthClient(@Value("${modrinth.api-url}") String apiUrl,
-                          @Value("${modrinth.user-agent}") String userAgent,
+                          @Value("${external.user-agent}") String userAgent,
                           ObjectMapper mapper) {
         this.apiUrl = apiUrl;
         this.userAgent = userAgent;
@@ -125,12 +126,33 @@ public class ModrinthClient {
     /** @return sha1 ごとの、そのファイルを含むバージョン。Modrinth に無いものは含まない */
     public Map<String, Version> versionsBySha1(Collection<String> sha1s) throws IOException {
         if (sha1s.isEmpty()) return Map.of();
-        String body = json(Map.of("hashes", List.copyOf(sha1s), "algorithm", "sha1"));
-        HttpRequest request = request("/version_files")
+        return post("/version_files", Map.of("hashes", List.copyOf(sha1s), "algorithm", "sha1"));
+    }
+
+    private Map<String, Version> post(String path, Object body) throws IOException {
+        HttpRequest request = request(path)
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .POST(HttpRequest.BodyPublishers.ofString(json(body)))
                 .build();
         return parse(send(request), new TypeReference<>() {});
+    }
+
+    /**
+     * sha1 ごとの、条件に合う一番新しいバージョン。今のものが一番新しければ、今のものが返る。
+     *
+     * @param gameVersion  null なら Minecraft の版で絞り込まない
+     * @param versionTypes release / beta / alpha
+     */
+    public Map<String, Version> latestVersionsBySha1(Collection<String> sha1s, List<String> loaders, String gameVersion,
+                                                     List<String> versionTypes) throws IOException {
+        if (sha1s.isEmpty()) return Map.of();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("hashes", List.copyOf(sha1s));
+        body.put("algorithm", "sha1");
+        body.put("loaders", loaders);
+        if (gameVersion != null) body.put("game_versions", List.of(gameVersion));
+        body.put("version_types", versionTypes);
+        return post("/version_files/update", body);
     }
 
     /**

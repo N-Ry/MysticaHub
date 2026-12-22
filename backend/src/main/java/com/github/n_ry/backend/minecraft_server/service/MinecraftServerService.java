@@ -47,9 +47,7 @@ public class MinecraftServerService {
 
     private final MinecraftLogHandler logHandler;
     private final ApplicationEventPublisher events;
-
-    @Value("${minecraft.server.path}")
-    private String SERVER_PATH;
+    private final ServerJarStore jars;
 
     @Value("${minecraft.data.path}")
     private String DATA_PATH;
@@ -62,9 +60,10 @@ public class MinecraftServerService {
     private boolean maintenance = false;
     private boolean shuttingDown = false;
 
-    public MinecraftServerService(MinecraftLogHandler logHandler, ApplicationEventPublisher events) {
+    public MinecraftServerService(MinecraftLogHandler logHandler, ApplicationEventPublisher events, ServerJarStore jars) {
         this.logHandler = logHandler;
         this.events = events;
+        this.jars = jars;
     }
 
     public boolean isServerRunning() {
@@ -75,7 +74,8 @@ public class MinecraftServerService {
         return ProcessHandle.allProcesses().anyMatch(p -> {
             String cmd = p.info().commandLine().orElse("");
 
-            return cmd.contains("java") && cmd.contains("server.jar");
+            // server.jar は、本体を 1 つだけ直接指定していたころの名前
+            return cmd.contains("java") && (cmd.contains("server.jar") || cmd.contains(jars.dir().toString()));
         });
     }
 
@@ -194,14 +194,16 @@ public class MinecraftServerService {
         }
     }
 
-    List<String> startCommand() {
+    List<String> startCommand() throws IOException {
+        Path jar = jars.current();
+        if (jar == null) throw new IOException("Minecraft の本体が選ばれていません");
         return List.of(
                 "java",
                 "--enable-native-access=ALL-UNNAMED",
                 "-Xmx7G",
                 "-Xms4G",
                 "-jar",
-                SERVER_PATH,
+                jar.toString(),
                 "nogui"
         );
     }

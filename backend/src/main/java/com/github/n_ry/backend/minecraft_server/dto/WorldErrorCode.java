@@ -41,5 +41,15 @@ public enum WorldErrorCode {
     /** このサーバーの Minecraft の版と Paper で使えるものが無い */
     NO_COMPATIBLE_VERSION,
     /** ダウンロードしたファイルが、Modrinth の示す大きさやハッシュと合わない */
-    DOWNLOAD_MISMATCH
+    DOWNLOAD_MISMATCH,
+    /** Minecraft の切り替えは、サーバーの停止中のみ */
+    SERVER_NOT_STOPPED,
+    /** Leaf の配布元（GitHub）に接続できない、または想定外の応答が返った */
+    VERSION_SOURCE_UNAVAILABLE,
+    /** Minecraft の本体として読み込めない */
+    INVALID_SERVER_JAR,
+    /** ワールドより古いバージョンでは、ワールドを開けない */
+    DOWNGRADE_NOT_ALLOWED,
+    /** このサーバーの Java では動かない */
+    JAVA_UNSUPPORTED
 }

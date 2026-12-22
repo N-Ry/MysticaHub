@@ -16,6 +16,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -31,6 +39,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +51,7 @@ class PluginCatalogServiceTest {
 
     private final ModrinthClient modrinth = mock(ModrinthClient.class);
     private final MinecraftServerService server = mock(MinecraftServerService.class);
+    private final MutableClock clock = new MutableClock();
     private Path plugins;
     private PluginService pluginService;
     private PluginCatalogService service;
@@ -56,7 +66,7 @@ class PluginCatalogServiceTest {
         WorldLocator locator = new WorldLocator(data.toString());
         pluginService = new PluginService(locator, new WorldTaskRunner(server, mock(ApplicationEventPublisher.class)), server);
         // level.dat を用意せずに済むよう、サーバーの版だけ差し替える
-        service = new PluginCatalogService(modrinth, pluginService, locator) {
+        service = new PluginCatalogService(modrinth, pluginService, locator, clock) {
             @Override
             String serverVersion() {
                 return GAME_VERSION;
@@ -182,6 +192,52 @@ class PluginCatalogServiceTest {
         assertCode(WorldErrorCode.PLUGINS_UNSUPPORTED, () -> service.install(List.of("a")));
     }
 
+    @Test
+    void findsUpdatesAndOffersOnlyStableOnesToStableVersions() throws IOException {
+        byte[] stable = plugin("name: A");
+        byte[] beta = plugin("name: B");
+        add("A.jar", stable);
+        add("B.jar", beta);
+        add("Manual.jar", plugin("name: Manual"));
+        Version a1 = version("a1", "pa", "A.jar", List.of("paper"), List.of());
+        Version a2 = version("a2", "pa", "A-2.jar", List.of("paper"), List.of());
+        Version b1 = version("b1", "pb", "B.jar", List.of("paper"), List.of(), "beta");
+        when(modrinth.versionsBySha1(any())).thenReturn(Map.of(sha1(stable), a1, sha1(beta), b1));
+        when(modrinth.latestVersionsBySha1(List.of(sha1(stable)), PluginCatalogService.LOADERS, GAME_VERSION, List.of("release")))
+                .thenReturn(Map.of(sha1(stable), a2));
+        when(modrinth.latestVersionsBySha1(List.of(sha1(beta)), PluginCatalogService.LOADERS, GAME_VERSION,
+                List.of("release", "beta", "alpha"))).thenReturn(Map.of(sha1(beta), b1));
+        when(modrinth.projects(any())).thenReturn(List.of(new ModrinthClient.Project("pa", "a", "A", null, null)));
+
+        PluginCatalog.UpdateCheck check = service.updates();
+
+        // Modrinth のものと一致しない jar は対象にしない
+        assertEquals(List.of("A.jar", "B.jar"), check.plugins().stream().map(PluginCatalog.Update::file).toList());
+        PluginCatalog.Update a = check.plugins().get(0);
+        assertEquals("A", a.project().title());
+        assertEquals("a1", a.currentVersion());
+        assertEquals("a2", a.latest().id());
+        assertNull(check.plugins().get(1).latest());
+    }
+
+    @Test
+    void reusesUpdateResultsUntilJarsChangeOrAnHourPasses() throws IOException {
+        add("A.jar", plugin("name: A"));
+        when(modrinth.versionsBySha1(any())).thenReturn(Map.of());
+
+        service.updates();
+        service.updates();
+        verify(modrinth, times(1)).versionsBySha1(any());
+
+        add("B.jar", plugin("name: B"));
+        service.updates();
+        verify(modrinth, times(2)).versionsBySha1(any());
+
+        clock.advance(PluginCatalogService.UPDATE_CACHE_TTL.plusSeconds(1));
+        service.updates();
+        verify(modrinth, times(3)).versionsBySha1(any());
+    }
+
     /** ダウンロードの代わりに、決めた中身を書き出す */
     private void stubVersion(String id, String fileName, byte[] content) throws IOException {
         when(modrinth.version(id)).thenReturn(version(id, "project-" + id, fileName, List.of("paper"), List.of()));
@@ -232,6 +288,37 @@ class PluginCatalogServiceTest {
 
     private static void assertCode(WorldErrorCode code, Executable action) {
         assertEquals(code, assertThrows(WorldTaskException.class, action).getCode());
+    }
+
+    private static String sha1(byte[] content) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(content));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static class MutableClock extends Clock {
+        private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
     }
 
     private static byte[] plugin(String yaml) throws IOException {

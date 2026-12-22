@@ -34,6 +34,12 @@ public class PluginCatalogController {
         return catalogService.plan(versionId);
     }
 
+    /** 押したときだけ呼ばれる。jar が変わらなければ、しばらくは前の結果を返す */
+    @GetMapping("/updates")
+    public PluginCatalog.UpdateCheck updates() throws IOException {
+        return catalogService.updates();
+    }
+
     @PostMapping("/install")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void install(@RequestBody PluginCatalog.InstallRequest request) throws IOException {

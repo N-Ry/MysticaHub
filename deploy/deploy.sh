@@ -19,10 +19,16 @@ esac
 [[ $tag =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || { echo "タグの形式が不正です"; exit 1; }
 
 cd "$app"
-[ -f server.jar ] || { echo "$app/server.jar がありません"; exit 1; }
+# Minecraft の本体は minecraft-servers/ に置く。前は server.jar を 1 つだけ置いていたため、最初に一度だけ移す
+if [ ! -d minecraft-servers ]; then
+  [ -f server.jar ] || { echo "$app/server.jar がありません"; exit 1; }
+  mkdir minecraft-servers
+  cp -p server.jar minecraft-servers/imported.jar
+fi
 
 if [ "$target" != frontend ] && [ "$force" != true ]; then
-  if docker top mystica-hub-backend -eo pid,args 2>/dev/null | grep -qF server.jar; then
+  # server.jar は、前の形で動いている Minecraft
+  if docker top mystica-hub-backend -eo pid,args 2>/dev/null | grep -qE 'server\.jar|/app/minecraft/servers/'; then
     echo "Minecraft が稼働中です。先に停止するか、稼働中でも続ける設定で実行してください"
     exit 1
   fi

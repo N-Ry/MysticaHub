@@ -9,6 +9,8 @@ public record WorldBackup(String name, Type type, Instant createdAt, long size) 
         /** 復元の直前に自動で残す退避用 */
         BEFORE_RESTORE,
         /** 全上書きの直前に必ず残す退避用。自動では消さない */
-        BEFORE_OVERRIDE
+        BEFORE_OVERRIDE,
+        /** Minecraft のバージョンを切り替える直前に必ず残す。前のバージョンに戻すときに使うため、自動では消さない */
+        BEFORE_VERSION_CHANGE
     }
 }

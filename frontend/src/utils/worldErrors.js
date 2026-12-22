@@ -30,6 +30,11 @@ const ERROR_KEYS = {
     CATALOG_UNAVAILABLE: "worldErrors.catalogUnavailable",
     NO_COMPATIBLE_VERSION: "worldErrors.noCompatibleVersion",
     DOWNLOAD_MISMATCH: "worldErrors.downloadMismatch",
+    SERVER_NOT_STOPPED: "worldErrors.serverNotStopped",
+    VERSION_SOURCE_UNAVAILABLE: "worldErrors.versionSourceUnavailable",
+    INVALID_SERVER_JAR: "worldErrors.invalidServerJar",
+    DOWNGRADE_NOT_ALLOWED: "worldErrors.downgradeNotAllowed",
+    JAVA_UNSUPPORTED: "worldErrors.javaUnsupported",
 };
 
 /** 裏で進んだ処理の結果（WorldErrorCode）を表示用の文言にする */

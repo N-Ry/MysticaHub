@@ -1,0 +1,132 @@
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 20px 20px;
+}
+
+.summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+.summary dt {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.summary dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    margin: 2px 0 0;
+}
+
+.version {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.file {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+td .file {
+    display: block;
+}
+
+td .version + :global(span) {
+    margin-left: 6px;
+}
+
+.heading {
+    margin: 8px 0 0;
+    font-size: 14px;
+}
+
+.notice,
+.warning {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+}
+
+.notice {
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+}
+
+.warning {
+    color: var(--warning);
+    background: var(--warning-background);
+}
+
+.rollback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.rollbackTitle {
+    margin: 0;
+    font-size: 14px;
+}
+
+.plan {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.plan p {
+    margin: 0;
+}
+
+.plugins {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    max-height: 280px;
+    overflow: auto;
+}
+
+.plugins li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+}
+
+.plugins li + li {
+    border-top: 1px solid var(--border-subtle);
+}
+
+.checkbox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    font-size: 14px;
+}
+
+.checkbox:has(input:disabled) {
+    color: var(--text-muted);
+}
