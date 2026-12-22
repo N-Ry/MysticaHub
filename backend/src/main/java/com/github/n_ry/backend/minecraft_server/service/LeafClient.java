@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.n_ry.backend.minecraft_server.dto.WorldErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -70,6 +71,7 @@ public class LeafClient {
     private List<Release> cached;
     private Instant cachedAt;
 
+    @Autowired
     public LeafClient(@Value("${leaf.repository}") String repository,
                       @Value("${external.user-agent}") String userAgent,
                       ObjectMapper mapper) {
