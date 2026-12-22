@@ -63,3 +63,13 @@
 .notes li + li {
     margin-top: 6px;
 }
+
+.version {
+    margin-right: 6px;
+    overflow-wrap: anywhere;
+}
+
+.notes .danger {
+    color: var(--destructive);
+    font-weight: 600;
+}

@@ -124,6 +124,13 @@ public class ServerJarStore {
         return Files.isRegularFile(jar) ? jar : null;
     }
 
+    /** 今の本体が扱うデータの版。選ばれていないか、読めなければ null */
+    public Integer currentWorldVersion() {
+        Path jar = current();
+        JarInfo info = jar == null ? null : info(jar);
+        return info == null ? null : info.worldVersion();
+    }
+
     public String currentName() {
         try {
             String name = Files.readString(dir.resolve(CURRENT_FILE), StandardCharsets.UTF_8).strip();

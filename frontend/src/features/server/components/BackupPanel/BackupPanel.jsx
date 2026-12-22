@@ -103,6 +103,9 @@ export default function BackupPanel({status, operation, onOperationChange}) {
     const isBusy = isSubmitting || operation !== "NONE" || !["ONLINE", "OFFLINE"].includes(status);
     const backups = overview?.backups ?? [];
     const isRestore = target?.action === "restore";
+    // 今の本体より新しいバージョンで保存されたワールドは、戻しても開けない
+    const isNewer = (backup) => backup.dataVersion != null && overview?.serverDataVersion != null
+        && backup.dataVersion > overview.serverDataVersion;
 
     return (
         <Card
@@ -132,6 +135,7 @@ export default function BackupPanel({status, operation, onOperationChange}) {
                         <tr>
                             <th>{t("backup.createdAt")}</th>
                             <th>{t("backup.type")}</th>
+                            <th>{t("backup.minecraftVersion")}</th>
                             <th>{t("backup.size")}</th>
                             <th></th>
                         </tr>
@@ -144,6 +148,10 @@ export default function BackupPanel({status, operation, onOperationChange}) {
                                 <tr key={backup.name}>
                                     <td>{formatDate(backup.createdAt)}</td>
                                     <td><Badge variant={view.variant}>{t(view.labelKey)}</Badge></td>
+                                    <td>
+                                        <span className={styles.version}>{backup.minecraftVersion ?? "-"}</span>
+                                        {isNewer(backup) && <Badge variant="danger">{t("backup.newerThanServer")}</Badge>}
+                                    </td>
                                     <td>{formatBytes(backup.size, 1)}</td>
                                     <td>
                                         <div className={styles.actions}>
@@ -205,6 +213,9 @@ export default function BackupPanel({status, operation, onOperationChange}) {
                 </p>
                 {isRestore ? (
                     <ul className={styles.notes}>
+                        {target && isNewer(target.backup) && (
+                            <li className={styles.danger}>{t("backup.restoreNewerNote", {version: target.backup.minecraftVersion})}</li>
+                        )}
                         {status === "ONLINE" && <li>{t("backup.restoreStopNote")}</li>}
                         <li>{t("backup.restoreLossNote")}</li>
                         <li>{t("backup.restoreSafetyNote")}</li>
