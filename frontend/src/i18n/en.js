@@ -593,6 +593,7 @@ export default {
         rejectConfirm: "Reject the registration of {name}?",
         rejectNote: "They will no longer appear in the user list and cannot log in. You can cancel the rejection later from the \"Rejected\" tab.",
         noRejected: "There are no rejected users.",
+        noPending: "There are no pending users.",
         views: {
             label: "Switch user list",
             users: "Users",

@@ -20,8 +20,8 @@ import RoleModal from "../../components/RoleModal/RoleModal.jsx";
 const PAGE_SIZE = 10;
 const NO_FILTERS = {keyword: "", status: "", role: ""};
 
+// 承認待ちと却下済みはそれぞれのタブに分けるため、通常の一覧で絞り込める状態はこの 2 つだけ
 const STATUS_FILTERS = [
-    {value: "pending", labelKey: "users.pending"},
     {value: "enabled", labelKey: "users.active"},
     {value: "locked", labelKey: "users.locked"},
 ];
@@ -48,22 +48,28 @@ const CONFIRMATIONS = {
     reject: {titleKey: "users.rejectTitle", promptKey: "users.rejectConfirm", noteKey: "users.rejectNote"},
 };
 
-// 却下したユーザーは通常の一覧には含まれず、専用のタブだけに表示する
+// status は一覧の取得に使う状態。users では絞り込みが無ければ approved（有効かロック中）にする
 const VIEWS = [
-    {id: "users", to: "/users", icon: "bi-people", labelKey: "users.views.users"},
-    {id: "rejected", to: "/users?view=rejected", icon: "bi-person-x", labelKey: "users.rejected"},
+    {id: "users", to: "/users", icon: "bi-people", labelKey: "users.views.users", status: "approved"},
+    {id: "pending", to: "/users?view=pending", icon: "bi-person-check", labelKey: "users.pending", status: "pending", emptyKey: "users.noPending"},
+    {id: "rejected", to: "/users?view=rejected", icon: "bi-person-x", labelKey: "users.rejected", status: "rejected", emptyKey: "users.noRejected"},
 ];
+
+// ユーザーを表示するタブ
+const getView = (status) => status === "pending" || status === "rejected" ? status : "users";
 
 export default function UserList() {
     const [searchParams] = useSearchParams();
-    const view = searchParams.get("view") === "rejected" ? "rejected" : "users";
+    const requested = searchParams.get("view");
+    const view = VIEWS.some(({id}) => id === requested) ? requested : VIEWS[0].id;
 
     // key でタブの切り替え時に検索条件とページをリセットする
     return <UserListContent key={view} view={view}/>;
 }
 
 function UserListContent({view}) {
-    const isRejectedView = view === "rejected";
+    const currentView = VIEWS.find(({id}) => id === view);
+    const isUsersView = view === "users";
     const {t, tRich, locale} = useI18n();
     const {user: currentUser} = useAuth();
     const [users, setUsers] = useState([]);
@@ -76,6 +82,8 @@ function UserListContent({view}) {
     const [loading, setLoading] = useState(true);
     const [confirming, setConfirming] = useState(null); // 確認中の操作（{user, action}）
     const [reloadCount, setReloadCount] = useState(0);
+    const [pendingCount, setPendingCount] = useState(0);
+    const [statusChanges, setStatusChanges] = useState(0); // 承認待ちの人数を取り直すきっかけ
     const [isSubmitting, setIsSubmitting] = useState(false);
     const {showError} = useError();
     const {showSuccess} = useSuccess();
@@ -88,13 +96,30 @@ function UserListContent({view}) {
     }, [showError, t]);
 
     useEffect(() => {
+        let ignore = false;
+
+        getUsers(0, 1, {status: "pending"})
+            .then((data) => {
+                if (!ignore) setPendingCount(data.totalElements);
+            })
+            .catch((error) => console.error(error)); // 人数は補助的な表示なので、失敗しても知らせない
+
+        return () => {
+            ignore = true;
+        };
+    }, [statusChanges]);
+
+    useEffect(() => {
         // ページを続けて切り替えたとき、古い応答で上書きしないようにする
         let ignore = false;
 
         async function loadUsers() {
             setLoading(true);
             try {
-                const data = await getUsers(page - 1, PAGE_SIZE, isRejectedView ? {...filters, status: "rejected"} : filters);
+                const data = await getUsers(page - 1, PAGE_SIZE, {
+                    ...filters,
+                    status: isUsersView && filters.status ? filters.status : currentView.status,
+                });
                 if (ignore) return;
 
                 setUsers(data.content);
@@ -115,7 +140,7 @@ function UserListContent({view}) {
         return () => {
             ignore = true;
         };
-    }, [page, filters, isRejectedView, reloadCount, showError, t]);
+    }, [page, filters, isUsersView, currentView, reloadCount, showError, t]);
 
     const getUserStatus = (user) => {
         if (user.rejected) {
@@ -157,7 +182,8 @@ function UserListContent({view}) {
         setIsSubmitting(true);
         try {
             const updated = await changeUserStatus(user.id, action.name);
-            if (updated.rejected === isRejectedView) {
+            setStatusChanges((count) => count + 1);
+            if (getView(getUserStatus(updated)) === view) {
                 replaceUser(updated);
             } else if (users.length === 1 && page > 1) {
                 setPage(page - 1); // 最後の 1 人がいなくなったページには留まらない
@@ -222,6 +248,7 @@ function UserListContent({view}) {
                 {VIEWS.map(({id, to, icon, labelKey}) => (
                     <Link key={id} to={to} replace className={styles.tab} aria-current={view === id ? "page" : undefined}>
                         <i className={`bi ${icon}`}></i> {t(labelKey)}
+                        {id === "pending" && pendingCount > 0 && <span className={styles.count}>{pendingCount}</span>}
                     </Link>
                 ))}
             </nav>
@@ -233,7 +260,7 @@ function UserListContent({view}) {
                 onApply={changeFilters}
                 renderFilters={(draft, change) => (
                     <>
-                        {!isRejectedView && (
+                        {isUsersView && (
                             <FilterField
                                 label={t("users.status")}
                                 allLabel={t("users.allStatuses")}
@@ -278,7 +305,7 @@ function UserListContent({view}) {
                 <tbody>
                 {users.length === 0 && !loading && (
                     <tr><td colSpan={7} className={styles.empty}>
-                        {t(isRejectedView && !filters.keyword && !isFiltered ? "users.noRejected" : "search.noResults")}
+                        {t(currentView.emptyKey && !filters.keyword && !isFiltered ? currentView.emptyKey : "search.noResults")}
                     </td></tr>
                 )}
                 {users.map(user => (

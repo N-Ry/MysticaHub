@@ -593,6 +593,7 @@ export default {
         rejectConfirm: "{name} の登録を却下しますか？",
         rejectNote: "ユーザー一覧に表示されなくなり、ログインもできません。あとから「却下済み」タブで取り消せます。",
         noRejected: "却下済みのユーザーはいません。",
+        noPending: "承認待ちのユーザーはいません。",
         views: {
             label: "ユーザー一覧を切り替え",
             users: "ユーザー",

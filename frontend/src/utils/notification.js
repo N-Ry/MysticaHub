@@ -3,7 +3,7 @@ import {getWorldResultMessage} from "./worldErrors.js";
 
 const toChange = (id) => `/server?tab=world&change=${id}`;
 const toOverride = (id) => `/server?tab=world&override=${id}`;
-const toUsers = () => "/users";
+const toPendingUsers = () => "/users?view=pending";
 const toServer = () => "/server";
 const toWorld = () => "/server?tab=world";
 const toBackups = () => "/server?tab=backups";
@@ -38,7 +38,7 @@ const TYPE_VIEW = {
     TASK_APPROVED: {icon: "bi-check-circle", variant: "success", to: toTask},
     TASK_RETURNED: {icon: "bi-arrow-return-left", variant: "danger", to: toTask},
     TASK_DUE_SOON: {icon: "bi-calendar-event", variant: "warning", to: toTask},
-    USER_REGISTERED: {icon: "bi-person-check", variant: "warning", to: toUsers},
+    USER_REGISTERED: {icon: "bi-person-check", variant: "warning", to: toPendingUsers},
     SERVER_CRASHED: {icon: "bi-exclamation-triangle", variant: "danger", to: toServer},
     SERVER_RESTART_FAILED: {icon: "bi-exclamation-triangle", variant: "danger", to: toServer},
     BACKUP_FAILED: {icon: "bi-archive", variant: "danger", to: toBackups},

@@ -19,7 +19,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByEnabledTrueAndLockedFalse();
 
     /**
-     * 空文字の条件では絞り込まない。keyword は小文字、status は pending / enabled / locked / rejected、role はロール名。
+     * 空文字の条件では絞り込まない。keyword は小文字、status は pending / enabled / locked / approved（有効かロック中）/ rejected、role はロール名。
      * 却下したユーザーは、status が rejected のときだけ返す
      */
     @Query("""
@@ -32,7 +32,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
             and (:status in ('', 'rejected')
                 or (:status = 'locked' and u.locked = true)
                 or (:status = 'enabled' and u.locked = false and u.enabled = true)
-                or (:status = 'pending' and u.locked = false and u.enabled = false))
+                or (:status = 'pending' and u.locked = false and u.enabled = false)
+                or (:status = 'approved' and (u.locked = true or u.enabled = true)))
             and (:role = '' or exists (select r.id from u.roles r where r.name = :role))
             """)
     Page<User> search(String keyword, String status, String role, Pageable pageable);
