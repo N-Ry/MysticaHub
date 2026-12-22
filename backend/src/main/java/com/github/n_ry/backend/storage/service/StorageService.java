@@ -30,9 +30,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class StorageService {
@@ -211,12 +214,39 @@ public class StorageService {
         Sort sort = Sort.by(direction, sortBy);
 
         FileSpecification specification = new FileSpecification();
-
-        return fileRepository.findAll(
+        Page<FileMetadata> files = fileRepository.findAll(
                 specification.withConditions(query, filter, currentUser),
                 PageRequest.of(page, size, sort)
-        ).map(file -> FileResponse.from(file, currentUser));
+        );
+
+        if (!FileSpecification.isLatestOnly(filter)) {
+            return files.map(file -> FileResponse.from(file, currentUser));
+        }
+        Map<Long, List<FileMetadata>> seriesById = findVisibleSeries(files.getContent(), currentUser);
+        return files.map(file -> FileResponse.from(
+                file, currentUser, countPastVersions(file, seriesById.getOrDefault(file.getSeriesId(), List.of()))
+        ));
     }
+
+    /** ページに出す版のまとまりを、まとめて読み込む（1 行ごとに問い合わせないため） */
+    private Map<Long, List<FileMetadata>> findVisibleSeries(List<FileMetadata> files, SecurityUser currentUser) {
+        List<Long> seriesIds = files.stream().map(FileMetadata::getSeriesId).filter(Objects::nonNull).distinct().toList();
+        if (seriesIds.isEmpty()) {
+            return Map.of();
+        }
+        return fileRepository.findBySeriesIdIn(seriesIds).stream()
+                .filter(file -> FileAccessPolicy.canView(file, currentUser))
+                .collect(Collectors.groupingBy(FileMetadata::getSeriesId));
+    }
+
+    /** 一覧の行の版より前の版の数。並び順は版の一覧（findSeries）と同じく、番号、同じなら ID で決める */
+    private static int countPastVersions(FileMetadata file, List<FileMetadata> series) {
+        return (int) series.stream().filter(other -> PAST_FIRST.compare(other, file) < 0).count();
+    }
+
+    private static final Comparator<FileMetadata> PAST_FIRST = Comparator
+            .comparing((FileMetadata file) -> file.getVersion() == null ? 0 : file.getVersion())
+            .thenComparing(FileMetadata::getId);
 
     public List<UploaderResponse> findUploaders(SecurityUser currentUser) {
         return fileRepository.findUploaders(currentUser.getUser().getId(), FileAccessPolicy.isAdmin(currentUser))

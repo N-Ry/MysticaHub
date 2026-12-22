@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import {createPortal} from "react-dom";
 import styles from './ConsoleViewer.module.css';
 import { sendCommand, fetchServerLogs } from "../../../../api/serverApi.js";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
@@ -176,7 +177,8 @@ export default function ConsoleViewer({ status }) {
                     {t("console.collapse")}
                 </button>
             </div>
-            <Modal
+            {/* 置き場所の列は sticky で重なりの基準になり、手前に出られないため body 直下に出す */}
+            {createPortal(<Modal
                 isOpen
                 size="full"
                 padded={false}
@@ -185,7 +187,7 @@ export default function ConsoleViewer({ status }) {
                 onClose={() => setIsExpanded(false)}
             >
                 {consoleBody}
-            </Modal>
+            </Modal>, document.body)}
         </>
     );
 }

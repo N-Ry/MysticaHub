@@ -14,7 +14,7 @@ const TASK_VIEW = {
     MERGE_CHANGE: {icon: "bi-box-arrow-in-down", to: WORLD_PAGE},
     REVIEW_OVERRIDE: {icon: "bi-clipboard-check", to: WORLD_PAGE},
     APPLY_OVERRIDE: {icon: "bi-globe-asia-australia", to: WORLD_PAGE},
-    PENDING_USER: {icon: "bi-person-check", to: "/users"},
+    PENDING_USER: {icon: "bi-person-check", to: "/users?view=pending"},
 };
 
 /** 自分の対応を待っているもの。何も無ければ表示しない */

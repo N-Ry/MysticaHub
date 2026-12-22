@@ -50,3 +50,9 @@ If you are only creating new files or designing, and the rules are not loaded ye
 - frontend: `frontend/code-style.md`, `frontend/i18n.md`, `frontend/testing.md`
 - backend: `backend/code-style.md`, `backend/security.md`, `backend/testing.md`, `backend/world-data.md`
 - Production setup: `deploy.md`. Deploy steps are in the `deploy` skill.
+
+
+## Python Execution Rules
+- Keep Python script stdout strictly limited to counts, summaries, and specific error lines.
+- Never print() entire JSON objects, CSV files, or large arrays. If inspection is needed, print only the first 3–5 rows or write the output to a file.
+- Run targeted tests/scripts rather than the full suite. If the same error occurs twice, stop retrying and report the root cause.

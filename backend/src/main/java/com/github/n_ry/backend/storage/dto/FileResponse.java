@@ -25,11 +25,16 @@ public record FileResponse(
         String comment,
         String projectName,
         Uploader user,
-        boolean editable    // リクエストしたユーザーが編集できるか
+        boolean editable,   // リクエストしたユーザーが編集できるか
+        Integer pastVersionCount    // 一覧を版のまとまりごとにしたときの、閲覧できる過去の版の数。それ以外では null
 ) {
     public record Uploader(Long id, String displayName, String username, String address, String avatarUrl) {}
 
     public static FileResponse from(FileMetadata file, SecurityUser currentUser) {
+        return from(file, currentUser, null);
+    }
+
+    public static FileResponse from(FileMetadata file, SecurityUser currentUser, Integer pastVersionCount) {
         Project project = file.getProject();
         User user = file.getUser();
 
@@ -47,7 +52,8 @@ public record FileResponse(
                 user == null ? null : new Uploader(
                         user.getId(), user.getDisplayName(), user.getUsername(), user.getAddress(), user.getAvatarUrl()
                 ),
-                FileAccessPolicy.canEdit(file, currentUser)
+                FileAccessPolicy.canEdit(file, currentUser),
+                pastVersionCount
         );
     }
 }
