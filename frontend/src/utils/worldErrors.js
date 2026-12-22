@@ -27,6 +27,9 @@ const ERROR_KEYS = {
     INVALID_PLUGIN: "worldErrors.invalidPlugin",
     PLUGINS_UNSUPPORTED: "worldErrors.pluginsUnsupported",
     PLUGIN_IN_USE: "worldErrors.pluginInUse",
+    CATALOG_UNAVAILABLE: "worldErrors.catalogUnavailable",
+    NO_COMPATIBLE_VERSION: "worldErrors.noCompatibleVersion",
+    DOWNLOAD_MISMATCH: "worldErrors.downloadMismatch",
 };
 
 /** 裏で進んだ処理の結果（WorldErrorCode）を表示用の文言にする */

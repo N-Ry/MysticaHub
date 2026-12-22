@@ -30,3 +30,28 @@ export async function addPlugin(file) {
 export async function deletePlugin(file, withData) {
     await request(`/${encodeURIComponent(file)}?withData=${withData}`, {method: "DELETE"});
 }
+
+/** Modrinth でプラグインを探す。サーバーの Minecraft の版で絞り込まれる */
+export async function searchCatalog(query, page = 0) {
+    const params = new URLSearchParams({query, page: String(page)});
+    return (await request(`/catalog/search?${params}`)).json();
+}
+
+/** このサーバーで使えるバージョン（新しい順） */
+export async function fetchCatalogVersions(projectId) {
+    return (await request(`/catalog/projects/${encodeURIComponent(projectId)}/versions`)).json();
+}
+
+/** 入れる前に、一緒に入れる必須の依存を調べる */
+export async function fetchInstallPlan(versionId) {
+    return (await request(`/catalog/versions/${encodeURIComponent(versionId)}/plan`)).json();
+}
+
+/** @param versionIds まとめて入れるバージョン。どれかが失敗したら何も入らない */
+export async function installFromCatalog(versionIds) {
+    await request("/catalog/install", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({versionIds}),
+    });
+}
