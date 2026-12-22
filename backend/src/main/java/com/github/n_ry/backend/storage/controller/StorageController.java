@@ -4,6 +4,8 @@ import com.github.n_ry.backend.storage.dto.FileFilterDto;
 import com.github.n_ry.backend.storage.dto.FileMetadataDto;
 import com.github.n_ry.backend.storage.dto.FileResponse;
 import com.github.n_ry.backend.storage.dto.FileUpdateRequest;
+import com.github.n_ry.backend.storage.dto.FileVersionRequest;
+import com.github.n_ry.backend.storage.dto.FileVersionsResponse;
 import com.github.n_ry.backend.storage.dto.UploaderResponse;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
@@ -83,6 +85,26 @@ public class StorageController {
             @AuthenticationPrincipal SecurityUser currentUser
     ) {
         return ResponseEntity.ok(storageService.update(id, request, currentUser));
+    }
+
+    @GetMapping("/files/{id}/versions")
+    public ResponseEntity<FileVersionsResponse> listVersions(
+            @PathVariable Long id,
+            @AuthenticationPrincipal SecurityUser currentUser
+    ) {
+        return ResponseEntity.ok(storageService.findVersions(id, currentUser));
+    }
+
+    @PostMapping("/files/{id}/versions")
+    public ResponseEntity<FileResponse> addVersion(
+            @PathVariable Long id,
+            @RequestPart("file") MultipartFile file,
+            @RequestPart("meta") FileVersionRequest request,
+            @AuthenticationPrincipal SecurityUser currentUser
+    ) throws Exception {
+        return ResponseEntity.ok(
+                FileResponse.from(storageService.addVersion(id, file, request, currentUser), currentUser)
+        );
     }
 
     @GetMapping("/download/{id}")

@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -92,6 +93,18 @@ public class RoadmapDeliverables {
                 .max(Integer::compare)
                 .map(version -> Math.min(version + 1, MAX_VERSION))
                 .orElse(FIRST_VERSION);
+    }
+
+    /** 前の出力の版のまとまり。新しい出力をその次の版にするために使う。前の出力が無いか、削除されていれば null */
+    Long previousSeries(RoadmapNode node) {
+        List<RoadmapDeliverable> current = findOf(node);
+        Map<Long, FileMetadata> filesById = findFiles(current);
+        return current.stream()
+                .map(deliverable -> filesById.get(deliverable.getFileId()))
+                .filter(Objects::nonNull)
+                .max(Comparator.comparing(FileMetadata::getVersion, Comparator.nullsFirst(Integer::compare)))
+                .map(FileMetadata::resolveSeriesId)
+                .orElse(null);
     }
 
     /** 前の出力は、成果物から外してもファイルとしては残す */

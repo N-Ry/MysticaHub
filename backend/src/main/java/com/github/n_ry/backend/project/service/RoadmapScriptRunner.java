@@ -32,7 +32,7 @@ public class RoadmapScriptRunner {
             RoadmapScript.Output output = job.script().run(job.inputs());
             file = storage.saveGenerated(
                     toFileName(job.title(), job.script().extension()), output.mimeType(), output.content(),
-                    job.version(), job.project(), user);
+                    job.version(), job.seriesId(), job.project(), user);
         } catch (Exception e) {
             LOGGER.warn("Roadmap script failed: node {}", nodeId, e);
             return roadmap.failScript(projectId, nodeId, job, user);

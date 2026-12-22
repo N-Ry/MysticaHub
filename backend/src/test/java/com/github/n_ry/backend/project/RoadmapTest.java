@@ -636,6 +636,7 @@ class RoadmapTest {
                 .andExpect(jsonPath("$.nodes[2].status").value("DONE"));
         assertEquals("input\tfile\tversion\tuploader\ttags\nfiles\tfile100\t\tUser 3\t\n", output);
         assertEquals(1000, files.getLast().getVersion());
+        Long firstOutput = files.getLast().getId();
 
         // 入力が変わったことを知らせ、出力し直すと置き換わる
         files.get(1).setIsPublic(true);
@@ -644,6 +645,8 @@ class RoadmapTest {
                 .andExpect(jsonPath("$.nodes[1].script.stale").value(false))
                 .andExpect(jsonPath("$.nodes[1].deliverables.length()").value(1));
         assertEquals(1001, files.getLast().getVersion());
+        // 出力し直したファイルは、前の出力の次の版になる
+        assertEquals(firstOutput, files.getLast().getSeriesId());
     }
 
     @Test
@@ -687,7 +690,7 @@ class RoadmapTest {
         long task = addDoneTask(addFile(100L, true));
         long script = addScript();
         addEdge(task, script);
-        doThrow(new IOException("down")).when(storage).saveGenerated(any(), any(), any(), anyInt(), any(), any());
+        doThrow(new IOException("down")).when(storage).saveGenerated(any(), any(), any(), anyInt(), any(), any(), any());
 
         act(script, "run", "", owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.nodes[1].status").value("TODO"))
@@ -939,8 +942,10 @@ class RoadmapTest {
             FileMetadata file = addFile(500L + files.size(), true);
             file.setName(invocation.getArgument(0));
             file.setVersion(invocation.getArgument(3));
+            Long seriesId = invocation.getArgument(4);
+            file.setSeriesId(seriesId != null ? seriesId : file.getId());
             return file;
-        }).when(storage).saveGenerated(any(), any(), any(), anyInt(), any(), any());
+        }).when(storage).saveGenerated(any(), any(), any(), anyInt(), any(), any(), any());
         clearInvocations(storage);
         return id;
     }

@@ -38,6 +38,12 @@ public class FileMetadata {
 
     private Integer version;
 
+    /**
+     * 同じファイルの版をまとめる ID。最初の版の ID を使う。
+     * 名前が変わっても版のつながりを保つため、名前ではなくこの列でまとめる
+     */
+    private Long seriesId;
+
     @OneToOne(fetch = FetchType.LAZY)
     private User user;
 
@@ -61,6 +67,7 @@ public class FileMetadata {
             Long size,
             Boolean isPublic,
             Integer version,
+            Long seriesId,
             List<String> tags,
             String comment
     ) {
@@ -73,8 +80,14 @@ public class FileMetadata {
         this.size = size;
         this.isPublic = isPublic;
         this.version = version;
+        this.seriesId = seriesId;
         this.tags = tags;
         this.comment = comment;
+    }
+
+    /** series_id ができる前のファイルで、まだ埋めていなければ自分の ID */
+    public Long resolveSeriesId() {
+        return seriesId != null ? seriesId : id;
     }
 
     @PrePersist

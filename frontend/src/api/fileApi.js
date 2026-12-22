@@ -164,3 +164,40 @@ export const downloadFile = async (id, signal) => {
 
     return response.blob();
 };
+
+/** 同じファイルの版の一覧（新しい版から）と、新しい版を投稿できるか */
+export const getFileVersions = async (id, signal) => {
+    const response = await fetch(`/api/storage/files/${id}/versions`, {
+        method: "GET",
+        credentials: "include",
+        signal,
+    });
+
+    if (!response.ok) {
+        throw createHttpError(response, "Failed to fetch the file versions.");
+    }
+
+    return response.json();
+};
+
+/** 既存のファイルに新しい版を投稿する。プロジェクト・タグ・公開設定はサーバー側で最新の版から引き継ぐ */
+export const addFileVersion = async (id, file, {name, version, comment}) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append(
+        "meta",
+        new Blob([JSON.stringify({name, version, comment})], {type: "application/json"})
+    );
+
+    const response = await fetch(`/api/storage/files/${id}/versions`, {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+    });
+
+    if (!response.ok) {
+        throw createHttpError(response, "Failed to add the file version.");
+    }
+
+    return response.json();
+};

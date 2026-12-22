@@ -46,10 +46,10 @@ public class RoadmapService {
     /** 実行中にバックエンドが止まると終了を記録できないため、これより長く続いていれば、もう一度実行できるようにする */
     private static final Duration SCRIPT_TIMEOUT = Duration.ofMinutes(10);
 
-    /** 始めた実行。version は出力するファイルのバージョン */
+    /** 始めた実行。version は出力するファイルのバージョン、seriesId は前の出力の版のまとまり（無ければ null） */
     record ScriptJob(
             RoadmapScript script, List<RoadmapScript.Input> inputs,
-            String title, int version, Project project, Instant startedAt
+            String title, int version, Long seriesId, Project project, Instant startedAt
     ) {}
 
     private record InputFiles(RoadmapScriptInput input, List<Long> fileIds) {}
@@ -302,7 +302,8 @@ public class RoadmapService {
         node.startRun(user.getUser(), toFileIds(inputFiles));
         return new ScriptJob(
                 RoadmapScript.valueOf(node.getScript()), inputs,
-                node.getTitle(), deliverables.nextVersion(node), project, node.getRanAt());
+                node.getTitle(), deliverables.nextVersion(node), deliverables.previousSeries(node), project,
+                node.getRanAt());
     }
 
     @Transactional

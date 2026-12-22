@@ -1,8 +1,12 @@
 package com.github.n_ry.backend.storage.service;
 
 import com.github.n_ry.backend.auth.model.SecurityUser;
+import com.github.n_ry.backend.project.model.Project;
+import com.github.n_ry.backend.project.model.ProjectMember;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.user.model.User;
+
+import java.util.List;
 
 /**
  * ファイルの閲覧・編集権限の判定。
@@ -24,6 +28,21 @@ public final class FileAccessPolicy {
 
         return isAdmin(currentUser)
                 || (uploader != null && uploader.getId().equals(currentUser.getUser().getId()));
+    }
+
+    /**
+     * 新しい版を投稿できるのは、編集できる人と、ファイルのプロジェクトの参加者（立ち上げユーザーを含む）。
+     * 参加者の条件は ProjectAccessPolicy.isJoined と同じ。
+     * project はファイルのプロジェクト。遅延読み込みを避けるため、読み込んだものを呼び出し側から渡す
+     */
+    public static boolean canAddVersion(
+            FileMetadata file, Project project, List<ProjectMember> members, SecurityUser currentUser
+    ) {
+        Long userId = currentUser.getUser().getId();
+
+        return canEdit(file, currentUser)
+                || (project != null && (project.isOwner(userId)
+                        || members.stream().anyMatch(member -> member.getUser().getId().equals(userId))));
     }
 
     public static boolean isAdmin(SecurityUser currentUser) {

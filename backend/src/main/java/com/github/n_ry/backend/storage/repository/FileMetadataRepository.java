@@ -22,6 +22,28 @@ public interface FileMetadataRepository extends JpaRepository<FileMetadata, Long
     @Query("update FileMetadata f set f.project = null where f.project.id = :projectId")
     void detachFromProject(@Param("projectId") Long projectId);
 
+    /** 同じファイルの版。新しい版から並べる。series_id をまだ埋めていない最初の版も含める */
+    @Query("""
+            select f from FileMetadata f
+            where f.seriesId = :seriesId or f.id = :seriesId
+            order by f.version desc nulls last, f.id desc
+            """)
+    List<FileMetadata> findSeries(@Param("seriesId") Long seriesId);
+
+    /**
+     * series_id ができる前のファイルを、これまでと同じく名前（とプロジェクト）が同じものでまとめる。
+     * 起動のたびに呼ばれるため、埋まっていない行だけを対象にする
+     */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            update files f set series_id = (
+                select min(g.id) from files g
+                where g.name = f.name and g.project_id is not distinct from f.project_id
+            )
+            where f.series_id is null
+            """)
+    int fillMissingSeries();
+
     // 検索サジェスト用：プレフィックスで前方一致検索（重複排除、大文字小文字区別なし）
     // 閲覧できないファイルの名前は含めない（条件は FileAccessPolicy.canView と同じ）
     @Query("""
