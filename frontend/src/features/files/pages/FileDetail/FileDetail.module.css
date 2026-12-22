@@ -84,6 +84,77 @@ h1 > .heading {
     row-gap: 4px;
 }
 
+.history {
+    grid-column: 1 / -1;
+}
+
+.historyMessage {
+    margin: 0;
+    padding: 16px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.historyList {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.historyItem {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 0;
+}
+
+.historyItem + .historyItem {
+    border-top: 1px solid var(--background-hover);
+}
+
+.historyItem:first-child {
+    padding-top: 0;
+}
+
+.historyItem:last-child {
+    padding-bottom: 0;
+}
+
+.historyHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.historyVersion {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.historyName {
+    min-width: 0;
+    color: var(--primary);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.historyMeta {
+    color: var(--text-light);
+    font-size: 13px;
+}
+
+.historyComment {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 @media (max-width: 1024px) {
     .layout {
         grid-template-columns: minmax(0, 1fr);

@@ -5,12 +5,10 @@ import UploadForm from "../../../../components/common/Form/UploadForm/UploadForm
 import styles from "./UploadSection.module.css";
 import {useError} from "../../../../context/ErrorContext.jsx";
 import {getFriendlyErrorMessage} from "../../../../utils/errorHandler.js";
-import {getPreviewType, PREVIEWABLE_EXTENSIONS} from "../../../../utils/fileType.js";
+import {getUploadErrorKey, PREVIEWABLE_EXTENSIONS} from "../../../../utils/fileType.js";
 import {Button} from "../../../../components/common/Buttons/Buttons.jsx";
 import Card from "../../../../components/common/Card/Card.jsx";
 import {useI18n} from "../../../../i18n/index.js";
-
-const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
 
 /**
  * ファイルのアップロード。initialProject と initialTags は、設定の初期値。
@@ -27,15 +25,11 @@ export default function UploadSection({ onFileUpload, initialProject = null, ini
     const [fileMetadata, setFileMetadata] = useState(getInitialMetadata);
 
     const validateFile = (file) => {
-        if (getPreviewType({name: file.name, mimeType: file.type}) === null) {
-            showError(t("upload.typeNotAllowed"));
-            return false;
+        const errorKey = getUploadErrorKey(file);
+        if (errorKey) {
+            showError(t(errorKey));
         }
-        if (file.size > MAX_FILE_SIZE) {
-            showError(t("upload.tooLarge"));
-            return false;
-        }
-        return true;
+        return errorKey === null;
     };
 
     async function handleUpload() {

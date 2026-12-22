@@ -4,10 +4,14 @@ import com.github.n_ry.backend.api.discord.DiscordService;
 import com.github.n_ry.backend.api.discord.DiscordUploadResponse;
 import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.project.model.Project;
+import com.github.n_ry.backend.project.model.ProjectMember;
+import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.storage.dto.FileMetadataDto;
 import com.github.n_ry.backend.storage.dto.FileResponse;
 import com.github.n_ry.backend.storage.dto.FileUpdateRequest;
+import com.github.n_ry.backend.storage.dto.FileVersionRequest;
+import com.github.n_ry.backend.storage.dto.FileVersionsResponse;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
 import com.github.n_ry.backend.user.model.Role;
@@ -34,15 +38,25 @@ class StorageServiceTest {
 
     private final FileMetadataRepository repository = mock(FileMetadataRepository.class);
     private final ProjectRepository projects = mock(ProjectRepository.class);
+    private final ProjectMemberRepository members = mock(ProjectMemberRepository.class);
     private final DiscordService discordService = mock(DiscordService.class);
-    private final StorageService service = new StorageService(discordService, repository, projects);
+    private final StorageService service = new StorageService(discordService, repository, projects, members);
     private FileMetadata file;
 
     @BeforeEach
     void setUp() {
-        file = FileMetadata.builder().name("old.png").user(user(1L, "GUEST").getUser()).version(1000).isPublic(true).build();
+        file = FileMetadata.builder().name("old.png").user(user(1L, "GUEST").getUser()).version(1000).isPublic(true)
+                .seriesId(10L).tags(List.of("castle")).build();
+        file.setId(10L);
         when(repository.findById(10L)).thenReturn(Optional.of(file));
-        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.findSeries(10L)).thenAnswer(invocation -> List.of(file));
+        when(repository.save(any())).thenAnswer(invocation -> {
+            FileMetadata saved = invocation.getArgument(0);
+            if (saved.getId() == null) {
+                saved.setId(77L);
+            }
+            return saved;
+        });
     }
 
     @Test
@@ -51,6 +65,7 @@ class StorageServiceTest {
         when(discordService.upload(any())).thenReturn(new DiscordUploadResponse("url", "1"));
 
         assertEquals("castle", service.upload(UPLOAD, metadata(5L), user(1L, "GUEST")).getProject().getName());
+        assertEquals(77L, service.upload(UPLOAD, metadata(null), user(1L, "GUEST")).getSeriesId());
         assertNull(service.upload(UPLOAD, metadata(null), user(1L, "GUEST")).getProject());
     }
 
@@ -67,13 +82,122 @@ class StorageServiceTest {
     void generatedFileIsPublicAndBelongsToProject() throws Exception {
         when(discordService.upload(any(), any())).thenReturn(new DiscordUploadResponse("url", "1"));
         FileMetadata saved = service.saveGenerated(
-                "list.txt", "text/plain", new byte[]{1, 2}, 1001, new Project("castle", null), user(1L, "GUEST"));
+                "list.txt", "text/plain", new byte[]{1, 2}, 1001, 10L, new Project("castle", null), user(1L, "GUEST"));
 
         verify(discordService).upload("list.txt", new byte[]{1, 2});
         assertEquals("castle", saved.getProject().getName());
         assertEquals(1001, saved.getVersion());
         assertEquals(2, saved.getSize());
         assertTrue(saved.getIsPublic());
+        assertEquals(10L, saved.getSeriesId());
+    }
+
+    // ===== 新しい版の投稿 =====
+
+    private static final FileVersionRequest NEXT = new FileVersionRequest(" new.png ", 1001, "fix");
+
+    @Test
+    void projectMemberAddsVersionWithLatestSettings() throws Exception {
+        Project project = putInProject(9L, 2L);
+        when(discordService.upload(any())).thenReturn(new DiscordUploadResponse("url", "1"));
+
+        FileMetadata saved = service.addVersion(10L, UPLOAD, NEXT, user(2L, "GUEST"));
+
+        assertEquals("new.png", saved.getName());
+        assertEquals(1001, saved.getVersion());
+        assertEquals(10L, saved.getSeriesId());
+        assertSame(project, saved.getProject());
+        assertEquals(List.of("castle"), saved.getTags());
+        assertTrue(saved.getIsPublic());
+        assertEquals("fix", saved.getComment());
+        assertEquals(2L, saved.getUser().getId());
+    }
+
+    @Test
+    void uploaderProjectOwnerAndAdminCanAddVersion() throws Exception {
+        putInProject(9L, 2L);
+        when(discordService.upload(any())).thenReturn(new DiscordUploadResponse("url", "1"));
+
+        for (SecurityUser allowed : List.of(user(1L, "GUEST"), user(9L, "GUEST"), user(3L, "ADMIN"))) {
+            assertEquals(10L, service.addVersion(10L, UPLOAD, NEXT, allowed).getSeriesId());
+        }
+    }
+
+    @Test
+    void outsidersCannotAddVersion() {
+        putInProject(9L, 2L);
+
+        for (SecurityUser denied : List.of(user(3L, "GUEST"), user(3L, "MODERATOR"))) {
+            assertAddStatus(HttpStatus.FORBIDDEN, NEXT, denied);
+        }
+        // プロジェクトに入っていないファイルは、アップロードした本人と管理者だけ
+        file.setProject(null);
+        assertAddStatus(HttpStatus.FORBIDDEN, NEXT, user(2L, "GUEST"));
+        verifyNoInteractions(discordService);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void privateFileOfOthersIsNotFoundWhenAddingVersion() {
+        putInProject(9L, 2L);
+        file.setIsPublic(false);
+
+        assertAddStatus(HttpStatus.NOT_FOUND, NEXT, user(2L, "GUEST"));
+        verifyNoInteractions(discordService);
+    }
+
+    @Test
+    void newVersionMustBeNewerThanAllVersions() {
+        FileMetadata hidden = FileMetadata.builder().name("old.png").user(user(9L, "GUEST").getUser())
+                .version(2000).isPublic(false).seriesId(10L).build();
+        when(repository.findSeries(10L)).thenReturn(List.of(hidden, file));
+        SecurityUser uploader = user(1L, "GUEST");
+
+        assertAddStatus(HttpStatus.CONFLICT, new FileVersionRequest("a", 1000, null), uploader);
+        assertAddStatus(HttpStatus.CONFLICT, new FileVersionRequest("a", 1500, null), uploader);
+        verifyNoInteractions(discordService);
+    }
+
+    @Test
+    void invalidVersionRequestIsRejected() {
+        SecurityUser uploader = user(1L, "GUEST");
+
+        assertAddStatus(HttpStatus.BAD_REQUEST, new FileVersionRequest(" ", 1001, null), uploader);
+        assertAddStatus(HttpStatus.BAD_REQUEST, new FileVersionRequest("a", null, null), uploader);
+        assertAddStatus(HttpStatus.BAD_REQUEST, new FileVersionRequest("a", 1_000_000, null), uploader);
+        assertAddStatus(HttpStatus.BAD_REQUEST, new FileVersionRequest("a", 1001, "x".repeat(256)), uploader);
+        verifyNoInteractions(discordService);
+    }
+
+    @Test
+    void versionListHidesPrivateVersionsOfOthers() {
+        FileMetadata hidden = FileMetadata.builder().name("old.png").user(user(9L, "GUEST").getUser())
+                .version(2000).isPublic(false).seriesId(10L).build();
+        when(repository.findSeries(10L)).thenReturn(List.of(hidden, file));
+
+        FileVersionsResponse forOther = service.findVersions(10L, user(2L, "GUEST"));
+        assertEquals(List.of(1000), forOther.versions().stream().map(FileResponse::version).toList());
+        assertFalse(forOther.canAddVersion());
+
+        assertTrue(service.findVersions(10L, user(1L, "GUEST")).canAddVersion());
+        assertEquals(2, service.findVersions(10L, user(3L, "ADMIN")).versions().size());
+    }
+
+    /** ファイルを、立ち上げユーザーが ownerId で memberId が参加しているプロジェクトに入れる */
+    private Project putInProject(Long ownerId, Long memberId) {
+        Project project = new Project("castle", user(ownerId, "GUEST").getUser());
+        project.setId(5L);
+        file.setProject(project);
+        when(projects.findById(5L)).thenReturn(Optional.of(project));
+        when(members.findByProject(5L)).thenReturn(List.of(
+                new ProjectMember(project, user(memberId, "GUEST").getUser(), ProjectMember.Role.MEMBER)));
+        return project;
+    }
+
+    private void assertAddStatus(HttpStatus expected, FileVersionRequest request, SecurityUser user) {
+        ResponseStatusException exception =
+                assertThrows(ResponseStatusException.class, () -> service.addVersion(10L, UPLOAD, request, user));
+        assertEquals(expected, exception.getStatusCode());
     }
 
     private static FileMetadataDto metadata(Long projectId) {

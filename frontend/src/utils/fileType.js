@@ -99,3 +99,16 @@ export async function readText(blob) {
         return new TextDecoder("shift_jis").decode(buffer);
     }
 }
+
+const MAX_UPLOAD_SIZE = 20 * 1024 * 1024; // 20MB
+
+/** アップロードできないファイルなら、理由を表す翻訳キーを返す。できるなら null */
+export function getUploadErrorKey(file) {
+    if (getPreviewType({name: file.name, mimeType: file.type}) === null) {
+        return "upload.typeNotAllowed";
+    }
+    if (file.size > MAX_UPLOAD_SIZE) {
+        return "upload.tooLarge";
+    }
+    return null;
+}

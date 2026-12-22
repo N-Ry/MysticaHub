@@ -38,7 +38,7 @@ public class FileSpecification {
                 builder.greaterThan(builder.locate(builder.lower(root.get("name")), keyword), 0);
     }
 
-    public Specification<FileMetadata> latestVersionPerName(String versionType, SecurityUser currentUser) {
+    public Specification<FileMetadata> latestVersionPerSeries(String versionType, SecurityUser currentUser) {
         if (!"LATEST".equalsIgnoreCase(versionType)) {
             return null;
         } else {
@@ -49,7 +49,7 @@ public class FileSpecification {
 
                 // 閲覧できないファイルが最新版でも、閲覧できる中での最新版を返す
                 subquery.where(
-                        builder.equal(subRoot.get("name"), root.get("name")),
+                        builder.equal(subRoot.get("seriesId"), root.get("seriesId")),
                         visibleTo(currentUser, subRoot, builder)
                 );
 
@@ -101,7 +101,7 @@ public class FileSpecification {
             spec = spec.and(nameSpec);
         }
 
-        Specification<FileMetadata> latestSpec = latestVersionPerName(versionType, currentUser);
+        Specification<FileMetadata> latestSpec = latestVersionPerSeries(versionType, currentUser);
         if (latestSpec != null) {
             spec = spec.and(latestSpec);
         }

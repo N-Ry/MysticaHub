@@ -3,11 +3,15 @@ package com.github.n_ry.backend.storage.service;
 import com.github.n_ry.backend.api.discord.DiscordService;
 import com.github.n_ry.backend.api.discord.DiscordUploadResponse;
 import com.github.n_ry.backend.project.model.Project;
+import com.github.n_ry.backend.project.model.ProjectMember;
+import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.storage.dto.FileFilterDto;
 import com.github.n_ry.backend.storage.dto.FileMetadataDto;
 import com.github.n_ry.backend.storage.dto.FileResponse;
 import com.github.n_ry.backend.storage.dto.FileUpdateRequest;
+import com.github.n_ry.backend.storage.dto.FileVersionRequest;
+import com.github.n_ry.backend.storage.dto.FileVersionsResponse;
 import com.github.n_ry.backend.storage.dto.UploaderResponse;
 import com.github.n_ry.backend.storage.model.FileMetadata;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
@@ -27,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -35,15 +40,18 @@ public class StorageService {
     private final RestTemplate restTemplate = new RestTemplate();
     private final FileMetadataRepository fileRepository;
     private final ProjectRepository projectRepository;
+    private final ProjectMemberRepository memberRepository;
 
     public StorageService(
             DiscordService discordService,
             FileMetadataRepository fileRepository,
-            ProjectRepository projectRepository
+            ProjectRepository projectRepository,
+            ProjectMemberRepository memberRepository
     ) {
         this.discordService = discordService;
         this.fileRepository = fileRepository;
         this.projectRepository = projectRepository;
+        this.memberRepository = memberRepository;
     }
 
     public FileMetadata upload(
@@ -71,16 +79,101 @@ public class StorageService {
                 .comment(metadata.comment())
                 .build();
 
-        return fileRepository.save(fileMetadata);
+        return startSeries(fileRepository.save(fileMetadata));
     }
 
-    /** バックエンドで作ったファイルを、公開ファイルとして登録する */
+    /** 同じファイルの版を、新しい版から返す */
+    @Transactional(readOnly = true)
+    public FileVersionsResponse findVersions(Long fileId, SecurityUser currentUser) {
+        List<FileMetadata> visible = findVisibleSeries(findVisible(fileId, currentUser), currentUser);
+
+        return new FileVersionsResponse(
+                canAddVersion(visible.getFirst(), visible.getFirst().getProject(), currentUser),
+                visible.stream().map(file -> FileResponse.from(file, currentUser)).toList()
+        );
+    }
+
+    /**
+     * 既存のファイルの新しい版を投稿する。プロジェクト・タグ・公開設定は、閲覧できる中で最新の版から引き継ぐ。
+     * 権限と番号を確かめてから Discord に送り、送ったあとで失敗してファイルだけが残らないようにする
+     */
+    public FileMetadata addVersion(
+            Long fileId, MultipartFile file, FileVersionRequest request, SecurityUser currentUser
+    ) throws IOException {
+        FileMetadata target = findVisible(fileId, currentUser);
+        Long seriesId = target.resolveSeriesId();
+        List<FileMetadata> series = fileRepository.findSeries(seriesId);
+        FileMetadata latest = series.stream()
+                .filter(version -> FileAccessPolicy.canView(version, currentUser))
+                .findFirst()
+                .orElse(target);
+
+        // 遅延読み込みのプロジェクトを、トランザクションの外でも使えるように読み直す
+        Project project = latest.getProject() == null ? null
+                : projectRepository.findById(latest.getProject().getId()).orElse(null);
+        if (!canAddVersion(latest, project, currentUser)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (!request.isValid()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        // 閲覧できない版も含めて、今ある版より大きい番号だけを受け付ける
+        int currentMax = series.stream()
+                .map(FileMetadata::getVersion)
+                .filter(Objects::nonNull)
+                .max(Integer::compare)
+                .orElse(0);
+        if (request.version() <= currentMax) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+
+        DiscordUploadResponse response = discordService.upload(file);
+
+        return fileRepository.save(FileMetadata.builder()
+                .name(request.name().strip())
+                .url(response.url())
+                .messageId(response.messageId())
+                .user(currentUser.getUser())
+                .project(project)
+                .mimeType(file.getContentType())
+                .size(file.getSize())
+                .isPublic(latest.getIsPublic())
+                .version(request.version())
+                .seriesId(seriesId)
+                .tags(latest.getTags() == null ? List.of() : List.copyOf(latest.getTags()))
+                .comment(request.comment())
+                .build());
+    }
+
+    private List<FileMetadata> findVisibleSeries(FileMetadata target, SecurityUser currentUser) {
+        List<FileMetadata> visible = fileRepository.findSeries(target.resolveSeriesId()).stream()
+                .filter(version -> FileAccessPolicy.canView(version, currentUser))
+                .toList();
+        return visible.isEmpty() ? List.of(target) : visible;
+    }
+
+    private boolean canAddVersion(FileMetadata file, Project project, SecurityUser currentUser) {
+        List<ProjectMember> members = project == null ? List.of() : memberRepository.findByProject(project.getId());
+        return FileAccessPolicy.canAddVersion(file, project, members, currentUser);
+    }
+
+    /** 最初の版は、自分の ID を版のまとまりの ID にする（ID は保存するまで決まらない） */
+    private FileMetadata startSeries(FileMetadata saved) {
+        if (saved.getSeriesId() == null) {
+            saved.setSeriesId(saved.getId());
+            return fileRepository.save(saved);
+        }
+        return saved;
+    }
+
+    /** バックエンドで作ったファイルを、公開ファイルとして登録する。seriesId が null なら新しいファイルとする */
     public FileMetadata saveGenerated(
-            String name, String mimeType, byte[] content, int version, Project project, SecurityUser currentUser
+            String name, String mimeType, byte[] content, int version, Long seriesId, Project project,
+            SecurityUser currentUser
     ) throws IOException {
         DiscordUploadResponse response = discordService.upload(name, content);
 
-        return fileRepository.save(FileMetadata.builder()
+        return startSeries(fileRepository.save(FileMetadata.builder()
                 .name(name)
                 .url(response.url())
                 .messageId(response.messageId())
@@ -90,8 +183,9 @@ public class StorageService {
                 .size((long) content.length)
                 .isPublic(true)
                 .version(version)
+                .seriesId(seriesId)
                 .tags(List.of())
-                .build());
+                .build()));
     }
 
     public Page<FileMetadata> findAll(String sortBy, String sortOrder, int page, int size) {

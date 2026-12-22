@@ -5,6 +5,7 @@ import com.github.n_ry.backend.auth.model.SecurityUser;
 import com.github.n_ry.backend.auth.service.CustomUserDetailsService;
 import com.github.n_ry.backend.auth.service.RoleChecker;
 import com.github.n_ry.backend.config.SecurityConfig;
+import com.github.n_ry.backend.project.repository.ProjectMemberRepository;
 import com.github.n_ry.backend.project.repository.ProjectRepository;
 import com.github.n_ry.backend.storage.repository.FileMetadataRepository;
 import com.github.n_ry.backend.storage.service.StorageService;
@@ -40,6 +41,8 @@ class StorageUploadersTest {
     private FileMetadataRepository files;
     @MockitoBean
     private ProjectRepository projects;
+    @MockitoBean
+    private ProjectMemberRepository members;
     @MockitoBean
     private DiscordService discord;
 
