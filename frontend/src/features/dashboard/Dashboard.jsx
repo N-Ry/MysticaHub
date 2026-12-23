@@ -1,8 +1,6 @@
 import {useEffect, useState} from "react";
-import {useNavigate} from "react-router-dom";
 
 import Page from "../../components/layouts/Page/Page.jsx";
-import {Button} from "../../components/common/Buttons/Buttons.jsx";
 import {useAuth} from "../../context/AuthContext.jsx";
 import {useError} from "../../context/ErrorContext.jsx";
 import {getDashboard} from "../../api/dashboardApi.js";
@@ -23,7 +21,6 @@ export default function Dashboard() {
     const {t} = useI18n();
     const {user} = useAuth();
     const {showError} = useError();
-    const navigate = useNavigate();
     const [dashboard, setDashboard] = useState(null);
     const [server, updateServer] = useServerState();
 
@@ -53,12 +50,6 @@ export default function Dashboard() {
             title={t("dashboard.title")}
             heading={t("dashboard.welcome", {name: user.displayName})}
             subtitle={dashboard ? loginMessage : t("common.loading")}
-            actions={
-                <Button onClick={() => navigate("/files")}>
-                    <i className="bi bi-cloud-arrow-up"></i>
-                    {t("common.upload")}
-                </Button>
-            }
         >
             <div className={styles.content}>
                 <TaskList tasks={tasks} projectTasks={projectTasks}/>
